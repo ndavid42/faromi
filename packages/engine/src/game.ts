@@ -70,6 +70,8 @@ export interface PlayerRoundScore {
   rackPoints: number;
   bonus: number;
   total: number;
+  /** No meld on the table: the round scores a flat -100. */
+  noMeld: boolean;
 }
 
 export interface RoundResult {
@@ -630,12 +632,12 @@ function endRound(state: GameState, winner: number | null): void {
     const rackPts = p.rack.reduce((sum, t) => sum + rackPoints(t, state.settings), 0);
     if (s === winner) {
       const bonus = WIN_BONUS[winType!];
-      return { meldPoints: meldPts, stolenPoints: stolenPts, rackPoints: 0, bonus, total: meldPts + stolenPts + bonus };
+      return { meldPoints: meldPts, stolenPoints: stolenPts, rackPoints: 0, bonus, total: meldPts + stolenPts + bonus, noMeld: false };
     }
     if (p.firstMeldCycle === null) {
-      return { meldPoints: 0, stolenPoints: 0, rackPoints: rackPts, bonus: 0, total: -100 };
+      return { meldPoints: 0, stolenPoints: 0, rackPoints: rackPts, bonus: 0, total: -100, noMeld: true };
     }
-    return { meldPoints: meldPts, stolenPoints: stolenPts, rackPoints: rackPts, bonus: 0, total: meldPts + stolenPts - rackPts };
+    return { meldPoints: meldPts, stolenPoints: stolenPts, rackPoints: rackPts, bonus: 0, total: meldPts + stolenPts - rackPts, noMeld: false };
   });
   state.roundResults.push({ winner, winType, scores });
   state.totals = state.totals.map((t, s) => t + scores[s]!.total);

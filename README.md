@@ -11,6 +11,7 @@ AI players, ELO ranking and a 3D table. The game is Hungarian by default, with E
 | Package | What it is |
 | --- | --- |
 | `packages/engine` | The rules engine: pure TypeScript, no UI, no network. Used by the client, the server and the AI. |
+| `packages/web` | Hot-seat 2D prototype in React (one device, players take turns). |
 
 ## Development
 
@@ -40,3 +41,13 @@ Actions: `offerSwap`, `draw` (talon or right DS), `drawOpposite`, `takeFaceUp`, 
 7. A stuck round ends when every player agrees (`agreeToEnd`): nobody wins, everyone scores the state of the game.
    If no tile can be drawn at all, a player may discard without drawing; if nobody can draw, the round ends the same way.
 8. Stack N for the face-up tile is counted from a randomly chosen end.
+
+## Web prototype (hot-seat)
+
+`packages/web` is a 2D prototype for one device: players take turns and pass the device between them.
+It is Hungarian by default, with an English switch.
+
+```sh
+npm run dev -w @faromi/web     # local dev server
+npm run build -w @faromi/web   # one self-contained file: packages/web/dist/index.html
+```

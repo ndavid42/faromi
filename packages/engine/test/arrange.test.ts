@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { arrangeRun, arrangeSet, checkRunCells, extensionCells, robCell } from '../src/index.js';
+import { run, set, tiles } from './helpers.js';
+
+const positions = (labels: string, preferLow = false) => {
+  const ts = tiles(labels);
+  const spec = arrangeRun(ts, preferLow);
+  if (!spec) return null;
+  checkRunCells(spec.cells.map((c) => ({ tile: ts.find((t) => t.id === c.tileId)!, pos: c.pos })), 3);
+  return spec.cells.map((c) => c.pos);
+};
+
+describe('arrange', () => {
+  it('orders a run and places jokers in gaps and at the ends', () => {
+    expect(positions('R6 R4 R5')).toEqual([4, 5, 6]);
+    expect(positions('R4 J R6')).toEqual([4, 5, 6]);
+    expect(positions('R4 R5 J')).toEqual([4, 5, 6]);
+    expect(positions('R4 R5 J', true)).toEqual([3, 4, 5]);
+    expect(positions('R13 R12 J')).toEqual([12, 13, 14]);
+  });
+  it('treats a 1 after 13 as position 14', () => {
+    expect(positions('B1 B12 B13')).toEqual([12, 13, 14]);
+    expect(positions('B1 B2 B3')).toEqual([1, 2, 3]);
+    expect(positions('B13 B1 B2')).toBeNull();
+  });
+  it('refuses mixed colours', () => expect(positions('R4 B5 R6')).toBeNull());
+  it('gives jokers the missing colours of a set', () => {
+    const spec = arrangeSet(tiles('R7 B7 J'), ['red', 'blue', 'yellow', 'green'], 2)!;
+    expect(spec.cells.map((c) => c.color)).toEqual(['red', 'blue', 'yellow']);
+    expect(arrangeSet(tiles('R7 B8 Y7'), ['red', 'blue', 'yellow', 'green'], 2)).toBeNull();
+  });
+  it('extends runs at the ends', () => {
+    const m = run(1, 0, 'R4 R5 R6');
+    const ts = tiles('R7 J R3');
+    expect(extensionCells(m, ts, [])!.map((c) => c.pos)).toEqual([7, 3, 8]);
+  });
+  it('puts a robber tile on the right end or colour', () => {
+    const m = run(1, 0, 'R11 R12 R13');
+    expect(robCell(m, tiles('R1')[0]!, [], 1)!.pos).toBe(14);
+    expect(robCell(m, tiles('R9')[0]!, [], 1)).toBeNull();
+    const s = set(2, 0, 'Y3 G3 R3 B3 B3');
+    expect(robCell(s, tiles('J')[0]!, ['red', 'blue', 'yellow', 'green'], 6)!.color).toBe('red');
+  });
+});

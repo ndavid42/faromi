@@ -5,3 +5,4 @@ export * from './setup.js';
 export * from './swap.js';
 export * from './game.js';
 export * from './view.js';
+export * from './arrange.js';
