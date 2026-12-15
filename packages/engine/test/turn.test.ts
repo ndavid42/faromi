@@ -315,3 +315,18 @@ describe('drawn tiles', () => {
     expect(after.turn.drawnIds).toEqual([s.talon.at(-1)!.id, s.discards[1]![0]!.id]);
   });
 });
+
+describe('keeping a tile to discard', () => {
+  it('refuses a lay that would leave nothing to discard', () => {
+    const rack = tiles('R4 R5 R6');
+    const s = play(scenario({ racks: [rack, tiles('B5')], talon: tiles('B9') }), 0, { type: 'draw', source: 'talon' });
+    const drawn = s.players[0]!.rack.find((x) => x.value === 9)!;
+    const all = { kind: 'run' as const, cells: [...[4, 5, 6].map((v) => ({ tileId: id(rack, `R${v}`), pos: v }))] };
+    // Laying R4-R6 keeps B9 to discard: fine. Laying everything is refused.
+    play(s, 0, { type: 'lay', melds: [all] });
+    const s2 = play(scenario({ racks: [rack, tiles('B5')], talon: tiles('R7') }), 0, { type: 'draw', source: 'talon' });
+    const r7 = s2.players[0]!.rack.find((x) => x.value === 7)!;
+    expect(refused(s2, 0, { type: 'lay', melds: [{ kind: 'run', cells: [...all.cells, { tileId: r7.id, pos: 7 }] }] })).toMatch(/Keep one tile/);
+    expect(drawn).toBeTruthy();
+  });
+});

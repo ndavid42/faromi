@@ -190,6 +190,7 @@ const ERRORS_HU: Record<string, string> = {
   'This set cannot be robbed.': 'Ezt a színsort nem lehet kirabolni.',
   'Tiles added to a run must follow on without gaps.': 'A számsorhoz hézag nélkül lehet hozzáadni.',
   'Tiles can only be added at the ends of a run.': 'A számsorhoz csak a végeken lehet hozzáadni.',
+  'Keep one tile on your rack to discard.': 'Egy lapot meg kell tartanod a tábládon, hogy eldobhasd.',
   'Use the swapped joker first.': 'Előbb használd fel a kicserélt dzsókert.',
   'With the face-up tile you must go out this turn.': 'Az adulappal ebben a lépésben nyerned kell.',
   'You already took from that DS this turn.': 'Innen már húztál ebben a lépésben.',

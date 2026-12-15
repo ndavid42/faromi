@@ -222,6 +222,11 @@ function fail(message: string): never {
   throw new RuleError(message);
 }
 
+/** Every turn ends with a discard, so lays and robberies must leave at least one tile on the rack. */
+function checkTileLeftToDiscard(state: GameState, seat: number): void {
+  if (state.players[seat]!.rack.length === 0) fail('Keep one tile on your rack to discard.');
+}
+
 function referee(state: GameState, seat: number, action: Action): void {
   if (seat < 0 || seat >= state.playerCount) fail('No such player.');
   if (action.type === 'offerSwap') return offerSwap(state, seat, action.tileIds);
@@ -241,11 +246,14 @@ function referee(state: GameState, seat: number, action: Action): void {
     case 'takeFaceUp':
       return takeFaceUp(state, seat);
     case 'lay':
-      return lay(state, seat, action.melds);
+      lay(state, seat, action.melds);
+      return checkTileLeftToDiscard(state, seat);
     case 'extend':
-      return extend(state, seat, action.meldId, action.cells);
+      extend(state, seat, action.meldId, action.cells);
+      return checkTileLeftToDiscard(state, seat);
     case 'rob':
-      return rob(state, seat, action.meldId, action.add, action.take);
+      rob(state, seat, action.meldId, action.add, action.take);
+      return checkTileLeftToDiscard(state, seat);
     case 'swapJoker':
       return swapJoker(state, seat, action.meldId, action.jokerId, action.tileId);
     case 'resetTurn':
