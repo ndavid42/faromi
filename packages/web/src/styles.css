@@ -142,3 +142,8 @@ input[type='text'], input:not([type]) {
   content: ''; position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 50%;
   background: #7fd3ff; border: 2px solid #174630;
 }
+
+.seatrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seatrow select { padding: 8px 10px; border-radius: 8px; border: 0; font: inherit; max-width: 100%; }
+.log { list-style: none; margin: 8px 0 0; padding: 0; color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.log .latest { color: var(--ink); font-weight: 600; }

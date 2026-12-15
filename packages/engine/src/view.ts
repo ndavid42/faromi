@@ -21,6 +21,8 @@ export interface PlayerView {
   stolen: { tile: Tile; points: number }[][];
   substitutePoints: number[];
   hasLaid: boolean[];
+  /** Cycle of each player's first meld this round (robbery starts the cycle after). */
+  firstMeldCycle: (number | null)[];
   /** Whether each player has answered the swap (not what they offered). */
   swapAnswered: boolean[];
   agreesToEnd: boolean[];
@@ -50,6 +52,7 @@ export function viewFor(state: GameState, seat: number): PlayerView {
     stolen: state.players.map((p) => p.stolen),
     substitutePoints: state.players.map((p) => p.substitutePoints),
     hasLaid: state.players.map((p) => p.firstMeldCycle !== null),
+    firstMeldCycle: state.players.map((p) => p.firstMeldCycle),
     swapAnswered: state.players.map((p) => p.swapOffer !== null),
     agreesToEnd: state.players.map((p) => p.agreesToEnd),
     mySwapOffer: state.players[seat]!.swapOffer,

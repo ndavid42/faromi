@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Action,
   type CellSpec,
@@ -21,7 +21,9 @@ import {
   robCell,
   roundRules,
   standings,
+  viewFor,
 } from '@faromi/engine';
+import { PERSONALITIES, type Personality, nextAction, playBotTurn } from '@faromi/ai';
 import { type Key, type Lang, colorName, requirement, tr, translateError, winName } from './i18n';
 import { TileView } from './TileView';
 
@@ -29,8 +31,12 @@ const STORE = 'faromi-hotseat-v1';
 
 interface Saved {
   names: string[];
+  /** Personality id of the bot in each seat, or null for a human. */
+  bots?: (string | null)[];
   game: GameState;
 }
+
+const personality = (id: string | null | undefined): Personality | null => PERSONALITIES.find((p) => p.id === id) ?? null;
 
 function load(): Saved | null {
   try {
@@ -94,15 +100,21 @@ export function App() {
         </button>
       </header>
       {playing && saved ? (
-        <Game lang={lang} names={saved.names} game={saved.game} onChange={(game) => setSaved({ ...saved, game })} />
+        <Game
+          lang={lang}
+          names={saved.names}
+          bots={saved.bots ?? saved.names.map(() => null)}
+          game={saved.game}
+          onChange={(game) => setSaved((cur) => (cur ? { ...cur, game } : cur))}
+        />
       ) : (
         <SetupScreen
           lang={lang}
           canContinue={!!saved}
           onContinue={() => setPlaying(true)}
-          onStart={(names, settings) => {
+          onStart={(names, bots, settings) => {
             const game = createGame({ playerCount: names.length, settings, seed: Math.floor(Math.random() * 2 ** 31) });
-            setSaved({ names, game });
+            setSaved({ names, bots, game });
             setPlaying(true);
           }}
         />
@@ -115,14 +127,19 @@ function SetupScreen(props: {
   lang: Lang;
   canContinue: boolean;
   onContinue: () => void;
-  onStart: (names: string[], settings: Settings) => void;
+  onStart: (names: string[], bots: (string | null)[], settings: Settings) => void;
 }) {
   const { lang } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   const [count, setCount] = useState(4);
   const [names, setNames] = useState(['', '', '', '']);
+  const [bots, setBots] = useState<(string | null)[]>([null, 'bence', 'olga', 'gizi']);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const finalNames = names.slice(0, count).map((n, i) => n.trim() || t('playerN', { n: i + 1 }));
+  const seatBots = bots.slice(0, count);
+  const finalNames = names
+    .slice(0, count)
+    .map((n, i) => (seatBots[i] ? `${personality(seatBots[i])!.name} (${t('bot')})` : n.trim() || t('playerN', { n: i + 1 })));
+  const hasHuman = seatBots.some((b) => b === null);
 
   return (
     <main className="setup">
@@ -142,13 +159,25 @@ function SetupScreen(props: {
           ))}
         </div>
         {Array.from({ length: count }, (_, i) => (
-          <input
-            key={i}
-            placeholder={t('playerN', { n: i + 1 })}
-            value={names[i]}
-            onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
-          />
+          <div key={i} className="seatrow">
+            <select value={bots[i] ?? 'human'} onChange={(e) => setBots(bots.map((b, j) => (j === i ? (e.target.value === 'human' ? null : e.target.value) : b)))}>
+              <option value="human">{t('human')}</option>
+              {PERSONALITIES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({t(p.level)}): {t(`persona_${p.id}` as Key)}
+                </option>
+              ))}
+            </select>
+            {bots[i] === null && (
+              <input
+                placeholder={t('playerN', { n: i + 1 })}
+                value={names[i]}
+                onChange={(e) => setNames(names.map((x, j) => (j === i ? e.target.value : x)))}
+              />
+            )}
+          </div>
         ))}
+        {!hasHuman && <p className="error">{t('needHuman')}</p>}
       </section>
       <section>
         <h2>{t('settings')}</h2>
@@ -175,7 +204,7 @@ function SetupScreen(props: {
           onPick={(jokerPenalty) => setSettings({ ...settings, jokerPenalty })}
         />
       </section>
-      <button className="primary big" onClick={() => props.onStart(finalNames, settings)}>
+      <button className="primary big" disabled={!hasHuman} onClick={() => props.onStart(finalNames, seatBots, settings)}>
         {t('start')}
       </button>
     </main>
@@ -227,10 +256,104 @@ function sortTiles(tiles: Tile[], mode: SortMode): Tile[] {
   return tiles.slice().sort((a, b) => key(a) - key(b) || a.id - b.id);
 }
 
-function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (g: GameState) => void }) {
-  const { lang, names, game } = props;
+function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; game: GameState; onChange: (g: GameState) => void }) {
+  const { lang, names, game, bots } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
-  const seat = activeSeat(game);
+  const isBot = (s: number) => !!bots[s];
+  const humanSeats = names.map((_, i) => i).filter((i) => !isBot(i));
+  const active = activeSeat(game);
+  const activeHuman = active !== null && !isBot(active) ? active : null;
+  const [lastHuman, setLastHuman] = useState(humanSeats[0]!);
+  // The seat whose rack is on screen: the human whose turn it is, else the last human who played.
+  const seat: number | null = activeHuman ?? lastHuman;
+  const myTurn = game.phase === 'play' && game.turn.seat === seat;
+  const [log, setLog] = useState<string[]>([]);
+  const botSteps = useRef({ key: '', n: 0 });
+
+  useEffect(() => {
+    if (activeHuman !== null && activeHuman !== lastHuman) setLastHuman(activeHuman);
+  }, [activeHuman, lastHuman]);
+
+  const tileName = (x: Tile) => (x.joker ? t('jokerName') : `${colorName(lang, x.color)} ${x.value}`);
+
+  function describe(s: number, action: Action, before: GameState): string | null {
+    const name = names[s]!;
+    switch (action.type) {
+      case 'draw': {
+        if (action.source === 'talon') return t('logTalon', { name });
+        const ds = before.discards[rightDs(before, s)]!;
+        return t('logTake', { name, tile: tileName(ds[ds.length - 1]!) });
+      }
+      case 'drawOpposite': {
+        const ds = before.discards[action.ds]!;
+        return t('logTake', { name, tile: tileName(ds[ds.length - 1]!) });
+      }
+      case 'takeFaceUp':
+        return t('logAdulap', { name });
+      case 'lay':
+        return t('logLay', { name, n: action.melds.length });
+      case 'extend':
+        return t('logExtend', { name });
+      case 'rob': {
+        const owner = before.melds.find((m) => m.id === action.meldId)?.owner ?? 0;
+        return t('logRob', { name, owner: names[owner]! });
+      }
+      case 'swapJoker':
+        return t('logSwap', { name });
+      case 'discard': {
+        const tile = before.players[s]!.rack.find((x) => x.id === action.tileId);
+        return tile ? t('logDiscard', { name, tile: tileName(tile) }) : null;
+      }
+      default:
+        return null;
+    }
+  }
+
+  function addLog(lines: (string | null)[]) {
+    const clean = lines.filter((x): x is string => !!x);
+    if (clean.length) setLog((cur) => [...clean.reverse(), ...cur].slice(0, 8));
+  }
+
+  // Bots answer the swap at once and play their turns one action at a time.
+  useEffect(() => {
+    if (game.phase === 'swap') {
+      let g = game;
+      for (let s = 0; s < g.playerCount; s++) {
+        const bot = personality(bots[s]);
+        if (bot && g.players[s]!.swapOffer === null) g = playBotTurn(g, s, bot, Math.random).state;
+      }
+      if (g !== game) props.onChange(g);
+      return;
+    }
+    if (game.phase !== 'play') return;
+    const s = game.turn.seat;
+    const bot = personality(bots[s]);
+    if (!bot) return;
+    const timer = setTimeout(() => {
+      const key = `${game.round}-${game.turnIndex}`;
+      if (botSteps.current.key !== key) botSteps.current = { key, n: 0 };
+      botSteps.current.n++;
+      const action = nextAction(viewFor(game, s), bot, Math.random);
+      const r = botSteps.current.n < 40 ? applyAction(game, s, action) : ({ ok: false } as const);
+      if (r.ok) {
+        addLog([describe(s, action, game)]);
+        props.onChange(r.state);
+        return;
+      }
+      const res = playBotTurn(game, s, bot, Math.random);
+      const lines: (string | null)[] = [];
+      let g = game;
+      for (const a of res.actions) {
+        lines.push(describe(s, a, g));
+        const step = applyAction(g, s, a);
+        if (step.ok) g = step.state;
+      }
+      addLog(lines);
+      props.onChange(res.state);
+    }, 650);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [game]);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [staged, setStaged] = useState<MeldSpec[]>([]);
@@ -243,8 +366,8 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
   const rules = roundRules(game.round);
 
   // A new viewer (new turn or the next player's swap) needs the pass screen first.
-  const viewKey = seat === null ? null : `${game.round}-${game.phase}-${game.turnIndex}-${seat}`;
-  const hidden = viewKey !== null && revealed !== viewKey;
+  const viewKey = activeHuman === null ? null : `${game.round}-${game.phase}-${game.turnIndex}-${activeHuman}`;
+  const hidden = humanSeats.length > 1 && viewKey !== null && revealed !== viewKey;
 
   function reset() {
     setSelected([]);
@@ -260,6 +383,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
       return false;
     }
     setError(null);
+    addLog([describe(s, action, game)]);
     props.onChange(r.state);
     return true;
   }
@@ -340,6 +464,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
       <span>{t('cycle', { n: game.turn.cycle })}</span>
       <span className="req">{requirement(lang, game.round)}</span>
       <span className="spacer" />
+      {game.phase === 'play' && isBot(game.turn.seat) && <span className="hint">{t('thinking', { name: names[game.turn.seat]! })}</span>}
       {names.map((n, i) => (
         <span key={i} className={`score ${i === seat ? 'me' : ''}`}>
           {n}: {game.totals[i]}
@@ -347,6 +472,15 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
       ))}
     </div>
   );
+
+  if (game.phase === 'swap' && activeHuman === null) {
+    return (
+      <main className="game">
+        {header}
+        <p className="muted">{t('waitingSwap')}</p>
+      </main>
+    );
+  }
 
   if (game.phase === 'swap' && seat !== null && me) {
     return (
@@ -380,12 +514,12 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
   const meldsOf = (s: number) => game.melds.filter((m) => m.owner === s);
   const turn = game.turn;
   const drawn = turn.mainDraw !== null || turn.oppositeDraws.length > 0 || turn.tookFaceUp;
-  const canDraw = !opening;
+  const canDraw = myTurn && !opening;
   const canMainDraw = canDraw && turn.mainDraw === null && !turn.tookFaceUp;
-  const canTakeAdulap = !opening && turn.cycle >= 2 && !!game.faceUp && turn.mainDraw === null && !turn.tookFaceUp;
-  const canPlay = turn.cycle >= 2 && !opening;
+  const canTakeAdulap = myTurn && !opening && turn.cycle >= 2 && !!game.faceUp && turn.mainDraw === null && !turn.tookFaceUp;
+  const canPlay = myTurn && turn.cycle >= 2 && !opening;
   const canRob = canPlay && me.firstMeldCycle !== null && me.firstMeldCycle < turn.cycle;
-  const canDiscard = opening || drawn;
+  const canDiscard = myTurn && (opening || drawn);
   // Seats around the table, clockwise from the viewer at the bottom: left, top, right.
   const sides: Record<number, string[]> = { 2: ['bottom', 'top'], 3: ['bottom', 'left', 'right'], 4: ['bottom', 'left', 'top', 'right'] };
   const sideOf = (s: number) => sides[n]![(s - seat + n) % n]!;
@@ -397,6 +531,15 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
   return (
     <main className="game">
       {header}
+      {log.length > 0 && (
+        <ul className="log">
+          {log.slice(0, 4).map((line, i) => (
+            <li key={i} className={i === 0 ? 'latest' : ''}>
+              {line}
+            </li>
+          ))}
+        </ul>
+      )}
       <section className={`felt n${n}`}>
         {others.map((s) => (
           <div key={s} className={`opponent side-${sideOf(s)}`}>
@@ -438,7 +581,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
           const top = ds[ds.length - 1];
           const relation = s === seat ? 'dsOwn' : s === right ? 'dsRight' : 'dsOpposite';
           const canTake =
-            !!top && !opening && (s === right ? canMainDraw : s !== seat && !game.turn.oppositeDraws.includes(s));
+            !!top && canDraw && (s === right ? canMainDraw : s !== seat && !game.turn.oppositeDraws.includes(s));
           return (
             <div key={s} className={`pile ds corner-${cornerOf(s)}`}>
               <div className="label">
@@ -464,10 +607,10 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
 
       <section className="mine panel">
         <div className="who">
-          <strong>{t('turnOf', { name: names[seat]! })}</strong>
+          <strong>{t('turnOf', { name: names[game.turn.seat]! })}</strong>
           {stolenPts(seat) > 0 && <span className="muted">{t('stolen', { n: stolenPts(seat) })}</span>}
-          {opening && <span className="hint">{t('openingHint')}</span>}
-          {!opening && game.turn.cycle === 1 && <span className="hint">{t('firstCycleHint')}</span>}
+          {myTurn && opening && <span className="hint">{t('openingHint')}</span>}
+          {myTurn && !opening && game.turn.cycle === 1 && <span className="hint">{t('firstCycleHint')}</span>}
         </div>
         {received.length > 0 && game.turn.cycle === 1 && (
           <div className="received">
@@ -498,7 +641,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
           </div>
         )}
         <h3>{t('rack')}</h3>
-        <Rack tiles={rackTiles} selected={selected} onToggle={toggle} fresh={game.turn.drawnIds} />
+        <Rack tiles={rackTiles} selected={selected} onToggle={toggle} fresh={myTurn ? game.turn.drawnIds : []} />
         <div className="actions">
           <SortButtons t={t} mode={sortMode} setMode={setSortMode} />
           <span className="muted">{t('selected', { n: selected.length })}</span>
@@ -506,7 +649,9 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
           <label className="check">
             <input type="checkbox" checked={jokersLow} onChange={(e) => setJokersLow(e.target.checked)} /> {t('jokersLow')}
           </label>
-          <button onClick={makeMeld}>{t('makeMeld')}</button>
+          <button disabled={!canPlay} onClick={makeMeld}>
+            {t('makeMeld')}
+          </button>
           {staged.length > 0 && (
             <>
               <button onClick={() => setStaged([])}>{t('cancel')}</button>
@@ -515,7 +660,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
               </button>
             </>
           )}
-          {game.turn.snapshot && (
+          {myTurn && game.turn.snapshot && (
             <button
               onClick={() => {
                 act(seat, { type: 'resetTurn' });

@@ -1,0 +1,15 @@
+{
+  "name": "@faromi/ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "simulate": "vitest run test/simulate.test.ts"
+  },
+  "dependencies": {
+    "@faromi/engine": "0.1.0"
+  }
+}

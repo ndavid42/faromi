@@ -11,7 +11,8 @@ AI players, ELO ranking and a 3D table. The game is Hungarian by default, with E
 | Package | What it is |
 | --- | --- |
 | `packages/engine` | The rules engine: pure TypeScript, no UI, no network. Used by the client, the server and the AI. |
-| `packages/web` | Hot-seat 2D prototype in React (one device, players take turns). |
+| `packages/ai` | Computer players (Easy and Normal). Bots decide from their own `PlayerView` only. |
+| `packages/web` | Hot-seat 2D prototype in React (one device, players take turns), with bot seats. |
 
 ## Development
 
@@ -45,9 +46,29 @@ Actions: `offerSwap`, `draw` (talon or right DS), `drawOpposite`, `takeFaceUp`, 
 ## Web prototype (hot-seat)
 
 `packages/web` is a 2D prototype for one device: players take turns and pass the device between them.
-It is Hungarian by default, with an English switch.
+It is Hungarian by default, with an English switch. Each seat can be a human or a bot;
+with one human there is no pass screen, and bots play one action at a time.
 
 ```sh
 npm run dev -w @faromi/web     # local dev server
 npm run build -w @faromi/web   # one self-contained file: packages/web/dist/index.html
+```
+
+## AI players
+
+`packages/ai` holds the bots. `findMelds` searches the rack for the best set of melds
+(most tiles, then most points) that meets the round's first-meld requirement.
+`nextAction(view, personality, rng)` picks one action from a player's own view, and
+`playBotTurn` plays a whole turn with safe fallbacks.
+
+| Bot | Level | Style |
+|---|---|---|
+| Kata | Easy | Beginner, never robs |
+| Tibi | Easy | Plays it simple |
+| Bence | Normal | Bold robber |
+| Olga | Normal | Careful, watches what she discards |
+| Gizi | Normal | Collects from the discard stacks |
+
+```sh
+npm test -w @faromi/ai          # finder tests + bot-vs-bot matches
 ```
