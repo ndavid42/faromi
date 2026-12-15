@@ -110,3 +110,28 @@ input[type='text'], input:not([type]) {
 .scores th:first-child { text-align: left; }
 .standings { font-size: 1.1rem; }
 .confirm { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* The table seen from above: the viewer at the bottom, others clockwise (left, top, right),
+   each DS in the corner on its owner's left, talon and adulap in the middle. */
+.felt {
+  display: grid; gap: 10px; margin: 10px 0; padding: 12px; border-radius: 18px;
+  background: rgba(0, 0, 0, 0.14); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.06);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-areas: 'tl top tr' 'left center right' 'bl bottom br';
+  align-items: center;
+}
+.felt .opponent { background: var(--panel); border-radius: 12px; padding: 10px; align-self: stretch; }
+.side-top { grid-area: top; }
+.side-left { grid-area: left; }
+.side-right { grid-area: right; }
+.side-bottom { grid-area: bottom; text-align: center; }
+.corner-tl { grid-area: tl; }
+.corner-tr { grid-area: tr; }
+.corner-bl { grid-area: bl; }
+.corner-br { grid-area: br; }
+.felt .center { grid-area: center; display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.felt .ds { justify-self: center; }
+.me-label { color: var(--accent); }
+@media (max-width: 700px) {
+  .felt { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'top top' 'left right' 'center center' 'tl tr' 'bl br' 'bottom bottom'; }
+}

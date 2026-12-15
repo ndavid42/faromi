@@ -374,14 +374,28 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
   const received = game.swapReceived[seat]!.map((id) => me.rack.find((x) => x.id === id)).filter((x): x is Tile => !!x);
   const others = Array.from({ length: n - 1 }, (_, k) => (seat + 1 + k) % n);
   const meldsOf = (s: number) => game.melds.filter((m) => m.owner === s);
+  const turn = game.turn;
+  const drawn = turn.mainDraw !== null || turn.oppositeDraws.length > 0 || turn.tookFaceUp;
+  const canDraw = !opening && !turn.snapshot;
+  const canMainDraw = canDraw && turn.mainDraw === null;
+  const canTakeAdulap = !opening && turn.cycle >= 2 && !!game.faceUp && turn.mainDraw === null && !turn.tookFaceUp;
+  const canPlay = turn.cycle >= 2 && drawn;
+  const canRob = canPlay && me.firstMeldCycle !== null && me.firstMeldCycle < turn.cycle;
+  const canDiscard = opening || drawn;
+  // Seats around the table, clockwise from the viewer at the bottom: left, top, right.
+  const sides: Record<number, string[]> = { 2: ['bottom', 'top'], 3: ['bottom', 'left', 'right'], 4: ['bottom', 'left', 'top', 'right'] };
+  const sideOf = (s: number) => sides[n]![(s - seat + n) % n]!;
+  // Each player's DS lies in the corner on their left.
+  const corners: Record<string, string> = { bottom: 'bl', left: 'tl', top: 'tr', right: 'br' };
+  const cornerOf = (s: number) => corners[sideOf(s)]!;
   const stolenPts = (s: number) => game.players[s]!.stolen.reduce((a, x) => a + x.points, 0) + game.players[s]!.substitutePoints;
 
   return (
     <main className="game">
       {header}
-      <section className="opponents">
+      <section className={`felt n${n}`}>
         {others.map((s) => (
-          <div key={s} className="opponent panel">
+          <div key={s} className={`opponent side-${sideOf(s)}`}>
             <div className="who">
               <strong>{names[s]}</strong>
               <span>{t('tiles', { n: game.players[s]!.rack.length })}</span>
@@ -390,36 +404,39 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
             </div>
             <div className="melds">
               {meldsOf(s).map((m) => (
-                <MeldView key={m.id} meld={m} onJoker={(j) => swapJoker(m, j)}>
-                  <button onClick={() => startRob(m)}>{t('rob')}</button>
+                <MeldView key={m.id} meld={m} onJoker={canRob ? (j) => swapJoker(m, j) : undefined}>
+                  <button disabled={!canRob} onClick={() => startRob(m)}>
+                    {t('rob')}
+                  </button>
                 </MeldView>
               ))}
             </div>
           </div>
         ))}
-      </section>
-
-      <section className="table panel">
-        <div className="pile">
-          <div className="label">{t('talon')}</div>
-          <div className="talon">{game.talon.length}</div>
-          <button disabled={opening} onClick={() => act(seat, { type: 'draw', source: 'talon' })}>
-            {t('drawTalon')}
-          </button>
-        </div>
-        <div className="pile">
-          <div className="label">{t('adulap')}</div>
-          {game.faceUp ? <TileView tile={game.faceUp} /> : <div className="empty" />}
-          <button disabled={!game.faceUp || opening} onClick={() => act(seat, { type: 'takeFaceUp' })}>
-            {t('takeAdulap')}
-          </button>
+        <div className="center">
+          <div className="pile">
+            <div className="label">{t('talon')}</div>
+            <div className="talon">{game.talon.length}</div>
+            <button disabled={!canMainDraw} onClick={() => act(seat, { type: 'draw', source: 'talon' })}>
+              {t('drawTalon')}
+            </button>
+          </div>
+          <div className="pile">
+            <div className="label">{t('adulap')}</div>
+            {game.faceUp ? <TileView tile={game.faceUp} /> : <div className="empty" />}
+            <button disabled={!canTakeAdulap} onClick={() => act(seat, { type: 'takeFaceUp' })}>
+              {t('takeAdulap')}
+            </button>
+          </div>
         </div>
         {Array.from({ length: n }, (_, s) => s).map((s) => {
           const ds = game.discards[s]!;
           const top = ds[ds.length - 1];
           const relation = s === seat ? 'dsOwn' : s === right ? 'dsRight' : 'dsOpposite';
+          const canTake =
+            !!top && canDraw && (s === right ? canMainDraw : s !== seat && !game.turn.oppositeDraws.includes(s));
           return (
-            <div key={s} className="pile">
+            <div key={s} className={`pile ds corner-${cornerOf(s)}`}>
               <div className="label">
                 {t('dsOf', { name: names[s]! })} · {t(relation)}
               </div>
@@ -427,16 +444,18 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
               <span className="muted">{t('tiles', { n: ds.length })}</span>
               {s !== seat && (
                 <button
-                  disabled={!top || opening}
+                  disabled={!canTake}
                   onClick={() => act(seat, s === right ? { type: 'draw', source: 'right' } : { type: 'drawOpposite', ds: s })}
                 >
                   {t('take')}
                 </button>
               )}
-              {s !== seat && s !== right && !opposite.includes(s) && null}
             </div>
           );
         })}
+        <div className="side-bottom me-label">
+          <strong>{names[seat]}</strong>
+        </div>
       </section>
 
       <section className="mine panel">
@@ -453,8 +472,10 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
         )}
         <div className="melds">
           {meldsOf(seat).map((m) => (
-            <MeldView key={m.id} meld={m} onJoker={(j) => swapJoker(m, j)}>
-              <button onClick={() => extend(m)}>{t('add')}</button>
+            <MeldView key={m.id} meld={m} onJoker={canRob ? (j) => swapJoker(m, j) : undefined}>
+              <button disabled={!canPlay} onClick={() => extend(m)}>
+                {t('add')}
+              </button>
             </MeldView>
           ))}
           {staged.map((spec, i) => (
@@ -485,7 +506,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
           {staged.length > 0 && (
             <>
               <button onClick={() => setStaged([])}>{t('cancel')}</button>
-              <button className="primary" onClick={() => act(seat, { type: 'lay', melds: staged }) && setStaged([])}>
+              <button className="primary" disabled={!canPlay} onClick={() => act(seat, { type: 'lay', melds: staged }) && setStaged([])}>
                 {t('layMelds')}
               </button>
             </>
@@ -503,6 +524,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
           )}
           <button
             className="primary"
+            disabled={!canDiscard}
             onClick={() => {
               if (selected.length !== 1) return setError(t('needOne'));
               if (act(seat, { type: 'discard', tileId: selected[0]! })) reset();
@@ -586,7 +608,7 @@ function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number)
   );
 }
 
-function MeldView(props: { meld: Meld; onJoker: (jokerId: number) => void; children?: React.ReactNode }) {
+function MeldView(props: { meld: Meld; onJoker?: (jokerId: number) => void; children?: React.ReactNode }) {
   const { meld } = props;
   const items: React.ReactNode[] = [];
   if (meld.kind === 'run') {
@@ -599,7 +621,7 @@ function MeldView(props: { meld: Meld; onJoker: (jokerId: number) => void; child
           tile={c.tile}
           small
           standsFor={c.tile.joker ? { color: meld.color, value: c.pos === 14 ? 1 : c.pos } : undefined}
-          onClick={c.tile.joker ? () => props.onJoker(c.tile.id) : undefined}
+          onClick={c.tile.joker && props.onJoker ? () => props.onJoker!(c.tile.id) : undefined}
         />,
       );
     });
@@ -611,7 +633,7 @@ function MeldView(props: { meld: Meld; onJoker: (jokerId: number) => void; child
           tile={c.tile}
           small
           standsFor={c.tile.joker ? { color: c.color, value: meld.value } : undefined}
-          onClick={c.tile.joker ? () => props.onJoker(c.tile.id) : undefined}
+          onClick={c.tile.joker && props.onJoker ? () => props.onJoker!(c.tile.id) : undefined}
         />,
       ),
     );
@@ -660,7 +682,7 @@ function RobModal(props: {
     <div className="modal">
       <div className="panel">
         <h2>{t('robTitle')}</h2>
-        <MeldView meld={meld} onJoker={() => undefined} />
+        <MeldView meld={meld} />
         <div className="rack">
           {eligible.map((e) => (
             <TileView
