@@ -78,7 +78,7 @@ export function scenario(o: ScenarioOptions): GameState {
   s.discards = o.discards ?? Array.from({ length: n }, () => []);
   s.faceUp = o.faceUp === undefined ? t('Y9') : o.faceUp;
   s.turnIndex = (cycle - 1) * n + seat;
-  s.turn = { seat, cycle, mainDraw: null, oppositeDraws: [], tookFaceUp: false, pendingJoker: null, snapshot: null };
+  s.turn = { seat, cycle, mainDraw: null, oppositeDraws: [], drawnIds: [], tookFaceUp: false, pendingJoker: null, snapshot: null };
   return s;
 }
 

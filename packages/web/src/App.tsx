@@ -35,7 +35,11 @@ interface Saved {
 function load(): Saved | null {
   try {
     const raw = localStorage.getItem(STORE);
-    return raw ? (JSON.parse(raw) as Saved) : null;
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as Saved;
+    // Games saved by an older version have no list of drawn tiles.
+    saved.game.turn.drawnIds ??= [];
+    return saved;
   } catch {
     return null;
   }
@@ -494,7 +498,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
           </div>
         )}
         <h3>{t('rack')}</h3>
-        <Rack tiles={rackTiles} selected={selected} onToggle={toggle} />
+        <Rack tiles={rackTiles} selected={selected} onToggle={toggle} fresh={game.turn.drawnIds} />
         <div className="actions">
           <SortButtons t={t} mode={sortMode} setMode={setSortMode} />
           <span className="muted">{t('selected', { n: selected.length })}</span>
@@ -598,11 +602,17 @@ function SortButtons(props: { t: (k: Key) => string; mode: SortMode; setMode: (m
   );
 }
 
-function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number) => void }) {
+function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number) => void; fresh?: number[] }) {
   return (
     <div className="rack">
       {props.tiles.map((x) => (
-        <TileView key={x.id} tile={x} selected={props.selected.includes(x.id)} onClick={() => props.onToggle(x.id)} />
+        <TileView
+          key={x.id}
+          tile={x}
+          fresh={props.fresh?.includes(x.id)}
+          selected={props.selected.includes(x.id)}
+          onClick={() => props.onToggle(x.id)}
+        />
       ))}
     </div>
   );

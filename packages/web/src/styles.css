@@ -135,3 +135,10 @@ input[type='text'], input:not([type]) {
 @media (max-width: 700px) {
   .felt { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'top top' 'left right' 'center center' 'tl tr' 'bl br' 'bottom bottom'; }
 }
+
+/* Tiles drawn this turn */
+.tile.fresh { box-shadow: 0 0 0 3px #7fd3ff, 0 3px 8px rgba(0, 0, 0, 0.4); }
+.tile.fresh::after {
+  content: ''; position: absolute; top: -5px; right: -5px; width: 12px; height: 12px; border-radius: 50%;
+  background: #7fd3ff; border: 2px solid #174630;
+}

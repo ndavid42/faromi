@@ -47,6 +47,8 @@ export interface TurnState {
   oppositeDraws: number[];
   /** Took the face-up tile: must go out this turn. */
   tookFaceUp: boolean;
+  /** Ids of the tiles drawn this turn (so the player can spot them on the rack). */
+  drawnIds: number[];
   /** A joker taken by a joker swap that must be used in the next action. */
   pendingJoker: Tile | null;
   /** State to go back to with resetTurn: taken before the first lay, rob, swap or face-up draw. */
@@ -181,7 +183,7 @@ function startRound(state: GameState, round: RoundNumber, dealer: number): void 
 }
 
 function newTurn(seat: number, cycle: number): TurnState {
-  return { seat, cycle, mainDraw: null, oppositeDraws: [], tookFaceUp: false, pendingJoker: null, snapshot: null };
+  return { seat, cycle, mainDraw: null, oppositeDraws: [], drawnIds: [], tookFaceUp: false, pendingJoker: null, snapshot: null };
 }
 
 /** Seat whose DS lies on this seat's right (the previous player's discards). */
@@ -289,11 +291,15 @@ function draw(state: GameState, seat: number, source: 'talon' | 'right'): void {
   if (source === 'talon') {
     if (state.talon.length === 0) refillTalon(state);
     if (state.talon.length === 0) fail('The talon is empty.');
-    state.players[seat]!.rack.push(state.talon.pop()!);
+    const tile = state.talon.pop()!;
+    state.players[seat]!.rack.push(tile);
+    turn.drawnIds.push(tile.id);
   } else {
     const ds = state.discards[rightDs(state, seat)]!;
     if (ds.length === 0) fail('The DS on your right is empty.');
-    state.players[seat]!.rack.push(ds.pop()!);
+    const tile = ds.pop()!;
+    state.players[seat]!.rack.push(tile);
+    turn.drawnIds.push(tile.id);
   }
   turn.mainDraw = source;
 }
@@ -314,7 +320,9 @@ function drawOpposite(state: GameState, seat: number, ds: number): void {
   if (turn.oppositeDraws.includes(ds)) fail('You already took from that DS this turn.');
   const pile = state.discards[ds]!;
   if (pile.length === 0) fail('That DS is empty.');
-  state.players[seat]!.rack.push(pile.pop()!);
+  const tile = pile.pop()!;
+  state.players[seat]!.rack.push(tile);
+  turn.drawnIds.push(tile.id);
   turn.oppositeDraws.push(ds);
 }
 
@@ -326,6 +334,7 @@ function takeFaceUp(state: GameState, seat: number): void {
   if (turn.tookFaceUp) fail('You already took the face-up tile.');
   startPlays(state);
   state.players[seat]!.rack.push(state.faceUp);
+  turn.drawnIds.push(state.faceUp.id);
   state.faceUp = null;
   turn.tookFaceUp = true;
 }
@@ -356,6 +365,7 @@ function resetTurn(state: GameState): void {
   state.nextMeldId = snap.nextMeldId;
   state.turn.snapshot = null;
   state.turn.pendingJoker = null;
+  if (state.turn.tookFaceUp && snap.faceUp) state.turn.drawnIds = state.turn.drawnIds.filter((id) => id !== snap.faceUp!.id);
   state.turn.tookFaceUp = false;
 }
 

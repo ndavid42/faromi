@@ -307,3 +307,11 @@ describe('winning and scoring', () => {
     }
   });
 });
+
+describe('drawn tiles', () => {
+  it('remembers which tiles were drawn this turn', () => {
+    const s = scenario({ racks: [tiles('R5'), tiles('B5'), tiles('Y5'), tiles('G5')], discards: [[], [t('B9')], [], []] });
+    const after = play(s, 0, { type: 'draw', source: 'talon' }, { type: 'drawOpposite', ds: 1 });
+    expect(after.turn.drawnIds).toEqual([s.talon.at(-1)!.id, s.discards[1]![0]!.id]);
+  });
+});

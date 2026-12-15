@@ -4,13 +4,15 @@ import type { Color, Tile } from '@faromi/engine';
 export function TileView(props: {
   tile: Tile;
   selected?: boolean;
+  /** Drawn this turn: marked so the player can find it. */
+  fresh?: boolean;
   small?: boolean;
   onClick?: () => void;
   /** For a joker in a meld: the tile it stands for. */
   standsFor?: { color: Color; value: number };
 }) {
   const { tile } = props;
-  const cls = ['tile', `c-${tile.color}`, props.small ? 'small' : '', props.selected ? 'selected' : '', props.onClick ? 'clickable' : '']
+  const cls = ['tile', `c-${tile.color}`, props.small ? 'small' : '', props.selected ? 'selected' : '', props.fresh ? 'fresh' : '', props.onClick ? 'clickable' : '']
     .filter(Boolean)
     .join(' ');
   return (
