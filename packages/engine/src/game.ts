@@ -224,7 +224,12 @@ function fail(message: string): never {
 
 /** Every turn ends with a discard, so lays and robberies must leave at least one tile on the rack. */
 function checkTileLeftToDiscard(state: GameState, seat: number): void {
-  if (state.players[seat]!.rack.length === 0) fail('Keep one tile on your rack to discard.');
+  if (state.players[seat]!.rack.length > 0) return;
+  // An opposite DS top can still be taken to discard.
+  const canStillDraw = oppositeDss(state, seat).some(
+    (s) => !state.turn.oppositeDraws.includes(s) && state.discards[s]!.length > 0,
+  );
+  if (!canStillDraw) fail('Keep one tile on your rack to discard.');
 }
 
 function referee(state: GameState, seat: number, action: Action): void {
@@ -287,13 +292,13 @@ function offerSwap(state: GameState, seat: number, tileIds: number[]): void {
 
 // ---------- draws ----------
 
-function checkCanDraw(state: GameState): void {
+function checkCanDraw(state: GameState, afterLaying: boolean): void {
   if (isOpeningTurn(state)) fail('The first player only discards on the opening turn.');
-  if (state.turn.snapshot) fail('Draw before laying any tiles.');
+  if (!afterLaying && state.turn.snapshot) fail('Draw before laying any tiles.');
 }
 
 function draw(state: GameState, seat: number, source: 'talon' | 'right'): void {
-  checkCanDraw(state);
+  checkCanDraw(state, false);
   const turn = state.turn;
   if (turn.mainDraw) fail('You can draw only one tile from the talon or the right DS.');
   if (source === 'talon') {
@@ -321,8 +326,9 @@ function refillTalon(state: GameState): void {
   state.rngState = rng.state();
 }
 
+/** Opposite DS tops may be taken before or after laying (Dave, 2026-12-15). */
 function drawOpposite(state: GameState, seat: number, ds: number): void {
-  checkCanDraw(state);
+  checkCanDraw(state, true);
   const turn = state.turn;
   if (!oppositeDss(state, seat).includes(ds)) fail('That is not an opposite DS.');
   if (turn.oppositeDraws.includes(ds)) fail('You already took from that DS this turn.');
@@ -330,6 +336,8 @@ function drawOpposite(state: GameState, seat: number, ds: number): void {
   if (pile.length === 0) fail('That DS is empty.');
   const tile = pile.pop()!;
   state.players[seat]!.rack.push(tile);
+  // An undo of this turn's lays keeps tiles drawn after them.
+  turn.snapshot?.players[seat]!.rack.push(structuredClone(tile));
   turn.drawnIds.push(tile.id);
   turn.oppositeDraws.push(ds);
 }

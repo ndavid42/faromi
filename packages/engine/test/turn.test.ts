@@ -330,3 +330,36 @@ describe('keeping a tile to discard', () => {
     expect(drawn).toBeTruthy();
   });
 });
+
+describe('drawing after laying (Dave, 2026-12-15)', () => {
+  it('allows opposite DS draws after laying, also to get a tile to discard', () => {
+    const rack = tiles('R4 R5 R6 R7');
+    const s = scenario({ racks: [rack, tiles('B5'), tiles('Y5'), tiles('G5')], talon: tiles('R8'), discards: [[], [t('B9')], [], []] });
+    const drawn = play(s, 0, { type: 'draw', source: 'talon' });
+    const r8 = drawn.players[0]!.rack.find((x) => x.value === 8)!;
+    const laid = play(drawn, 0, {
+      type: 'lay',
+      melds: [{ kind: 'run', cells: [...[4, 5, 6, 7].map((v) => ({ tileId: id(rack, `R${v}`), pos: v })), { tileId: r8.id, pos: 8 }] }],
+    });
+    expect(laid.players[0]!.rack).toHaveLength(0);
+    expect(refused(laid, 0, { type: 'draw', source: 'right' })).toMatch(/Draw before/);
+    const took = play(laid, 0, { type: 'drawOpposite', ds: 1 });
+    const end = play(took, 0, { type: 'discard', tileId: took.players[0]!.rack[0]!.id });
+    expect(end.phase).toBe('roundOver');
+  });
+
+  it('keeps a tile drawn after laying when the lays are undone', () => {
+    const rack = tiles('R4 R5 R6 B1');
+    const s = scenario({ racks: [rack, tiles('B5'), tiles('Y5'), tiles('G5')], discards: [[], [t('B9')], [], []] });
+    const after = play(
+      s,
+      0,
+      { type: 'draw', source: 'talon' },
+      { type: 'lay', melds: [{ kind: 'run', cells: [4, 5, 6].map((v) => ({ tileId: id(rack, `R${v}`), pos: v })) }] },
+      { type: 'drawOpposite', ds: 1 },
+      { type: 'resetTurn' },
+    );
+    expect(after.players[0]!.rack).toHaveLength(6);
+    expect(after.discards[1]).toHaveLength(0);
+  });
+});

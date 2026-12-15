@@ -438,7 +438,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
           const top = ds[ds.length - 1];
           const relation = s === seat ? 'dsOwn' : s === right ? 'dsRight' : 'dsOpposite';
           const canTake =
-            !!top && canDraw && (s === right ? canMainDraw : s !== seat && !game.turn.oppositeDraws.includes(s));
+            !!top && !opening && (s === right ? canMainDraw : s !== seat && !game.turn.oppositeDraws.includes(s));
           return (
             <div key={s} className={`pile ds corner-${cornerOf(s)}`}>
               <div className="label">
