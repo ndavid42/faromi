@@ -645,7 +645,6 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
         />
         <div className="controls">
         <div className="actions">
-          <span className="muted">{t('selected', { n: selected.length })}</span>
           <label className="check">
             <input type="checkbox" checked={jokersLow} onChange={(e) => setJokersLow(e.target.checked)} /> {t('jokersLow')}
           </label>
@@ -768,6 +767,7 @@ function SortButtons(props: { t: (k: Key) => string; mode: SortMode; setMode: (m
 function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number) => void; fresh?: number[]; sort: React.ReactNode }) {
   return (
     <div className="rackwrap">
+    {props.sort}
     <div className="rack">
       {props.tiles.map((x) => (
         <TileView
@@ -779,7 +779,6 @@ function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number)
         />
       ))}
     </div>
-    {props.sort}
     </div>
   );
 }
