@@ -342,10 +342,30 @@ describe('drawing after laying (Dave, 2026-12-15)', () => {
       melds: [{ kind: 'run', cells: [...[4, 5, 6, 7].map((v) => ({ tileId: id(rack, `R${v}`), pos: v })), { tileId: r8.id, pos: 8 }] }],
     });
     expect(laid.players[0]!.rack).toHaveLength(0);
-    expect(refused(laid, 0, { type: 'draw', source: 'right' })).toMatch(/Draw before/);
+    expect(refused(laid, 0, { type: 'draw', source: 'right' })).toMatch(/only one/);
     const took = play(laid, 0, { type: 'drawOpposite', ds: 1 });
     const end = play(took, 0, { type: 'discard', tileId: took.players[0]!.rack[0]!.id });
     expect(end.phase).toBe('roundOver');
+  });
+
+  it('allows the talon draw after laying and opposite draws', () => {
+    const rack = tiles('R4 R5 R6 B1');
+    const s = scenario({ racks: [rack, tiles('B5'), tiles('Y5'), tiles('G5')], discards: [[], [t('B9')], [], []] });
+    const after = play(
+      s,
+      0,
+      { type: 'drawOpposite', ds: 1 },
+      { type: 'lay', melds: [{ kind: 'run', cells: [4, 5, 6].map((v) => ({ tileId: id(rack, `R${v}`), pos: v })) }] },
+      { type: 'draw', source: 'talon' },
+    );
+    expect(after.players[0]!.rack).toHaveLength(3);
+    expect(refused(after, 0, { type: 'draw', source: 'talon' })).toMatch(/only one/);
+  });
+
+  it('forbids talon and right DS after taking the face-up tile', () => {
+    const s = scenario({ racks: [tiles('R4 B9'), tiles('B5')], faceUp: t('R6') });
+    const took = play(s, 0, { type: 'takeFaceUp' });
+    expect(refused(took, 0, { type: 'draw', source: 'talon' })).toMatch(/face-up/);
   });
 
   it('keeps a tile drawn after laying when the lays are undone', () => {

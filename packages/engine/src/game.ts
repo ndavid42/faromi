@@ -225,10 +225,14 @@ function fail(message: string): never {
 /** Every turn ends with a discard, so lays and robberies must leave at least one tile on the rack. */
 function checkTileLeftToDiscard(state: GameState, seat: number): void {
   if (state.players[seat]!.rack.length > 0) return;
-  // An opposite DS top can still be taken to discard.
-  const canStillDraw = oppositeDss(state, seat).some(
-    (s) => !state.turn.oppositeDraws.includes(s) && state.discards[s]!.length > 0,
-  );
+  // A tile can still be drawn to discard.
+  const turn = state.turn;
+  const mainOpen =
+    turn.mainDraw === null &&
+    !turn.tookFaceUp &&
+    (state.talon.length > 0 || state.discards.some((d) => d.length > 1) || state.discards[rightDs(state, seat)]!.length > 0);
+  const canStillDraw =
+    mainOpen || oppositeDss(state, seat).some((s) => !turn.oppositeDraws.includes(s) && state.discards[s]!.length > 0);
   if (!canStillDraw) fail('Keep one tile on your rack to discard.');
 }
 
@@ -292,27 +296,31 @@ function offerSwap(state: GameState, seat: number, tileIds: number[]): void {
 
 // ---------- draws ----------
 
-function checkCanDraw(state: GameState, afterLaying: boolean): void {
+/** Draws may come before or after laying (Dave, 2026-12-15). */
+function checkCanDraw(state: GameState): void {
   if (isOpeningTurn(state)) fail('The first player only discards on the opening turn.');
-  if (!afterLaying && state.turn.snapshot) fail('Draw before laying any tiles.');
+}
+
+/** Puts a drawn tile on the rack; an undo of this turn's lays keeps it. */
+function giveDrawn(state: GameState, seat: number, tile: Tile): void {
+  state.players[seat]!.rack.push(tile);
+  state.turn.snapshot?.players[seat]!.rack.push(structuredClone(tile));
+  state.turn.drawnIds.push(tile.id);
 }
 
 function draw(state: GameState, seat: number, source: 'talon' | 'right'): void {
-  checkCanDraw(state, false);
+  checkCanDraw(state);
   const turn = state.turn;
   if (turn.mainDraw) fail('You can draw only one tile from the talon or the right DS.');
+  if (turn.tookFaceUp) fail('After taking the face-up tile you cannot draw from the talon or the right DS.');
   if (source === 'talon') {
     if (state.talon.length === 0) refillTalon(state);
     if (state.talon.length === 0) fail('The talon is empty.');
-    const tile = state.talon.pop()!;
-    state.players[seat]!.rack.push(tile);
-    turn.drawnIds.push(tile.id);
+    giveDrawn(state, seat, state.talon.pop()!);
   } else {
     const ds = state.discards[rightDs(state, seat)]!;
     if (ds.length === 0) fail('The DS on your right is empty.');
-    const tile = ds.pop()!;
-    state.players[seat]!.rack.push(tile);
-    turn.drawnIds.push(tile.id);
+    giveDrawn(state, seat, ds.pop()!);
   }
   turn.mainDraw = source;
 }
@@ -326,19 +334,14 @@ function refillTalon(state: GameState): void {
   state.rngState = rng.state();
 }
 
-/** Opposite DS tops may be taken before or after laying (Dave, 2026-12-15). */
 function drawOpposite(state: GameState, seat: number, ds: number): void {
-  checkCanDraw(state, true);
+  checkCanDraw(state);
   const turn = state.turn;
   if (!oppositeDss(state, seat).includes(ds)) fail('That is not an opposite DS.');
   if (turn.oppositeDraws.includes(ds)) fail('You already took from that DS this turn.');
   const pile = state.discards[ds]!;
   if (pile.length === 0) fail('That DS is empty.');
-  const tile = pile.pop()!;
-  state.players[seat]!.rack.push(tile);
-  // An undo of this turn's lays keeps tiles drawn after them.
-  turn.snapshot?.players[seat]!.rack.push(structuredClone(tile));
-  turn.drawnIds.push(tile.id);
+  giveDrawn(state, seat, pile.pop()!);
   turn.oppositeDraws.push(ds);
 }
 

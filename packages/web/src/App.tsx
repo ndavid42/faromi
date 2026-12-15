@@ -380,8 +380,8 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
   const meldsOf = (s: number) => game.melds.filter((m) => m.owner === s);
   const turn = game.turn;
   const drawn = turn.mainDraw !== null || turn.oppositeDraws.length > 0 || turn.tookFaceUp;
-  const canDraw = !opening && !turn.snapshot;
-  const canMainDraw = canDraw && turn.mainDraw === null;
+  const canDraw = !opening;
+  const canMainDraw = canDraw && turn.mainDraw === null && !turn.tookFaceUp;
   const canTakeAdulap = !opening && turn.cycle >= 2 && !!game.faceUp && turn.mainDraw === null && !turn.tookFaceUp;
   const canPlay = turn.cycle >= 2 && drawn;
   const canRob = canPlay && me.firstMeldCycle !== null && me.firstMeldCycle < turn.cycle;
