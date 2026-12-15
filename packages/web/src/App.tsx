@@ -587,37 +587,37 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
               <div className="label">
                 {t('dsOf', { name: names[s]! })} · {t(relation)}
               </div>
-              {top ? <TileView tile={top} /> : <div className="empty" />}
-              <span className="muted">{t('tiles', { n: ds.length })}</span>
-              {s !== seat && (
-                <button
-                  disabled={!canTake}
-                  onClick={() => act(seat, s === right ? { type: 'draw', source: 'right' } : { type: 'drawOpposite', ds: s })}
-                >
-                  {t('take')}
-                </button>
-              )}
+              <div className="pilerow">
+                {top ? <TileView tile={top} /> : <div className="empty" />}
+                <div className="pileside">
+                  <span className="muted">{t('tiles', { n: ds.length })}</span>
+                  {s !== seat && (
+                    <button
+                      disabled={!canTake}
+                      onClick={() => act(seat, s === right ? { type: 'draw', source: 'right' } : { type: 'drawOpposite', ds: s })}
+                    >
+                      {t('take')}
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           );
         })}
-        <div className="side-bottom me-label">
-          <strong>{names[seat]}</strong>
-        </div>
-      </section>
-
-      <section className="mine panel">
-        <div className="who">
-          <strong>{t('turnOf', { name: names[game.turn.seat]! })}</strong>
-          {stolenPts(seat) > 0 && <span className="muted">{t('stolen', { n: stolenPts(seat) })}</span>}
-          {myTurn && opening && <span className="hint">{t('openingHint')}</span>}
-          {myTurn && !opening && game.turn.cycle === 1 && <span className="hint">{t('firstCycleHint')}</span>}
-        </div>
-        {received.length > 0 && game.turn.cycle === 1 && (
-          <div className="received">
-            {t('received')} {received.map((x) => <TileView key={x.id} tile={x} small />)}
+        <div className="opponent side-bottom">
+          <div className="who">
+            <strong className="me-label">{names[seat]}</strong>
+            <span>{t('turnOf', { name: names[game.turn.seat]! })}</span>
+            {stolenPts(seat) > 0 && <span className="muted">{t('stolen', { n: stolenPts(seat) })}</span>}
+            {myTurn && opening && <span className="hint">{t('openingHint')}</span>}
+            {myTurn && !opening && game.turn.cycle === 1 && <span className="hint">{t('firstCycleHint')}</span>}
           </div>
-        )}
-        <div className="melds">
+          {received.length > 0 && game.turn.cycle === 1 && (
+            <div className="received">
+              {t('received')} {received.map((x) => <TileView key={x.id} tile={x} small />)}
+            </div>
+          )}
+          <div className="melds">
           {meldsOf(seat).map((m) => (
             <MeldView key={m.id} meld={m} onJoker={canRob ? (j) => swapJoker(m, j) : undefined}>
               <button disabled={!canPlay} onClick={() => extend(m)}>
@@ -633,14 +633,17 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
               ))}
             </div>
           ))}
+          </div>
         </div>
+      </section>
+
+      <section className="mine panel">
         {pending && (
           <div className="pendingJoker">
             <span>{t('pendingJoker')}</span>
             <TileView tile={pending} selected={selected.includes(pending.id)} onClick={() => toggle(pending.id)} />
           </div>
         )}
-        <h3>{t('rack')}</h3>
         <Rack tiles={rackTiles} selected={selected} onToggle={toggle} fresh={myTurn ? game.turn.drawnIds : []} />
         <div className="actions">
           <SortButtons t={t} mode={sortMode} setMode={setSortMode} />
@@ -683,8 +686,9 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
           </button>
         </div>
         {error && <p className="error">{error}</p>}
-        <p className="muted small">{t('jokerHint')}</p>
-        <p>
+        <div className="foot">
+          <span className="muted small">{t('jokerHint')}</span>
+          <span className="spacer" />
           {askEnd ? (
             <span className="confirm">
               {t('agreeConfirm')}{' '}
@@ -708,7 +712,7 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
               {t('agreeEnd')}
             </button>
           )}
-        </p>
+        </div>
       </section>
 
       {rob && (
