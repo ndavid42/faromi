@@ -12,7 +12,8 @@ AI players, ELO ranking and a 3D table. The game is Hungarian by default, with E
 | --- | --- |
 | `packages/engine` | The rules engine: pure TypeScript, no UI, no network. Used by the client, the server and the AI. |
 | `packages/ai` | Computer players (Easy and Normal). Bots decide from their own `PlayerView` only. |
-| `packages/web` | Hot-seat 2D prototype in React (one device, players take turns), with bot seats. |
+| `packages/web` | The 2D game in React: hot-seat on one device, or online at a private table. |
+| `packages/server` | Game server: serves the page and runs private tables over a WebSocket (`/ws`). |
 
 ## Development
 
@@ -72,3 +73,20 @@ npm run build -w @faromi/web   # one self-contained file: packages/web/dist/inde
 ```sh
 npm test -w @faromi/ai          # finder tests + bot-vs-bot matches
 ```
+
+## Online play
+
+`packages/server` runs private tables. The host creates a table and gets a 4-letter code and
+an invite link (`?t=CODE`); friends join from their own devices, and bots fill the seats the
+host gives them. The server deals and checks every move with the same engine and sends each
+player only their own `PlayerView`. Players who lose the connection get their seat back
+automatically (a token in `localStorage`), and tables are saved to a file so they survive a
+restart. Protocol: `packages/engine/src/protocol.ts`.
+
+```sh
+npm run release    # release/server.mjs + release/index.html
+npm run serve      # http://localhost:2567
+npm test -w @faromi/server
+```
+
+Deploying on the Raspberry Pi: [deploy/README.md](deploy/README.md).

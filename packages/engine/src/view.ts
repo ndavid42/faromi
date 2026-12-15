@@ -28,6 +28,10 @@ export interface PlayerView {
   mySwapOffer: number[] | null;
   mySwapReceived: number[];
   turn: Omit<TurnState, 'snapshot'>;
+  /** Turns played this round; 0 is the starter's opening turn (discard only). */
+  turnIndex: number;
+  /** The player on turn can take back this turn's lays (the turn has a snapshot). */
+  canUndo: boolean;
   roundResults: RoundResult[];
   totals: number[];
 }
@@ -56,6 +60,8 @@ export function viewFor(state: GameState, seat: number): PlayerView {
     mySwapOffer: state.players[seat]!.swapOffer,
     mySwapReceived: state.swapReceived[seat]!,
     turn,
+    turnIndex: state.turnIndex,
+    canUndo: state.turn.snapshot !== null,
     roundResults: state.roundResults,
     totals: state.totals,
   });

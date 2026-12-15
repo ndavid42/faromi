@@ -187,12 +187,12 @@ function newTurn(seat: number, cycle: number): TurnState {
 }
 
 /** Seat whose DS lies on this seat's right (the previous player's discards). */
-export function rightDs(state: GameState, seat: number): number {
+export function rightDs(state: Pick<GameState, 'playerCount'>, seat: number): number {
   return (seat - 1 + state.playerCount) % state.playerCount;
 }
 
 /** Seats whose DSs lie opposite this seat: neither its own nor the right one. */
-export function oppositeDss(state: GameState, seat: number): number[] {
+export function oppositeDss(state: Pick<GameState, 'playerCount'>, seat: number): number[] {
   const right = rightDs(state, seat);
   return Array.from({ length: state.playerCount }, (_, s) => s).filter((s) => s !== seat && s !== right);
 }
@@ -693,7 +693,7 @@ function nextRound(state: GameState): void {
 }
 
 /** Final places: highest total first; tied players share the place. */
-export function standings(state: GameState): { seat: number; total: number; place: number }[] {
+export function standings(state: Pick<GameState, 'totals'>): { seat: number; total: number; place: number }[] {
   const rows = state.totals.map((total, seat) => ({ seat, total, place: 0 }));
   rows.sort((a, b) => b.total - a.total);
   rows.forEach((r) => (r.place = rows.findIndex((o) => o.total === r.total) + 1));

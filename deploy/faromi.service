@@ -1,0 +1,18 @@
+# Farömi game server as a systemd service.
+# Install: see deploy/README.md. Replace YOURUSER with your login name.
+[Unit]
+Description=Farömi game server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=YOURUSER
+WorkingDirectory=/home/YOURUSER/faromi
+ExecStart=/usr/bin/node release/server.mjs
+Environment=PORT=2567
+Environment=DATA_FILE=/home/YOURUSER/faromi-data/tables.json
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

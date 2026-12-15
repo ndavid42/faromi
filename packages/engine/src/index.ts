@@ -6,3 +6,5 @@ export * from './swap.js';
 export * from './game.js';
 export * from './view.js';
 export * from './arrange.js';
+export * from './log.js';
+export * from './protocol.js';
