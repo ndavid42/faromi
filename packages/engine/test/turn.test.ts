@@ -1,0 +1,277 @@
+import { describe, expect, it } from 'vitest';
+import type { Meld, RunMeld, SetMeld } from '../src/index.js';
+import { id, play, refused, run, scenario, set, t, tiles } from './helpers.js';
+
+const runSpec = (rack: ReturnType<typeof tiles>, labels: string, start: number) => ({
+  kind: 'run' as const,
+  cells: labels.split(' ').map((l, i) => ({ tileId: id(rack, l), pos: start + i })),
+});
+
+describe('drawing', () => {
+  it('allows talon plus both opposite DS tops (1 to 3 tiles)', () => {
+    const s = scenario({ racks: [tiles('R5'), tiles('B5'), tiles('Y5'), tiles('G5')], discards: [[], [t('B9')], [t('Y9')], [t('G9')]] });
+    const after = play(s, 0, { type: 'draw', source: 'talon' }, { type: 'drawOpposite', ds: 1 }, { type: 'drawOpposite', ds: 2 });
+    expect(after.players[0]!.rack).toHaveLength(4);
+  });
+
+  it('refuses talon and right DS in the same turn', () => {
+    const s = scenario({ racks: [tiles('R5'), tiles('B5'), tiles('Y5'), tiles('G5')], discards: [[], [], [], [t('G9')]] });
+    const after = play(s, 0, { type: 'draw', source: 'talon' });
+    expect(refused(after, 0, { type: 'draw', source: 'right' })).toMatch(/only one/);
+  });
+
+  it('knows which DS is right and which are opposite', () => {
+    const s = scenario({ racks: [tiles('R5'), tiles('B5'), tiles('Y5'), tiles('G5')], discards: [[t('R9')], [t('B9')], [t('Y9')], [t('G9')]] });
+    // Seat 0's right DS is seat 3's (the previous player); its own DS is never drawn.
+    const after = play(s, 0, { type: 'draw', source: 'right' });
+    expect(after.players[0]!.rack.map((x) => x.color)).toContain('green');
+    expect(refused(s, 0, { type: 'drawOpposite', ds: 0 })).toMatch(/opposite/);
+    expect(refused(s, 0, { type: 'drawOpposite', ds: 3 })).toMatch(/opposite/);
+  });
+
+  it('has one opposite DS with 3 players and none with 2', () => {
+    const three = scenario({ racks: [tiles('R5'), tiles('B5'), tiles('Y5')], discards: [[], [t('B9')], []] });
+    play(three, 0, { type: 'drawOpposite', ds: 1 });
+    const two = scenario({ racks: [tiles('R5'), tiles('B5')], discards: [[], [t('B9')]] });
+    expect(refused(two, 0, { type: 'drawOpposite', ds: 1 })).toMatch(/opposite/);
+  });
+
+  it('refills the talon from the DSs, keeping each top tile', () => {
+    const s = scenario({
+      racks: [tiles('R5'), tiles('B5')],
+      talon: [],
+      discards: [tiles('R1 R2 R3'), tiles('B1 B2')],
+    });
+    const after = play(s, 0, { type: 'draw', source: 'talon' });
+    expect(after.talon.length).toBe(2); // 3 refilled, 1 drawn
+    expect(after.discards[0]!.map((x) => x.value)).toEqual([3]);
+    expect(after.discards[1]!.map((x) => x.value)).toEqual([2]);
+  });
+});
+
+describe('laying', () => {
+  it('forbids melds in the first cycle', () => {
+    const rack = tiles('R4 R5 R6 B9');
+    const s = scenario({ racks: [rack, tiles('B5')], cycle: 1, seat: 1 });
+    const s2 = scenario({ racks: [tiles('B5'), rack], cycle: 1, seat: 1 });
+    const drawn = play(s2, 1, { type: 'draw', source: 'talon' });
+    expect(refused(drawn, 1, { type: 'lay', melds: [runSpec(rack, 'R4 R5 R6', 4)] })).toMatch(/first cycle/);
+    expect(s).toBeTruthy();
+  });
+
+  it('needs a draw before laying', () => {
+    const rack = tiles('R4 R5 R6 B9');
+    const s = scenario({ racks: [rack, tiles('B5')] });
+    expect(refused(s, 0, { type: 'lay', melds: [runSpec(rack, 'R4 R5 R6', 4)] })).toMatch(/Draw first/);
+  });
+
+  it('needs a run and a set for the first meld in round 2', () => {
+    const rack = tiles('R4 R5 R6 B7 Y7 G7 K1');
+    const s = play(scenario({ round: 2, racks: [rack, tiles('B5')] }), 0, { type: 'draw', source: 'talon' });
+    expect(refused(s, 0, { type: 'lay', melds: [runSpec(rack, 'R4 R5 R6', 4)] })).toMatch(/run and a set/);
+    const setSpec = { kind: 'set' as const, cells: ['B7', 'Y7', 'G7'].map((l) => ({ tileId: id(rack, l), color: t(l).color })) };
+    const after = play(s, 0, { type: 'lay', melds: [runSpec(rack, 'R4 R5 R6', 4), setSpec] });
+    expect(after.melds).toHaveLength(2);
+    expect(after.players[0]!.firstMeldCycle).toBe(3);
+  });
+
+  it('keeps the round minimum for later melds', () => {
+    const rack = tiles('R4 R5 R6 R7 B4 B5 B6 B9');
+    const s = scenario({ round: 3, racks: [rack, tiles('B5')], firstMeldCycle: [2, null] });
+    const drawn = play(s, 0, { type: 'draw', source: 'talon' });
+    expect(refused(drawn, 0, { type: 'lay', melds: [runSpec(rack, 'B4 B5 B6', 4)] })).toMatch(/at least 4/);
+  });
+
+  it('extends own runs at the ends only', () => {
+    const rack = tiles('R7 R8 R2 B1');
+    const meld = run(1, 0, 'R4 R5 R6');
+    const s = play(scenario({ racks: [rack, tiles('B5')], melds: [meld], firstMeldCycle: [2, null] }), 0, { type: 'draw', source: 'talon' });
+    const after = play(s, 0, { type: 'extend', meldId: 1, cells: [{ tileId: id(rack, 'R7'), pos: 7 }, { tileId: id(rack, 'R8'), pos: 8 }] });
+    expect(after.melds[0]!.ownerPoints).toBe(25);
+    expect(refused(s, 0, { type: 'extend', meldId: 1, cells: [{ tileId: id(rack, 'R2'), pos: 2 }] })).toMatch(/without gaps/);
+  });
+});
+
+describe('face-up tile', () => {
+  it('may only be taken to go out, and not after a talon draw', () => {
+    const rack = tiles('R4 R5 B9');
+    const s = scenario({ racks: [rack, tiles('B5')], faceUp: t('R6'), firstMeldCycle: [2, null] });
+    const drawn = play(s, 0, { type: 'draw', source: 'talon' });
+    expect(refused(drawn, 0, { type: 'takeFaceUp' })).toMatch(/talon/);
+    const took = play(s, 0, { type: 'takeFaceUp' });
+    expect(refused(took, 0, { type: 'discard', tileId: id(rack, 'R4') })).toMatch(/go out/);
+    const fu = took.players[0]!.rack.find((x) => x.value === 6)!;
+    const out = play(took, 0, { type: 'lay', melds: [{ kind: 'run', cells: [{ tileId: id(rack, 'R4'), pos: 4 }, { tileId: id(rack, 'R5'), pos: 5 }, { tileId: fu.id, pos: 6 }] }] }, { type: 'discard', tileId: id(rack, 'B9') });
+    expect(out.phase).toBe('roundOver');
+  });
+
+  it('can be undone with a reset', () => {
+    const s = scenario({ racks: [tiles('R4 B9'), tiles('B5')], faceUp: t('R6') });
+    const back = play(s, 0, { type: 'takeFaceUp' }, { type: 'resetTurn' });
+    expect(back.faceUp?.value).toBe(6);
+    expect(back.players[0]!.rack).toHaveLength(2);
+  });
+});
+
+describe('robbery', () => {
+  function robScenario(meld: Meld, rackLabels: string, round: 1 | 2 | 4 | 6 = 1) {
+    const rack = tiles(rackLabels);
+    const s = scenario({ round, racks: [rack, tiles('B5')], melds: [meld], firstMeldCycle: [2, 2] });
+    return { rack, s: play(s, 0, { type: 'draw', source: 'talon' }) };
+  }
+  const cellId = (m: Meld, value: number) => m.cells.find((c) => !c.tile.joker && c.tile.value === value)!.tile.id;
+
+  it('B3-B4-B5 + B6 takes B4 or B5 (5 for 5)', () => {
+    const meld = run(1, 1, 'B3 B4 B5');
+    const { rack, s } = robScenario(meld, 'B6 R1');
+    const after = play(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'B6'), pos: 6 }, take: [cellId(meld, 4)] });
+    expect((after.melds[0] as RunMeld).cells.map((c) => c.pos)).toEqual([3, 5, 6]);
+    expect(after.players[0]!.stolen.map((x) => x.points)).toEqual([5]);
+    expect(after.melds[0]!.ownerPoints).toBe(15);
+    expect(refused(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'B6'), pos: 6 }, take: [cellId(meld, 3)] })).toMatch(/end tiles/);
+  });
+
+  it('Y7-Y8-Y9 + Y10 takes Y8 and Y9 (10 for 5+5), leaving a 2-tile meld', () => {
+    const meld = run(1, 1, 'Y7 Y8 Y9');
+    const { rack, s } = robScenario(meld, 'Y10 R1');
+    const after = play(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'Y10'), pos: 10 }, take: [cellId(meld, 8), cellId(meld, 9)] });
+    expect((after.melds[0] as RunMeld).cells.map((c) => c.pos)).toEqual([7, 10]);
+    expect(after.players[0]!.substitutePoints).toBe(0);
+  });
+
+  it('R8-R9-R10 + R11 can take R9 plus a 5-point substitute tile', () => {
+    const meld = run(1, 1, 'R8 R9 R10');
+    const { rack, s } = robScenario(meld, 'R11 B1');
+    const after = play(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'R11'), pos: 11 }, take: [cellId(meld, 9)] });
+    expect(after.players[0]!.substitutePoints).toBe(5);
+    expect(after.melds[0]!.ownerPoints).toBe(20);
+  });
+
+  it('gives a full substitute tile when there are no middle tiles', () => {
+    const meld = run(1, 1, 'Y7 Y10', 7);
+    meld.cells[1]!.pos = 10;
+    const { rack, s } = robScenario(meld, 'Y11 R1');
+    const after = play(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'Y11'), pos: 11 }, take: [] });
+    expect(after.players[0]!.substitutePoints).toBe(10);
+    expect(after.melds[0]!.cells).toHaveLength(3);
+  });
+
+  it('never takes a joker', () => {
+    const meld = run(1, 1, 'B3 J B5');
+    const { rack, s } = robScenario(meld, 'B6 R1');
+    const joker = meld.cells[1]!.tile.id;
+    expect(refused(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'B6'), pos: 6 }, take: [joker] })).toMatch(/joker/);
+  });
+
+  it('is only allowed from the cycle after the first meld', () => {
+    const rack = tiles('B6 R1');
+    const s = scenario({ racks: [rack, tiles('B5')], melds: [run(1, 1, 'B3 B4 B5')], firstMeldCycle: [3, 2] });
+    const drawn = play(s, 0, { type: 'draw', source: 'talon' });
+    expect(refused(drawn, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'B6'), pos: 6 }, take: [] })).toMatch(/cycle after/);
+  });
+
+  it('round 2: add the missing colour and take any tile', () => {
+    const meld = set(1, 1, 'R4 B4 Y4');
+    const { rack, s } = robScenario(meld, 'G4 R1', 2);
+    const r4 = meld.cells[0]!.tile.id;
+    const after = play(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'G4'), color: 'green' }, take: [r4] });
+    expect((after.melds[0] as SetMeld).cells.map((c) => c.color).sort()).toEqual(['blue', 'green', 'yellow']);
+    const full = set(2, 1, 'R4 B4 Y4 G4');
+    const f = robScenario(full, 'R4 R1', 2);
+    expect(refused(f.s, 0, { type: 'rob', meldId: 2, add: { tileId: id(f.rack, 'R4'), color: 'red' }, take: [] })).toMatch(/all 4 colours/);
+  });
+
+  it('round 4: sets cannot be robbed', () => {
+    const meld = set(1, 1, 'R4 B4 Y4 G4');
+    const { rack, s } = robScenario(meld, 'R4 R1', 4);
+    expect(refused(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'R4'), color: 'red' }, take: [] })).toMatch(/round 4/);
+  });
+
+  it('round 6: Y3-G3-R3-B3-B3 + G3 takes a B3', () => {
+    const meld = set(1, 1, 'Y3 G3 R3 B3 B3');
+    const { rack, s } = robScenario(meld, 'G3 R1', 6);
+    const b3 = meld.cells[3]!.tile.id;
+    const after = play(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'G3'), color: 'green' }, take: [b3] });
+    expect((after.melds[0] as SetMeld).cells.map((c) => c.color).sort()).toEqual(['blue', 'green', 'green', 'red', 'yellow']);
+    const y3 = meld.cells[0]!.tile.id;
+    expect(refused(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'G3'), color: 'green' }, take: [y3] })).toBeTruthy();
+  });
+});
+
+describe('joker swap', () => {
+  it('must use the joker at once, and never puts it on the rack', () => {
+    const rack = tiles('B4 R7 R8 B11');
+    const meld = run(1, 1, 'B3 J B5');
+    const s = play(scenario({ racks: [rack, tiles('B5')], melds: [meld], firstMeldCycle: [2, 2] }), 0, { type: 'draw', source: 'talon' });
+    const joker = meld.cells[1]!.tile.id;
+    const swapped = play(s, 0, { type: 'swapJoker', meldId: 1, jokerId: joker, tileId: id(rack, 'B4') });
+    expect(swapped.players[0]!.rack.some((x) => x.joker)).toBe(false);
+    expect(refused(swapped, 0, { type: 'discard', tileId: id(rack, 'B11') })).toMatch(/joker/);
+    const used = play(swapped, 0, {
+      type: 'lay',
+      melds: [{ kind: 'run', cells: [{ tileId: id(rack, 'R7'), pos: 7 }, { tileId: id(rack, 'R8'), pos: 8 }, { tileId: joker, pos: 9 }] }],
+    });
+    expect(used.turn.pendingJoker).toBeNull();
+  });
+
+  it('needs the exact tile the joker stands for', () => {
+    const rack = tiles('B6 R1');
+    const meld = run(1, 1, 'B3 J B5');
+    const s = play(scenario({ racks: [rack, tiles('B5')], melds: [meld] }), 0, { type: 'draw', source: 'talon' });
+    expect(refused(s, 0, { type: 'swapJoker', meldId: 1, jokerId: meld.cells[1]!.tile.id, tileId: id(rack, 'B6') })).toMatch(/stands for/);
+  });
+});
+
+describe('winning and scoring', () => {
+  it('ends the round and scores everyone', () => {
+    const rack0 = tiles('R7 B9');
+    const melds = [run(1, 0, 'R4 R5 R6'), run(2, 1, 'B10 B11 B12')];
+    const s = scenario({ racks: [rack0, tiles('Y13 J'), tiles('G2')], melds, firstMeldCycle: [2, 2, null], discards: [[], [], [t('R8')]] });
+    s.players[0]!.stolen.push({ tile: t('Y5'), points: 5 });
+    const end = play(
+      s,
+      0,
+      { type: 'draw', source: 'right' },
+      { type: 'extend', meldId: 1, cells: [{ tileId: id(rack0, 'R7'), pos: 7 }, { tileId: s.discards[2]![0]!.id, pos: 8 }] },
+      { type: 'discard', tileId: id(rack0, 'B9') },
+    );
+    expect(end.phase).toBe('roundOver');
+    const result = end.roundResults[0]!;
+    expect(result.winner).toBe(0);
+    expect(result.winType).toBe('normal');
+    expect(result.scores.map((x) => x.total)).toEqual([25 + 5 + 100, 30 - 15, -100]);
+  });
+
+  it('uses the -50 joker penalty setting', () => {
+    const rack0 = tiles('R7 B9');
+    const melds = [run(1, 0, 'R4 R5 R6'), run(2, 1, 'B10 B11 B12')];
+    const s = scenario({ racks: [rack0, tiles('J'), tiles('G2')], melds, firstMeldCycle: [2, 2, 2], settings: { jokerPenalty: 50 } });
+    s.talon = tiles('K1');
+    const end = play(s, 0, { type: 'draw', source: 'talon' }, { type: 'extend', meldId: 1, cells: [{ tileId: id(rack0, 'R7'), pos: 7 }] });
+    const k = end.players[0]!.rack.find((x) => x.value === 1)!;
+    const fin = play(end, 0, { type: 'discard', tileId: k.id });
+    expect(fin.phase).toBe('play');
+    const done = play(scenario({ racks: [tiles('R7 B9'), tiles('J'), tiles('G2')], melds: [run(1, 0, 'R4 R5 R6'), run(2, 1, 'B10 B11 B12')], firstMeldCycle: [2, 2, 2], settings: { jokerPenalty: 50 }, talon: tiles('R8') }), 0,
+      { type: 'draw', source: 'talon' },
+    );
+    const r = done.players[0]!.rack;
+    const fin2 = play(done, 0, { type: 'extend', meldId: 1, cells: [{ tileId: id(r, 'R7'), pos: 7 }, { tileId: id(r, 'R8'), pos: 8 }] }, { type: 'discard', tileId: id(r, 'B9') });
+    expect(fin2.roundResults[0]!.scores[1]!.total).toBe(30 - 50);
+  });
+
+  it('super rummy in the second cycle (+300), rummy later (+200)', () => {
+    for (const [cycle, type, bonus] of [[2, 'superRummy', 300], [3, 'rummy', 200]] as const) {
+      const rack = tiles('R4 R5 R6 B9');
+      const s = scenario({ racks: [rack, tiles('B5')], cycle, talon: tiles('R7') });
+      const end = play(
+        s,
+        0,
+        { type: 'draw', source: 'talon' },
+        { type: 'lay', melds: [{ kind: 'run', cells: [4, 5, 6].map((v) => ({ tileId: id(rack, `R${v}`), pos: v })).concat([{ tileId: s.talon[0]!.id, pos: 7 }]) }] },
+        { type: 'discard', tileId: id(rack, 'B9') },
+      );
+      expect(end.roundResults[0]!.winType).toBe(type);
+      expect(end.roundResults[0]!.scores[0]!.total).toBe(20 + bonus);
+    }
+  });
+});

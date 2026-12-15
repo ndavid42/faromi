@@ -1,0 +1,41 @@
+# Farömi
+
+A Hungarian tile rummy (römi) for 2 to 4 players, as a browser game with online multiplayer,
+AI players, ELO ranking and a 3D table. The game is Hungarian by default, with English as a second language.
+
+- Rules spec and EN–HU dictionary: "Farömi rules and dictionary" (Claude Doc)
+- Plan: "Farömi videogame plan" (Claude Doc)
+
+## Packages
+
+| Package | What it is |
+| --- | --- |
+| `packages/engine` | The rules engine: pure TypeScript, no UI, no network. Used by the client, the server and the AI. |
+
+## Development
+
+```sh
+npm install
+npm test          # all tests
+npm run typecheck
+```
+
+## Rules engine
+
+`createGame({ playerCount, seed, settings })` deals round 1. `applyAction(state, seat, action)` checks a move
+and returns the new state or a readable error; it never changes the state it is given. `viewFor(state, seat)`
+gives what one player may see. Everything is plain JSON, and a game replays exactly from its seed and actions.
+
+Actions: `offerSwap`, `draw` (talon or right DS), `drawOpposite`, `takeFaceUp`, `lay`, `extend` (own melds),
+`rob`, `swapJoker`, `resetTurn` (undo this turn's lays), `discard` (ends the turn), `nextRound`.
+
+### Choices made where the rules doc is silent (to confirm with Dave)
+
+1. A robber may take fewer real tiles than possible and get a larger substitute tile (segédlap) for the rest.
+2. A joker may be swapped before the player's own first meld, if it is used in that first meld.
+3. The first meld's whole requirement is sent as one `lay` action (several melds at once).
+4. Tiles are added to one's own runs at the ends only; gaps left by robberies are not filled.
+5. Every meld needs at least one real tile (no all-joker melds).
+6. Round 6: if both tiles of the duplicated colour are jokers, the robber gets a segédlap and the set grows.
+7. If no tile can be drawn at all, a player may discard without drawing; if nobody can draw, the round ends with no winner.
+8. Stack N for the face-up tile is counted from one fixed end (it does not change play).

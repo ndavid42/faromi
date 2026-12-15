@@ -1,0 +1,654 @@
+/**
+ * The Farömi game: state, actions and the referee that applies them.
+ * State is plain JSON, so the server can store it and send filtered views.
+ */
+import {
+  type Meld,
+  type MeldSpec,
+  type RoundNumber,
+  type RunCell,
+  type RunMeld,
+  type SetCell,
+  type SetMeld,
+  RuleError,
+  checkRunCells,
+  checkSetCells,
+  duplicatedColor,
+  meldPoints,
+  roundRules,
+  valueAtPos,
+} from './melds.js';
+import { createRng, shuffle } from './rng.js';
+import { chooseFirstDealer, dealRound } from './setup.js';
+import { checkSwapOffer, resolveSwaps } from './swap.js';
+import { type Color, type Settings, type Tile, DEFAULT_SETTINGS, gameColors, positionPoints, rackPoints } from './tiles.js';
+
+export interface PlayerState {
+  rack: Tile[];
+  /** Tiles taken by robbery: beside the rack, only scored. */
+  stolen: { tile: Tile; points: number }[];
+  /** Points of substitute tiles (segédlap) received from robberies. */
+  substitutePoints: number;
+  /** Cycle of the player's first meld this round, or null before it. */
+  firstMeldCycle: number | null;
+  /** Tiles offered in this round's swap; null until the player has answered. */
+  swapOffer: number[] | null;
+}
+
+export interface TurnState {
+  seat: number;
+  /** 1-based cycle (kör): every player takes one turn per cycle. */
+  cycle: number;
+  /** Talon or the right DS: at most one of them per turn. */
+  mainDraw: 'talon' | 'right' | null;
+  /** Seats whose DS top was taken this turn (opposite DSs). */
+  oppositeDraws: number[];
+  /** Took the face-up tile: must go out this turn. */
+  tookFaceUp: boolean;
+  /** A joker taken by a joker swap that must be used in the next action. */
+  pendingJoker: Tile | null;
+  /** State to go back to with resetTurn: taken before the first lay, rob, swap or face-up draw. */
+  snapshot: TurnSnapshot | null;
+}
+
+export interface TurnSnapshot {
+  players: PlayerState[];
+  melds: Meld[];
+  faceUp: Tile | null;
+  nextMeldId: number;
+}
+
+export type WinType = 'normal' | 'rummy' | 'superRummy';
+
+export const WIN_BONUS: Record<WinType, number> = { normal: 100, rummy: 200, superRummy: 300 };
+
+export interface PlayerRoundScore {
+  meldPoints: number;
+  stolenPoints: number;
+  rackPoints: number;
+  bonus: number;
+  total: number;
+}
+
+export interface RoundResult {
+  /** Null when the round ended because no tile could be drawn any more. */
+  winner: number | null;
+  winType: WinType | null;
+  scores: PlayerRoundScore[];
+}
+
+export interface GameState {
+  settings: Settings;
+  playerCount: number;
+  rngState: number;
+  phase: 'swap' | 'play' | 'roundOver' | 'matchOver';
+  round: RoundNumber;
+  dealer: number;
+  /** Player after the dealer, who has 15 tiles and opens the round with a discard. */
+  starter: number;
+  talon: Tile[];
+  faceUp: Tile | null;
+  /** discards[s] is the DS on seat s's left; seat s discards onto it. */
+  discards: Tile[][];
+  melds: Meld[];
+  nextMeldId: number;
+  players: PlayerState[];
+  /** Turns played this round, counting the starter's opening discard. */
+  turnIndex: number;
+  turn: TurnState;
+  /** Tiles each seat received in this round's swap (private to that seat). */
+  swapReceived: number[][];
+  roundResults: RoundResult[];
+  totals: number[];
+}
+
+export type Action =
+  | { type: 'offerSwap'; tileIds: number[] }
+  | { type: 'draw'; source: 'talon' | 'right' }
+  | { type: 'drawOpposite'; ds: number }
+  | { type: 'takeFaceUp' }
+  | { type: 'lay'; melds: MeldSpec[] }
+  | { type: 'extend'; meldId: number; cells: CellSpec[] }
+  | { type: 'rob'; meldId: number; add: CellSpec; take: number[] }
+  | { type: 'swapJoker'; meldId: number; jokerId: number; tileId: number }
+  | { type: 'resetTurn' }
+  | { type: 'discard'; tileId: number }
+  | { type: 'nextRound' };
+
+/** A tile added to a meld: pos for runs, color for sets. */
+export interface CellSpec {
+  tileId: number;
+  pos?: number;
+  color?: Color;
+}
+
+export type ActionResult = { ok: true; state: GameState } | { ok: false; error: string };
+
+export interface NewGameOptions {
+  playerCount: number;
+  settings?: Partial<Settings>;
+  seed: number;
+}
+
+export function createGame(options: NewGameOptions): GameState {
+  const { playerCount, seed } = options;
+  if (playerCount < 2 || playerCount > 4) throw new RuleError('Farömi is for 2 to 4 players.');
+  const settings: Settings = { ...DEFAULT_SETTINGS, ...options.settings };
+  const rng = createRng(seed);
+  const dealer = chooseFirstDealer(settings, playerCount, rng);
+  const state = {
+    settings,
+    playerCount,
+    rngState: rng.state(),
+    round: 1,
+    dealer,
+    roundResults: [],
+    totals: Array(playerCount).fill(0),
+  } as unknown as GameState;
+  startRound(state, 1, dealer);
+  return state;
+}
+
+function startRound(state: GameState, round: RoundNumber, dealer: number): void {
+  const rng = createRng(state.rngState);
+  const deal = dealRound(state.settings, state.playerCount, dealer, rng);
+  state.rngState = rng.state();
+  state.phase = 'swap';
+  state.round = round;
+  state.dealer = dealer;
+  state.starter = (dealer + 1) % state.playerCount;
+  state.talon = deal.talon;
+  state.faceUp = deal.faceUp;
+  state.discards = Array.from({ length: state.playerCount }, () => []);
+  state.melds = [];
+  state.nextMeldId = 1;
+  state.players = deal.racks.map((rack) => ({
+    rack,
+    stolen: [],
+    substitutePoints: 0,
+    firstMeldCycle: null,
+    swapOffer: null,
+  }));
+  state.swapReceived = Array.from({ length: state.playerCount }, () => []);
+  state.turnIndex = 0;
+  state.turn = newTurn(state.starter, 1);
+}
+
+function newTurn(seat: number, cycle: number): TurnState {
+  return { seat, cycle, mainDraw: null, oppositeDraws: [], tookFaceUp: false, pendingJoker: null, snapshot: null };
+}
+
+/** Seat whose DS lies on this seat's right (the previous player's discards). */
+export function rightDs(state: GameState, seat: number): number {
+  return (seat - 1 + state.playerCount) % state.playerCount;
+}
+
+/** Seats whose DSs lie opposite this seat: neither its own nor the right one. */
+export function oppositeDss(state: GameState, seat: number): number[] {
+  const right = rightDs(state, seat);
+  return Array.from({ length: state.playerCount }, (_, s) => s).filter((s) => s !== seat && s !== right);
+}
+
+/** True on the starter's opening turn, which is a discard only. */
+export function isOpeningTurn(state: GameState): boolean {
+  return state.turnIndex === 0;
+}
+
+function hasDrawn(turn: TurnState): boolean {
+  return turn.mainDraw !== null || turn.oppositeDraws.length > 0 || turn.tookFaceUp;
+}
+
+/** Applies one action for a seat. Never mutates the given state. */
+export function applyAction(state: GameState, seat: number, action: Action): ActionResult {
+  const next = structuredClone(state);
+  try {
+    referee(next, seat, action);
+    return { ok: true, state: next };
+  } catch (e) {
+    if (e instanceof RuleError) return { ok: false, error: e.message };
+    throw e;
+  }
+}
+
+function fail(message: string): never {
+  throw new RuleError(message);
+}
+
+function referee(state: GameState, seat: number, action: Action): void {
+  if (seat < 0 || seat >= state.playerCount) fail('No such player.');
+  if (action.type === 'offerSwap') return offerSwap(state, seat, action.tileIds);
+  if (action.type === 'nextRound') return nextRound(state);
+  if (state.phase !== 'play') fail('That is not possible right now.');
+  if (state.turn.seat !== seat) fail('It is not your turn.');
+  const turn = state.turn;
+  if (turn.pendingJoker && !['lay', 'extend', 'rob', 'resetTurn'].includes(action.type)) {
+    fail('Use the swapped joker first.');
+  }
+  switch (action.type) {
+    case 'draw':
+      return draw(state, seat, action.source);
+    case 'drawOpposite':
+      return drawOpposite(state, seat, action.ds);
+    case 'takeFaceUp':
+      return takeFaceUp(state, seat);
+    case 'lay':
+      return lay(state, seat, action.melds);
+    case 'extend':
+      return extend(state, seat, action.meldId, action.cells);
+    case 'rob':
+      return rob(state, seat, action.meldId, action.add, action.take);
+    case 'swapJoker':
+      return swapJoker(state, seat, action.meldId, action.jokerId, action.tileId);
+    case 'resetTurn':
+      return resetTurn(state);
+    case 'discard':
+      return discard(state, seat, action.tileId);
+  }
+}
+
+// ---------- swap ----------
+
+function offerSwap(state: GameState, seat: number, tileIds: number[]): void {
+  if (state.phase !== 'swap') fail('Swapping is only possible before the first move.');
+  const player = state.players[seat]!;
+  if (player.swapOffer !== null) fail('You have already answered the swap.');
+  checkSwapOffer(player.rack, tileIds);
+  player.swapOffer = tileIds.slice();
+  if (state.players.every((p) => p.swapOffer !== null)) {
+    const transfers = resolveSwaps(
+      state.players.map((p) => p.swapOffer!),
+      state.starter,
+    );
+    const moving = transfers.map((t) => ({ ...t, tile: takeFromRack(state.players[t.from]!, t.tileId) }));
+    for (const t of moving) {
+      state.players[t.to]!.rack.push(t.tile);
+      state.swapReceived[t.to]!.push(t.tileId);
+    }
+    state.phase = 'play';
+  }
+}
+
+// ---------- draws ----------
+
+function checkCanDraw(state: GameState): void {
+  if (isOpeningTurn(state)) fail('The first player only discards on the opening turn.');
+  if (state.turn.snapshot) fail('Draw before laying any tiles.');
+}
+
+function draw(state: GameState, seat: number, source: 'talon' | 'right'): void {
+  checkCanDraw(state);
+  const turn = state.turn;
+  if (turn.mainDraw) fail('You can draw only one tile from the talon or the right DS.');
+  if (source === 'talon') {
+    if (state.talon.length === 0) refillTalon(state);
+    if (state.talon.length === 0) fail('The talon is empty.');
+    state.players[seat]!.rack.push(state.talon.pop()!);
+  } else {
+    const ds = state.discards[rightDs(state, seat)]!;
+    if (ds.length === 0) fail('The DS on your right is empty.');
+    state.players[seat]!.rack.push(ds.pop()!);
+  }
+  turn.mainDraw = source;
+}
+
+/** When the talon is empty, the DSs (except each top tile) are shuffled into a new talon. */
+function refillTalon(state: GameState): void {
+  const rng = createRng(state.rngState);
+  const pool: Tile[] = [];
+  for (const ds of state.discards) pool.push(...ds.splice(0, Math.max(0, ds.length - 1)));
+  state.talon = shuffle(rng, pool);
+  state.rngState = rng.state();
+}
+
+function drawOpposite(state: GameState, seat: number, ds: number): void {
+  checkCanDraw(state);
+  const turn = state.turn;
+  if (!oppositeDss(state, seat).includes(ds)) fail('That is not an opposite DS.');
+  if (turn.oppositeDraws.includes(ds)) fail('You already took from that DS this turn.');
+  const pile = state.discards[ds]!;
+  if (pile.length === 0) fail('That DS is empty.');
+  state.players[seat]!.rack.push(pile.pop()!);
+  turn.oppositeDraws.push(ds);
+}
+
+function takeFaceUp(state: GameState, seat: number): void {
+  const turn = state.turn;
+  if (isOpeningTurn(state) || turn.cycle < 2) fail('The face-up tile can only be taken to go out.');
+  if (!state.faceUp) fail('The face-up tile is gone.');
+  if (turn.mainDraw) fail('The face-up tile cannot be taken after drawing from the talon or the right DS.');
+  if (turn.tookFaceUp) fail('You already took the face-up tile.');
+  startPlays(state);
+  state.players[seat]!.rack.push(state.faceUp);
+  state.faceUp = null;
+  turn.tookFaceUp = true;
+}
+
+// ---------- plays ----------
+
+function checkCanPlay(state: GameState): void {
+  if (state.turn.cycle < 2) fail('Nobody may lay melds in the first cycle.');
+  if (!hasDrawn(state.turn)) fail('Draw first.');
+}
+
+function startPlays(state: GameState): void {
+  if (state.turn.snapshot) return;
+  state.turn.snapshot = structuredClone({
+    players: state.players,
+    melds: state.melds,
+    faceUp: state.faceUp,
+    nextMeldId: state.nextMeldId,
+  });
+}
+
+function resetTurn(state: GameState): void {
+  const snap = state.turn.snapshot;
+  if (!snap) return;
+  state.players = snap.players;
+  state.melds = snap.melds;
+  state.faceUp = snap.faceUp;
+  state.nextMeldId = snap.nextMeldId;
+  state.turn.snapshot = null;
+  state.turn.pendingJoker = null;
+  state.turn.tookFaceUp = false;
+}
+
+/** Removes a tile from the rack, or uses the pending swapped joker. */
+function takeTile(state: GameState, seat: number, tileId: number): Tile {
+  const pending = state.turn.pendingJoker;
+  if (pending && pending.id === tileId) {
+    state.turn.pendingJoker = null;
+    return pending;
+  }
+  return takeFromRack(state.players[seat]!, tileId);
+}
+
+function takeFromRack(player: PlayerState, tileId: number): Tile {
+  const i = player.rack.findIndex((t) => t.id === tileId);
+  if (i < 0) fail('That tile is not on your rack.');
+  return player.rack.splice(i, 1)[0]!;
+}
+
+function checkPendingJokerUsed(state: GameState, ids: number[]): void {
+  const pending = state.turn.pendingJoker;
+  if (pending && !ids.includes(pending.id)) fail('Use the swapped joker first.');
+}
+
+function lay(state: GameState, seat: number, specs: MeldSpec[]): void {
+  checkCanPlay(state);
+  if (specs.length === 0) fail('Lay at least one meld.');
+  const rules = roundRules(state.round);
+  const player = state.players[seat]!;
+  const ids = specs.flatMap((s) => s.cells.map((c) => c.tileId));
+  if (new Set(ids).size !== ids.length) fail('A tile is used twice.');
+  checkPendingJokerUsed(state, ids);
+  if (player.firstMeldCycle === null) {
+    if (!specs.some((s) => s.kind === 'run')) fail(`Your first meld in round ${state.round} needs a run.`);
+    if (rules.firstMeldNeedsSet && !specs.some((s) => s.kind === 'set')) {
+      fail(`Your first meld in round ${state.round} needs a run and a set.`);
+    }
+  }
+  startPlays(state);
+  for (const spec of specs) {
+    const meld = buildMeld(state, seat, spec);
+    state.melds.push(meld);
+  }
+  if (player.firstMeldCycle === null) player.firstMeldCycle = state.turn.cycle;
+}
+
+function lookupTile(state: GameState, seat: number, tileId: number): Tile {
+  const pending = state.turn.pendingJoker;
+  if (pending && pending.id === tileId) return pending;
+  const tile = state.players[seat]!.rack.find((t) => t.id === tileId);
+  if (!tile) fail('That tile is not on your rack.');
+  return tile;
+}
+
+function buildMeld(state: GameState, seat: number, spec: MeldSpec): Meld {
+  const rules = roundRules(state.round);
+  const id = state.nextMeldId++;
+  if (spec.kind === 'run') {
+    const cells: RunCell[] = spec.cells.map((c) => ({ tile: lookupTile(state, seat, c.tileId), pos: c.pos }));
+    const color = checkRunCells(cells, rules.minRun);
+    cells.sort((a, b) => a.pos - b.pos);
+    for (const c of spec.cells) takeTile(state, seat, c.tileId);
+    const meld: RunMeld = { id, owner: seat, kind: 'run', color, cells, ownerPoints: 0 };
+    meld.ownerPoints = meldPoints(meld);
+    return meld;
+  }
+  const cells: SetCell[] = spec.cells.map((c) => ({ tile: lookupTile(state, seat, c.tileId), color: c.color }));
+  const value = checkSetCells(cells, rules, gameColors(state.settings), 'lay');
+  for (const c of spec.cells) takeTile(state, seat, c.tileId);
+  const meld: SetMeld = { id, owner: seat, kind: 'set', value, cells, ownerPoints: 0 };
+  meld.ownerPoints = meldPoints(meld);
+  return meld;
+}
+
+function findMeld(state: GameState, meldId: number): Meld {
+  const meld = state.melds.find((m) => m.id === meldId);
+  if (!meld) fail('No such meld.');
+  return meld;
+}
+
+function runEnds(meld: RunMeld): { min: number; max: number } {
+  return { min: meld.cells[0]!.pos, max: meld.cells[meld.cells.length - 1]!.pos };
+}
+
+function checkRunTile(tile: Tile, color: Color, pos: number | undefined): number {
+  if (pos === undefined || !Number.isInteger(pos) || pos < 1 || pos > 14) fail('Say where the tile goes in the run.');
+  if (!tile.joker && (tile.color !== color || tile.value !== valueAtPos(pos))) {
+    fail('That tile does not fit there.');
+  }
+  return pos;
+}
+
+/** Adds tiles to one's own meld. Not robbery; raises the meld's points. */
+function extend(state: GameState, seat: number, meldId: number, specs: CellSpec[]): void {
+  checkCanPlay(state);
+  const meld = findMeld(state, meldId);
+  if (meld.owner !== seat) fail('You can only add to your own melds without robbing.');
+  if (specs.length === 0) fail('Add at least one tile.');
+  const ids = specs.map((s) => s.tileId);
+  if (new Set(ids).size !== ids.length) fail('A tile is used twice.');
+  checkPendingJokerUsed(state, ids);
+  startPlays(state);
+  if (meld.kind === 'run') {
+    const { min, max } = runEnds(meld);
+    const added = specs.map((s) => {
+      const tile = lookupTile(state, seat, s.tileId);
+      return { tile, pos: checkRunTile(tile, meld.color, s.pos) };
+    });
+    const below = added.filter((c) => c.pos < min).map((c) => c.pos).sort((a, b) => b - a);
+    const above = added.filter((c) => c.pos > max).map((c) => c.pos).sort((a, b) => a - b);
+    if (below.length + above.length !== added.length) fail('Tiles can only be added at the ends of a run.');
+    below.forEach((p, i) => p !== min - 1 - i && fail('Tiles added to a run must follow on without gaps.'));
+    above.forEach((p, i) => p !== max + 1 + i && fail('Tiles added to a run must follow on without gaps.'));
+    for (const s of specs) takeTile(state, seat, s.tileId);
+    meld.cells.push(...added);
+    meld.cells.sort((a, b) => a.pos - b.pos);
+    meld.ownerPoints += added.reduce((sum, c) => sum + positionPoints(c.pos), 0);
+  } else {
+    if (state.round === 4) fail('Sets cannot be added to in round 4.');
+    const added: SetCell[] = specs.map((s) => {
+      if (!s.color) fail('Say which colour the tile counts as.');
+      return { tile: lookupTile(state, seat, s.tileId), color: s.color };
+    });
+    checkSetCells([...meld.cells, ...added], roundRules(state.round), gameColors(state.settings), 'max');
+    const real = added.find((c) => !c.tile.joker);
+    if (real && real.tile.value !== meld.value) fail('All tiles of a set must have the same number.');
+    for (const s of specs) takeTile(state, seat, s.tileId);
+    meld.cells.push(...added);
+    meld.ownerPoints += added.length * positionPoints(meld.value);
+  }
+}
+
+/**
+ * Robbery (rablás): add one tile to another player's meld and take tiles of
+ * the same points out of it. The meld's owner keeps scoring the meld's value
+ * from before the robbery.
+ */
+function rob(state: GameState, seat: number, meldId: number, add: CellSpec, take: number[]): void {
+  checkCanPlay(state);
+  const player = state.players[seat]!;
+  if (player.firstMeldCycle === null || player.firstMeldCycle >= state.turn.cycle) {
+    fail('You can rob from the cycle after your first meld.');
+  }
+  const meld = findMeld(state, meldId);
+  if (meld.owner === seat) fail('You cannot rob your own meld.');
+  checkPendingJokerUsed(state, [add.tileId]);
+  if (new Set(take).size !== take.length) fail('A tile is taken twice.');
+  const tile = lookupTile(state, seat, add.tileId);
+  startPlays(state);
+
+  if (meld.kind === 'run') {
+    const { min, max } = runEnds(meld);
+    const pos = checkRunTile(tile, meld.color, add.pos);
+    if (pos !== min - 1 && pos !== max + 1) fail('In a run, the new tile goes on an end.');
+    const x = positionPoints(pos);
+    const newMin = Math.min(min, pos);
+    const newMax = Math.max(max, pos);
+    const taken = take.map((id) => {
+      const cell = meld.cells.find((c) => c.tile.id === id);
+      if (!cell) fail('That tile is not in the meld.');
+      if (cell.tile.joker) fail('A robber never takes a joker.');
+      if (cell.pos === newMin || cell.pos === newMax) fail('Only middle tiles can be taken; both end tiles stay.');
+      return cell;
+    });
+    const sum = taken.reduce((s, c) => s + positionPoints(c.pos), 0);
+    if (sum > x) fail(`You can take at most ${x} points for that tile.`);
+    takeTile(state, seat, add.tileId);
+    meld.cells = meld.cells.filter((c) => !take.includes(c.tile.id));
+    meld.cells.push({ tile, pos });
+    meld.cells.sort((a, b) => a.pos - b.pos);
+    for (const c of taken) player.stolen.push({ tile: c.tile, points: positionPoints(c.pos) });
+    player.substitutePoints += x - sum;
+    return;
+  }
+
+  // Sets
+  const color = add.color;
+  if (!color) fail('Say which colour the tile counts as.');
+  if (!tile.joker && (tile.value !== meld.value || tile.color !== color)) fail('That tile does not fit this set.');
+  if (!gameColors(state.settings).includes(color)) fail('That colour is not used in this game.');
+  const x = positionPoints(meld.value);
+  let eligible: SetCell[];
+  if (state.round === 2) {
+    if (meld.cells.length >= 4) fail('A set with all 4 colours cannot be robbed.');
+    if (meld.cells.some((c) => c.color === color)) fail('Add the missing colour.');
+    eligible = meld.cells.filter((c) => !c.tile.joker);
+  } else if (state.round === 6) {
+    const dup = duplicatedColor(meld);
+    if (!dup) fail('This set cannot be robbed.');
+    if (color === dup) fail('Rob with a colour other than the one that is twice in the set.');
+    eligible = meld.cells.filter((c) => !c.tile.joker && c.color === dup);
+  } else {
+    fail(`Sets cannot be robbed in round ${state.round}.`);
+  }
+  if (take.length > 1) fail('Take one tile from a set.');
+  if (take.length === 0 && eligible.length > 0) fail('Choose the tile to take.');
+  const takenCell = take.length ? eligible.find((c) => c.tile.id === take[0]) : undefined;
+  if (take.length && !takenCell) fail('That tile cannot be taken from this set.');
+  takeTile(state, seat, add.tileId);
+  if (takenCell) {
+    meld.cells = meld.cells.filter((c) => c !== takenCell);
+    player.stolen.push({ tile: takenCell.tile, points: x });
+  } else {
+    // Only jokers could be taken: the robber gets a substitute tile instead.
+    player.substitutePoints += x;
+  }
+  meld.cells.push({ tile, color });
+}
+
+/** Takes a joker from any meld by putting the real tile in its place; the joker must be used at once. */
+function swapJoker(state: GameState, seat: number, meldId: number, jokerId: number, tileId: number): void {
+  checkCanPlay(state);
+  if (state.turn.pendingJoker) fail('Use the swapped joker first.');
+  const meld = findMeld(state, meldId);
+  const tile = lookupTile(state, seat, tileId);
+  if (tile.joker) fail('Put the real tile in the joker’s place.');
+  startPlays(state);
+  if (meld.kind === 'run') {
+    const cell = meld.cells.find((c) => c.tile.id === jokerId && c.tile.joker);
+    if (!cell) fail('No such joker in that meld.');
+    if (tile.color !== meld.color || tile.value !== valueAtPos(cell.pos)) fail('That tile is not the one the joker stands for.');
+    takeTile(state, seat, tileId);
+    state.turn.pendingJoker = cell.tile;
+    cell.tile = tile;
+  } else {
+    const cell = meld.cells.find((c) => c.tile.id === jokerId && c.tile.joker);
+    if (!cell) fail('No such joker in that meld.');
+    if (tile.color !== cell.color || tile.value !== meld.value) fail('That tile is not the one the joker stands for.');
+    takeTile(state, seat, tileId);
+    state.turn.pendingJoker = cell.tile;
+    cell.tile = tile;
+  }
+}
+
+// ---------- discard, winning, scoring ----------
+
+function anyDrawPossible(state: GameState, seat: number): boolean {
+  if (state.talon.length > 0) return true;
+  if (state.discards.some((ds) => ds.length > 1)) return true; // talon can be refilled
+  if (state.discards[rightDs(state, seat)]!.length > 0) return true;
+  return oppositeDss(state, seat).some((s) => state.discards[s]!.length > 0);
+}
+
+function discard(state: GameState, seat: number, tileId: number): void {
+  const turn = state.turn;
+  if (!isOpeningTurn(state) && !hasDrawn(turn)) {
+    if (anyDrawPossible(state, seat)) fail('Draw first.');
+  }
+  const player = state.players[seat]!;
+  if (turn.tookFaceUp && player.rack.length !== 1) fail('With the face-up tile you must go out this turn.');
+  const tile = takeFromRack(player, tileId);
+  state.discards[seat]!.push(tile);
+  if (player.rack.length === 0) return endRound(state, seat);
+  if (!isOpeningTurn(state) && !hasDrawn(turn) && !state.players.some((_, s) => anyDrawPossible(state, s))) {
+    return endRound(state, null);
+  }
+  state.turnIndex++;
+  const nextSeat = (seat + 1) % state.playerCount;
+  state.turn = newTurn(nextSeat, Math.floor(state.turnIndex / state.playerCount) + 1);
+}
+
+function endRound(state: GameState, winner: number | null): void {
+  let winType: WinType | null = null;
+  if (winner !== null) {
+    const p = state.players[winner]!;
+    const laidThisTurn = p.firstMeldCycle === state.turn.cycle;
+    if (!laidThisTurn) winType = 'normal';
+    else winType = state.turn.cycle === 2 ? 'superRummy' : 'rummy';
+  }
+  const scores = state.players.map((p, s): PlayerRoundScore => {
+    const meldPts = state.melds.filter((m) => m.owner === s).reduce((sum, m) => sum + m.ownerPoints, 0);
+    const stolenPts = p.stolen.reduce((sum, t) => sum + t.points, 0) + p.substitutePoints;
+    const rackPts = p.rack.reduce((sum, t) => sum + rackPoints(t, state.settings), 0);
+    if (s === winner) {
+      const bonus = WIN_BONUS[winType!];
+      return { meldPoints: meldPts, stolenPoints: stolenPts, rackPoints: 0, bonus, total: meldPts + stolenPts + bonus };
+    }
+    if (p.firstMeldCycle === null) {
+      return { meldPoints: 0, stolenPoints: 0, rackPoints: rackPts, bonus: 0, total: -100 };
+    }
+    return { meldPoints: meldPts, stolenPoints: stolenPts, rackPoints: rackPts, bonus: 0, total: meldPts + stolenPts - rackPts };
+  });
+  state.roundResults.push({ winner, winType, scores });
+  state.totals = state.totals.map((t, s) => t + scores[s]!.total);
+  state.phase = 'roundOver';
+}
+
+function nextRound(state: GameState): void {
+  if (state.phase !== 'roundOver') fail('The round is not over yet.');
+  if (state.round === 6) {
+    state.phase = 'matchOver';
+    return;
+  }
+  startRound(state, (state.round + 1) as RoundNumber, (state.dealer + 1) % state.playerCount);
+}
+
+/** Final places: highest total first; tied players share the place. */
+export function standings(state: GameState): { seat: number; total: number; place: number }[] {
+  const rows = state.totals.map((total, seat) => ({ seat, total, place: 0 }));
+  rows.sort((a, b) => b.total - a.total);
+  rows.forEach((r) => (r.place = rows.findIndex((o) => o.total === r.total) + 1));
+  return rows;
+}
