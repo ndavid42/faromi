@@ -383,7 +383,7 @@ function Game(props: { lang: Lang; names: string[]; game: GameState; onChange: (
   const canDraw = !opening;
   const canMainDraw = canDraw && turn.mainDraw === null && !turn.tookFaceUp;
   const canTakeAdulap = !opening && turn.cycle >= 2 && !!game.faceUp && turn.mainDraw === null && !turn.tookFaceUp;
-  const canPlay = turn.cycle >= 2 && drawn;
+  const canPlay = turn.cycle >= 2 && !opening;
   const canRob = canPlay && me.firstMeldCycle !== null && me.firstMeldCycle < turn.cycle;
   const canDiscard = opening || drawn;
   // Seats around the table, clockwise from the viewer at the bottom: left, top, right.

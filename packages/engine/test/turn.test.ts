@@ -59,10 +59,13 @@ describe('laying', () => {
     expect(s).toBeTruthy();
   });
 
-  it('needs a draw before laying', () => {
+  it('allows laying before drawing, but needs a draw before the discard', () => {
     const rack = tiles('R4 R5 R6 B9');
     const s = scenario({ racks: [rack, tiles('B5')] });
-    expect(refused(s, 0, { type: 'lay', melds: [runSpec(rack, 'R4 R5 R6', 4)] })).toMatch(/Draw first/);
+    const laid = play(s, 0, { type: 'lay', melds: [runSpec(rack, 'R4 R5 R6', 4)] });
+    expect(refused(laid, 0, { type: 'discard', tileId: id(rack, 'B9') })).toMatch(/Draw first/);
+    const done = play(laid, 0, { type: 'draw', source: 'talon' }, { type: 'discard', tileId: id(rack, 'B9') });
+    expect(done.turn.seat).toBe(1);
   });
 
   it('needs a run and a set for the first meld in round 2', () => {

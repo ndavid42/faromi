@@ -360,9 +360,9 @@ function takeFaceUp(state: GameState, seat: number): void {
 
 // ---------- plays ----------
 
+/** Laying may come before drawing (Dave, 2026-12-15); the draw is still needed before the discard. */
 function checkCanPlay(state: GameState): void {
   if (state.turn.cycle < 2) fail('Nobody may lay melds in the first cycle.');
-  if (!hasDrawn(state.turn)) fail('Draw first.');
 }
 
 function startPlays(state: GameState): void {
