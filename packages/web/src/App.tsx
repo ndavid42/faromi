@@ -151,7 +151,7 @@ function SetupScreen(props: {
       )}
       <section>
         <h2>{t('players')}</h2>
-        <div className="seg">
+        <div className="seg seats">
           {[2, 3, 4].map((n) => (
             <button key={n} className={n === count ? 'on' : ''} onClick={() => setCount(n)}>
               {n}
@@ -160,6 +160,7 @@ function SetupScreen(props: {
         </div>
         {Array.from({ length: count }, (_, i) => (
           <div key={i} className="seatrow">
+            <span className="seatno">{i + 1}.</span>
             <select value={bots[i] ?? 'human'} onChange={(e) => setBots(bots.map((b, j) => (j === i ? (e.target.value === 'human' ? null : e.target.value) : b)))}>
               <option value="human">{t('human')}</option>
               {PERSONALITIES.map((p) => (

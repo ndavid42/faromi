@@ -176,7 +176,14 @@ button.icon.on { background: var(--accent); }
   background: #7fd3ff; border: 2px solid #174630;
 }
 
-.seatrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg.seats { margin-bottom: 12px; }
+.seatrow {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 10px;
+  padding: 10px 12px; border-radius: 10px; background: var(--panel);
+}
+.seatrow .seatno { width: 1.5em; font-weight: 700; color: var(--muted); }
+.seatrow select { flex: 1 1 260px; }
+.seatrow input { margin: 0; flex: 1 1 100%; width: auto; margin-left: calc(1.5em + 10px); }
 .seatrow select { padding: 8px 10px; border-radius: 8px; border: 0; font: inherit; max-width: 100%; }
 .log { list-style: none; margin: 4px 0 0; padding: 0; color: var(--muted); font-size: 0.9rem; display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .log .latest { color: var(--ink); font-weight: 600; }
