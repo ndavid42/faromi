@@ -12,7 +12,6 @@ export interface PlayerView {
   dealer: number;
   starter: number;
   rack: Tile[];
-  rackCounts: number[];
   talonCount: number;
   faceUp: Tile | null;
   /** Top tile and size of each DS. */
@@ -44,7 +43,6 @@ export function viewFor(state: GameState, seat: number): PlayerView {
     dealer: state.dealer,
     starter: state.starter,
     rack: state.players[seat]!.rack,
-    rackCounts: state.players.map((p) => p.rack.length),
     talonCount: state.talon.length,
     faceUp: state.faceUp,
     discards: state.discards.map((ds) => ({ top: ds[ds.length - 1] ?? null, count: ds.length })),

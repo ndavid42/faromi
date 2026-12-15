@@ -491,9 +491,13 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
             {t('swapTitle')}: {names[seat]}
           </h2>
           <p>{t('swapHint')}</p>
-          <Rack tiles={sortTiles(me.rack, sortMode)} selected={selected} onToggle={toggle} />
+          <Rack
+            tiles={sortTiles(me.rack, sortMode)}
+            selected={selected}
+            onToggle={toggle}
+            sort={<SortButtons t={t} mode={sortMode} setMode={setSortMode} />}
+          />
           <div className="actions">
-            <SortButtons t={t} mode={sortMode} setMode={setSortMode} />
             <button className="primary" onClick={() => act(seat, { type: 'offerSwap', tileIds: selected }) && setSelected([])}>
               {selected.length ? t('offer', { n: selected.length }) : t('noSwap')}
             </button>
@@ -545,7 +549,6 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
           <div key={s} className={`opponent side-${sideOf(s)}`}>
             <div className="who">
               <strong>{names[s]}</strong>
-              <span>{t('tiles', { n: game.players[s]!.rack.length })}</span>
               {s === game.dealer && <span className="tag">{t('dealer')}</span>}
               {stolenPts(s) > 0 && <span className="muted">{t('stolen', { n: stolenPts(s) })}</span>}
             </div>
@@ -561,49 +564,37 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
           </div>
         ))}
         <div className="center">
-          <div className="pile">
-            <div className="label">{t('talon')}</div>
-            <div className="talon">{game.talon.length}</div>
-            <button disabled={!canMainDraw} onClick={() => act(seat, { type: 'draw', source: 'talon' })}>
-              {t('drawTalon')}
-            </button>
-          </div>
-          <div className="pile">
-            <div className="label">{t('adulap')}</div>
-            {game.faceUp ? <TileView tile={game.faceUp} /> : <div className="empty" />}
-            <button disabled={!canTakeAdulap} onClick={() => act(seat, { type: 'takeFaceUp' })}>
-              {t('takeAdulap')}
-            </button>
-          </div>
-        </div>
-        {Array.from({ length: n }, (_, s) => s).map((s) => {
-          const ds = game.discards[s]!;
-          const top = ds[ds.length - 1];
-          const relation = s === seat ? 'dsOwn' : s === right ? 'dsRight' : 'dsOpposite';
-          const canTake =
-            !!top && canDraw && (s === right ? canMainDraw : s !== seat && !game.turn.oppositeDraws.includes(s));
-          return (
-            <div key={s} className={`pile ds corner-${cornerOf(s)}`}>
-              <div className="label">
-                {t('dsOf', { name: names[s]! })} · {t(relation)}
-              </div>
-              <div className="pilerow">
-                {top ? <TileView tile={top} /> : <div className="empty" />}
-                <div className="pileside">
-                  <span className="muted">{t('tiles', { n: ds.length })}</span>
-                  {s !== seat && (
-                    <button
-                      disabled={!canTake}
-                      onClick={() => act(seat, s === right ? { type: 'draw', source: 'right' } : { type: 'drawOpposite', ds: s })}
-                    >
-                      {t('take')}
-                    </button>
-                  )}
+          {Array.from({ length: n }, (_, s) => s).map((s) => {
+            const ds = game.discards[s]!;
+            const top = ds[ds.length - 1];
+            const relation = s === seat ? 'dsOwn' : s === right ? 'dsRight' : 'dsOpposite';
+            const canTake =
+              !!top && canDraw && (s === right ? canMainDraw : s !== seat && !game.turn.oppositeDraws.includes(s));
+            const take = () => act(seat, s === right ? { type: 'draw', source: 'right' } : { type: 'drawOpposite', ds: s });
+            const title = `${t('dsOf', { name: names[s]! })} · ${t(relation)} · ${t('tiles', { n: ds.length })}`;
+            return (
+              <div key={s} className={`ds corner-${cornerOf(s)} ${s === seat ? 'own' : canTake ? 'can' : 'cannot'}`} title={title}>
+                <div className="stack">
+                  {top ? <TileView tile={top} onClick={canTake ? take : undefined} /> : <div className="empty" />}
                 </div>
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+          <div className={`pile talonpile ${canMainDraw ? 'can' : 'cannot'}`} title={t('drawTalon')}>
+            <button className="talon" disabled={!canMainDraw} onClick={() => act(seat, { type: 'draw', source: 'talon' })}>
+              {game.talon.length}
+            </button>
+            <div className="label">{t('talon')}</div>
+          </div>
+          <div className={`pile ${canTakeAdulap ? 'can' : 'cannot'}`} title={t('takeAdulap')}>
+            {game.faceUp ? (
+              <TileView tile={game.faceUp} onClick={canTakeAdulap ? () => act(seat, { type: 'takeFaceUp' }) : undefined} />
+            ) : (
+              <div className="empty" />
+            )}
+            <div className="label">{t('adulap')}</div>
+          </div>
+        </div>
         <div className="opponent side-bottom">
           <div className="who">
             <strong className="me-label">{names[seat]}</strong>
@@ -644,11 +635,17 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
             <TileView tile={pending} selected={selected.includes(pending.id)} onClick={() => toggle(pending.id)} />
           </div>
         )}
-        <Rack tiles={rackTiles} selected={selected} onToggle={toggle} fresh={myTurn ? game.turn.drawnIds : []} />
+        <div className="minerow">
+        <Rack
+          tiles={rackTiles}
+          selected={selected}
+          onToggle={toggle}
+          fresh={myTurn ? game.turn.drawnIds : []}
+          sort={<SortButtons t={t} mode={sortMode} setMode={setSortMode} />}
+        />
+        <div className="controls">
         <div className="actions">
-          <SortButtons t={t} mode={sortMode} setMode={setSortMode} />
           <span className="muted">{t('selected', { n: selected.length })}</span>
-          <span className="spacer" />
           <label className="check">
             <input type="checkbox" checked={jokersLow} onChange={(e) => setJokersLow(e.target.checked)} /> {t('jokersLow')}
           </label>
@@ -713,6 +710,8 @@ function Game(props: { lang: Lang; names: string[]; bots: (string | null)[]; gam
             </button>
           )}
         </div>
+        </div>
+        </div>
       </section>
 
       {rob && (
@@ -740,19 +739,35 @@ function specTiles(spec: MeldSpec, pool: Tile[]): Tile[] {
 
 function SortButtons(props: { t: (k: Key) => string; mode: SortMode; setMode: (m: SortMode) => void }) {
   return (
-    <div className="seg">
-      <button className={props.mode === 'color' ? 'on' : ''} onClick={() => props.setMode('color')}>
-        {props.t('sortColor')}
+    <div className="sorticons">
+      <button
+        className={`icon ${props.mode === 'color' ? 'on' : ''}`}
+        title={props.t('sortColor')}
+        aria-label={props.t('sortColor')}
+        onClick={() => props.setMode('color')}
+      >
+        <span className="dots">
+          <i className="c-red" />
+          <i className="c-blue" />
+          <i className="c-yellow" />
+          <i className="c-green" />
+        </span>
       </button>
-      <button className={props.mode === 'number' ? 'on' : ''} onClick={() => props.setMode('number')}>
-        {props.t('sortNumber')}
+      <button
+        className={`icon ${props.mode === 'number' ? 'on' : ''}`}
+        title={props.t('sortNumber')}
+        aria-label={props.t('sortNumber')}
+        onClick={() => props.setMode('number')}
+      >
+        <span className="nums">123</span>
       </button>
     </div>
   );
 }
 
-function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number) => void; fresh?: number[] }) {
+function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number) => void; fresh?: number[]; sort: React.ReactNode }) {
   return (
+    <div className="rackwrap">
     <div className="rack">
       {props.tiles.map((x) => (
         <TileView
@@ -763,6 +778,8 @@ function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number)
           onClick={() => props.onToggle(x.id)}
         />
       ))}
+    </div>
+    {props.sort}
     </div>
   );
 }

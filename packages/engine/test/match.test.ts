@@ -33,7 +33,7 @@ describe('player view', () => {
     const s = scenario({ racks: [tiles('R1 R2'), tiles('B1 B2 B3')], discards: [tiles('Y1 Y2'), []] });
     const v = viewFor(s, 1);
     expect(v.rack).toHaveLength(3);
-    expect(v.rackCounts).toEqual([2, 3]);
+    expect(v).not.toHaveProperty("rackCounts"); // nobody sees how many tiles others hold
     expect(v.discards[0]).toEqual({ top: s.discards[0]![1], count: 2 });
     expect(JSON.stringify(v)).not.toContain(`"id":${s.players[0]!.rack[0]!.id},`);
     expect(v).not.toHaveProperty('talon');

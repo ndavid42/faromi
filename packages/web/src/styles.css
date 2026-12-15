@@ -67,10 +67,22 @@ input[type='text'], input:not([type]) {
 .meldfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 2px; font-size: 0.85rem; }
 .meldfoot button { padding: 1px 7px; font-size: 0.8rem; }
 .gap { color: var(--muted); padding: 0 2px; }
+.rackwrap { display: flex; gap: 6px; align-items: flex-start; }
+/* A two-tier rack, like the real one: up to 11 tiles a row. */
 .rack {
-  display: flex; flex-wrap: wrap; gap: 5px; padding: 8px; border-radius: 10px; min-height: 80px;
-  background: linear-gradient(#8a5a33, #6d4527);
+  display: grid; grid-template-columns: repeat(11, 48px); grid-auto-rows: 64px; gap: 10px 5px; padding: 8px;
+  border-radius: 10px; min-height: 154px; align-content: start;
+  background: linear-gradient(to bottom, #8a5a33 0, #6d4527 74px, #3e2614 74px, #3e2614 80px, #8a5a33 80px, #6d4527 100%);
 }
+.sorticons { display: flex; flex-direction: column; gap: 6px; }
+button.icon { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.85); }
+button.icon.on { background: var(--accent); }
+.dots { display: grid; grid-template-columns: 9px 9px; gap: 3px; }
+.dots i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; }
+.nums { font-weight: 800; font-size: 0.85rem; letter-spacing: -0.02em; }
+.minerow { display: flex; gap: 16px; align-items: flex-start; }
+.controls { flex: 1; min-width: 0; }
+.controls .actions { margin-top: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
 .foot .confirm { font-size: 0.9rem; }
@@ -115,29 +127,42 @@ input[type='text'], input:not([type]) {
 .standings { font-size: 1.1rem; }
 .confirm { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
-/* The table seen from above: the viewer at the bottom, others clockwise (left, top, right),
-   each DS in the corner on its owner's left, talon and adulap in the middle. */
+/* The table seen from above: the viewer at the bottom, others clockwise (left, top, right).
+   Talon and adulap in the middle; each DS lies tilted 45° where its owner's side meets the next one. */
 .felt {
   display: grid; gap: 8px; margin: 6px 0; padding: 8px; border-radius: 16px;
   background: rgba(0, 0, 0, 0.14); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.06);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-areas: 'tl top tr' 'left center right' 'bl bottom br';
-  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-areas: 'left top right' 'left center right' 'left bottom right';
+  align-items: stretch;
 }
-.felt .opponent { background: var(--panel); border-radius: 12px; padding: 6px 8px; align-self: stretch; }
+.felt.n2 { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'top' 'center' 'bottom'; }
+.felt .opponent { background: var(--panel); border-radius: 12px; padding: 6px 8px; }
 .side-top { grid-area: top; }
 .side-left { grid-area: left; }
 .side-right { grid-area: right; }
 .side-bottom { grid-area: bottom; }
-.corner-tl { grid-area: tl; }
-.corner-tr { grid-area: tr; }
-.corner-bl { grid-area: bl; }
-.corner-br { grid-area: br; }
-.felt .center { grid-area: center; display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
-.felt .ds { justify-self: center; }
+.felt .center {
+  grid-area: center; position: relative; display: flex; justify-content: center; align-items: center; gap: 28px;
+  min-height: 220px; padding: 16px 120px;
+}
+.felt .ds { position: absolute; }
+.felt .ds.corner-tl { top: 16px; left: 28px; transform: rotate(-45deg); }
+.felt .ds.corner-tr { top: 16px; right: 28px; transform: rotate(45deg); }
+.felt .ds.corner-bl { bottom: 16px; left: 28px; transform: rotate(45deg); }
+.felt .ds.corner-br { bottom: 16px; right: 28px; transform: rotate(-45deg); }
 .me-label { color: var(--accent); }
-@media (max-width: 700px) {
-  .felt { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'top top' 'left right' 'center center' 'tl tr' 'bl br' 'bottom bottom'; }
+/* Piles you can take from glow under the mouse; the others are grayed out. */
+.cannot .tile, .cannot .talon { filter: grayscale(0.75) brightness(0.8); opacity: 0.55; }
+.can .tile, .can .talon { cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
+.can .tile:hover, .can .talon:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 0 3px var(--accent), 0 0 18px 4px rgba(242, 193, 78, 0.75);
+}
+.talon { border: 0; padding: 0; font: inherit; font-weight: 700; color: #fff; }
+.talon:disabled { opacity: 1; }
+@media (max-width: 900px) {
+  .felt { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'top top' 'left right' 'center center' 'bottom bottom'; }
 }
 
 /* Tiles drawn this turn */
