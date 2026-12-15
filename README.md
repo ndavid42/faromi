@@ -27,15 +27,16 @@ and returns the new state or a readable error; it never changes the state it is 
 gives what one player may see. Everything is plain JSON, and a game replays exactly from its seed and actions.
 
 Actions: `offerSwap`, `draw` (talon or right DS), `drawOpposite`, `takeFaceUp`, `lay`, `extend` (own melds),
-`rob`, `swapJoker`, `resetTurn` (undo this turn's lays), `discard` (ends the turn), `nextRound`.
+`rob`, `swapJoker`, `resetTurn` (undo this turn's lays), `discard` (ends the turn), `agreeToEnd`, `nextRound`.
 
-### Choices made where the rules doc is silent (to confirm with Dave)
+### Details agreed with Dave (2026-12-15)
 
 1. A robber may take fewer real tiles than possible and get a larger substitute tile (segédlap) for the rest.
-2. A joker may be swapped before the player's own first meld, if it is used in that first meld.
+2. Joker swaps follow the robbery timing: only from the cycle after the player's first meld.
 3. The first meld's whole requirement is sent as one `lay` action (several melds at once).
 4. Tiles are added to one's own runs at the ends only; gaps left by robberies are not filled.
 5. Every meld needs at least one real tile (no all-joker melds).
-6. Round 6: if both tiles of the duplicated colour are jokers, the robber gets a segédlap and the set grows.
-7. If no tile can be drawn at all, a player may discard without drawing; if nobody can draw, the round ends with no winner.
-8. Stack N for the face-up tile is counted from one fixed end (it does not change play).
+6. Round 6: if only jokers stand for the doubled colour, the set cannot be robbed; swap a joker instead.
+7. A stuck round ends when every player agrees (`agreeToEnd`): nobody wins, everyone scores the state of the game.
+   If no tile can be drawn at all, a player may discard without drawing; if nobody can draw, the round ends the same way.
+8. Stack N for the face-up tile is counted from a randomly chosen end.

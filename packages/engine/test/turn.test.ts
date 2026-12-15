@@ -217,8 +217,40 @@ describe('joker swap', () => {
   it('needs the exact tile the joker stands for', () => {
     const rack = tiles('B6 R1');
     const meld = run(1, 1, 'B3 J B5');
-    const s = play(scenario({ racks: [rack, tiles('B5')], melds: [meld] }), 0, { type: 'draw', source: 'talon' });
+    const s = play(scenario({ racks: [rack, tiles('B5')], melds: [meld], firstMeldCycle: [2, 2] }), 0, { type: 'draw', source: 'talon' });
     expect(refused(s, 0, { type: 'swapJoker', meldId: 1, jokerId: meld.cells[1]!.tile.id, tileId: id(rack, 'B6') })).toMatch(/stands for/);
+  });
+});
+
+describe('Dave\'s answers (2026-12-15)', () => {
+  it('allows joker swaps only from the cycle after the first meld', () => {
+    const rack = tiles('B4 R7 R8');
+    const meld = run(1, 1, 'B3 J B5');
+    for (const first of [null, 3]) {
+      const s = play(scenario({ racks: [rack, tiles('B5')], melds: [meld], firstMeldCycle: [first, 2] }), 0, { type: 'draw', source: 'talon' });
+      expect(refused(s, 0, { type: 'swapJoker', meldId: 1, jokerId: meld.cells[1]!.tile.id, tileId: id(rack, 'B4') })).toMatch(/cycle after/);
+    }
+  });
+
+  it('round 6: when only jokers stand for the doubled colour, swap instead of robbing', () => {
+    const meld = set(1, 1, 'Y3 G3 R3 J:blue J:blue');
+    const rack = tiles('G3 B3 R1');
+    const s = play(scenario({ round: 6, racks: [rack, tiles('B5')], melds: [meld], firstMeldCycle: [2, 2] }), 0, { type: 'draw', source: 'talon' });
+    expect(refused(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'G3'), color: 'green' }, take: [] })).toMatch(/swap a joker/);
+    const swapped = play(s, 0, { type: 'swapJoker', meldId: 1, jokerId: meld.cells[3]!.tile.id, tileId: id(rack, 'B3') });
+    expect(swapped.turn.pendingJoker?.joker).toBe(true);
+  });
+
+  it('ends a stuck round when every player agrees, with no winner', () => {
+    const melds = [run(1, 0, 'R4 R5 R6')];
+    let s = scenario({ racks: [tiles('B9'), tiles('Y13'), tiles('G2')], melds, firstMeldCycle: [2, null, null] });
+    s = play(s, 0, { type: 'agreeToEnd', agree: true });
+    s = play(s, 1, { type: 'agreeToEnd', agree: true });
+    expect(s.phase).toBe('play');
+    s = play(s, 2, { type: 'agreeToEnd', agree: true });
+    expect(s.phase).toBe('roundOver');
+    expect(s.roundResults[0]!.winner).toBeNull();
+    expect(s.roundResults[0]!.scores.map((x) => x.total)).toEqual([15 - 5, -100, -100]);
   });
 });
 

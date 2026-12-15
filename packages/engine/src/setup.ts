@@ -44,7 +44,9 @@ export function dealRound(settings: Settings, playerCount: number, dealer: numbe
     const faceUp = leftovers[0]!;
     // A joker turned up means reshuffle and rebuild the stacks.
     if (faceUp.joker) continue;
-    const n = faceUp.value - 1; // stack index of stack N
+    // Stack N is counted from a randomly chosen end of the row of stacks.
+    const fromFarEnd = rng.next() < 0.5;
+    const n = fromFarEnd ? STACK_COUNT - faceUp.value : faceUp.value - 1; // index of stack N
     const removed = stacks[n]!.pop()!;
     const others = Array.from({ length: STACK_COUNT }, (_, i) => i).filter((i) => i !== n);
     const eightHigh = others[randomInt(rng, others.length)]!;

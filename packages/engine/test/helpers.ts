@@ -70,6 +70,7 @@ export function scenario(o: ScenarioOptions): GameState {
     substitutePoints: 0,
     firstMeldCycle: o.firstMeldCycle?.[i] ?? null,
     swapOffer: [],
+    agreesToEnd: false,
   }));
   s.melds = o.melds ?? [];
   s.nextMeldId = 100;

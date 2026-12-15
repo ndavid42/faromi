@@ -23,6 +23,7 @@ export interface PlayerView {
   hasLaid: boolean[];
   /** Whether each player has answered the swap (not what they offered). */
   swapAnswered: boolean[];
+  agreesToEnd: boolean[];
   mySwapOffer: number[] | null;
   mySwapReceived: number[];
   turn: Omit<TurnState, 'snapshot'>;
@@ -50,6 +51,7 @@ export function viewFor(state: GameState, seat: number): PlayerView {
     substitutePoints: state.players.map((p) => p.substitutePoints),
     hasLaid: state.players.map((p) => p.firstMeldCycle !== null),
     swapAnswered: state.players.map((p) => p.swapOffer !== null),
+    agreesToEnd: state.players.map((p) => p.agreesToEnd),
     mySwapOffer: state.players[seat]!.swapOffer,
     mySwapReceived: state.swapReceived[seat]!,
     turn,

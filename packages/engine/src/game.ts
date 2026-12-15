@@ -33,6 +33,8 @@ export interface PlayerState {
   firstMeldCycle: number | null;
   /** Tiles offered in this round's swap; null until the player has answered. */
   swapOffer: number[] | null;
+  /** Agrees to end a stuck round with no winner. */
+  agreesToEnd: boolean;
 }
 
 export interface TurnState {
@@ -113,6 +115,7 @@ export type Action =
   | { type: 'swapJoker'; meldId: number; jokerId: number; tileId: number }
   | { type: 'resetTurn' }
   | { type: 'discard'; tileId: number }
+  | { type: 'agreeToEnd'; agree: boolean }
   | { type: 'nextRound' };
 
 /** A tile added to a meld: pos for runs, color for sets. */
@@ -168,6 +171,7 @@ function startRound(state: GameState, round: RoundNumber, dealer: number): void 
     substitutePoints: 0,
     firstMeldCycle: null,
     swapOffer: null,
+    agreesToEnd: false,
   }));
   state.swapReceived = Array.from({ length: state.playerCount }, () => []);
   state.turnIndex = 0;
@@ -218,6 +222,7 @@ function referee(state: GameState, seat: number, action: Action): void {
   if (seat < 0 || seat >= state.playerCount) fail('No such player.');
   if (action.type === 'offerSwap') return offerSwap(state, seat, action.tileIds);
   if (action.type === 'nextRound') return nextRound(state);
+  if (action.type === 'agreeToEnd') return agreeToEnd(state, seat, action.agree);
   if (state.phase !== 'play') fail('That is not possible right now.');
   if (state.turn.seat !== seat) fail('It is not your turn.');
   const turn = state.turn;
@@ -489,9 +494,7 @@ function extend(state: GameState, seat: number, meldId: number, specs: CellSpec[
 function rob(state: GameState, seat: number, meldId: number, add: CellSpec, take: number[]): void {
   checkCanPlay(state);
   const player = state.players[seat]!;
-  if (player.firstMeldCycle === null || player.firstMeldCycle >= state.turn.cycle) {
-    fail('You can rob from the cycle after your first meld.');
-  }
+  checkCanRob(state, seat, 'rob');
   const meld = findMeld(state, meldId);
   if (meld.owner === seat) fail('You cannot rob your own meld.');
   checkPendingJokerUsed(state, [add.tileId]);
@@ -540,27 +543,30 @@ function rob(state: GameState, seat: number, meldId: number, add: CellSpec, take
     if (!dup) fail('This set cannot be robbed.');
     if (color === dup) fail('Rob with a colour other than the one that is twice in the set.');
     eligible = meld.cells.filter((c) => !c.tile.joker && c.color === dup);
+    if (eligible.length === 0) fail('Only jokers stand for the doubled colour: swap a joker instead of robbing.');
   } else {
     fail(`Sets cannot be robbed in round ${state.round}.`);
   }
   if (take.length > 1) fail('Take one tile from a set.');
-  if (take.length === 0 && eligible.length > 0) fail('Choose the tile to take.');
-  const takenCell = take.length ? eligible.find((c) => c.tile.id === take[0]) : undefined;
-  if (take.length && !takenCell) fail('That tile cannot be taken from this set.');
+  if (take.length !== 1) fail('Choose the one tile to take.');
+  const takenCell = eligible.find((c) => c.tile.id === take[0]);
+  if (!takenCell) fail('That tile cannot be taken from this set.');
   takeTile(state, seat, add.tileId);
-  if (takenCell) {
-    meld.cells = meld.cells.filter((c) => c !== takenCell);
-    player.stolen.push({ tile: takenCell.tile, points: x });
-  } else {
-    // Only jokers could be taken: the robber gets a substitute tile instead.
-    player.substitutePoints += x;
-  }
+  meld.cells = meld.cells.filter((c) => c !== takenCell);
+  player.stolen.push({ tile: takenCell.tile, points: x });
   meld.cells.push({ tile, color });
+}
+
+/** Robbing and joker swaps start in the cycle after the player's first meld. */
+function checkCanRob(state: GameState, seat: number, what: string): void {
+  const first = state.players[seat]!.firstMeldCycle;
+  if (first === null || first >= state.turn.cycle) fail(`You can ${what} from the cycle after your first meld.`);
 }
 
 /** Takes a joker from any meld by putting the real tile in its place; the joker must be used at once. */
 function swapJoker(state: GameState, seat: number, meldId: number, jokerId: number, tileId: number): void {
   checkCanPlay(state);
+  checkCanRob(state, seat, 'swap a joker');
   if (state.turn.pendingJoker) fail('Use the swapped joker first.');
   const meld = findMeld(state, meldId);
   const tile = lookupTile(state, seat, tileId);
@@ -634,6 +640,16 @@ function endRound(state: GameState, winner: number | null): void {
   state.roundResults.push({ winner, winType, scores });
   state.totals = state.totals.map((t, s) => t + scores[s]!.total);
   state.phase = 'roundOver';
+}
+
+/**
+ * A stuck round (nobody will discard what others need) ends when every player
+ * agrees. Nobody wins; everyone scores the state of the game.
+ */
+function agreeToEnd(state: GameState, seat: number, agree: boolean): void {
+  if (state.phase !== 'play') fail('That is not possible right now.');
+  state.players[seat]!.agreesToEnd = agree;
+  if (state.players.every((p) => p.agreesToEnd)) endRound(state, null);
 }
 
 function nextRound(state: GameState): void {

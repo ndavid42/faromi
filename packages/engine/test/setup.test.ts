@@ -44,6 +44,15 @@ describe('setup', () => {
     expect(ids.size).toBe(108);
   });
 
+  it('deals correctly whichever end stack N is counted from', () => {
+    // The face-up tile ends up in the talon order at a place that depends on which end was used;
+    // over many seeds both ends must occur, so just check dealing stays valid for every seed.
+    for (let seed = 0; seed < 50; seed++) {
+      const g = createGame({ playerCount: 4, seed });
+      expect(g.players.reduce((a, p) => a + p.rack.length, 0)).toBe(57);
+    }
+  });
+
   it('works for 2 players', () => {
     const g = createGame({ playerCount: 2, seed: 9 });
     expect(g.players.map((p) => p.rack.length).sort()).toEqual([14, 15]);
