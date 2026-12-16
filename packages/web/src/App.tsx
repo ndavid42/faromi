@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { type GameState, type Settings, DEFAULT_SETTINGS, createGame } from '@faromi/engine';
 import { PERSONALITIES } from '@faromi/ai';
 import { type Key, type Lang, tr } from './i18n';
-import { SettingsEditor } from './SettingsForm';
+import { LookEditor, SettingsEditor } from './SettingsForm';
+import { type Look, LookContext, loadLook, rackOf, saveLook, useLook } from './look';
 import { LocalGame, personality } from './LocalGame';
 import { OnlineSession, OnlineSetup, type OnlineStart, loadOnline, useServerAvailable } from './Online';
 import { LangFlags, SlotContext, type Slots } from './Slots';
@@ -46,7 +47,11 @@ export function App() {
   const [saved, setSaved] = useState<Saved | null>(() => load());
   const [playing, setPlaying] = useState(false);
   const [online, setOnline] = useState<OnlineStart | null>(null);
-  const [material, setMaterial] = useState<string>('plastic');
+  const [look, setLookState] = useState<Look>(loadLook);
+  const setLook = (l: Look) => {
+    setLookState(l);
+    saveLook(l);
+  };
   const [askQuit, setAskQuit] = useState(false);
   const serverUp = useServerAvailable();
   const acc = useAccount(serverUp);
@@ -63,7 +68,8 @@ export function App() {
 
   const inGame = playing || online !== null;
   return (
-    <div className={`app material-${online ? material : (saved?.game.settings.material ?? 'plastic')}`}>
+    <div className={`app material-${look.material} fourth-${look.fourth} rack-${rackOf(look)}`}>
+      <LookContext.Provider value={{ look, setLook }}>
       <SlotContext.Provider value={slots}>
       <header className={`topbar ${inGame ? 'ingame' : ''}`}>
         <div className="tb-left">
@@ -131,7 +137,7 @@ export function App() {
       ) : !inGame && page === 'leaders' ? (
         <LeaderboardPage lang={lang} me={acc.account} onDone={() => setPage('home')} />
       ) : online ? (
-        <OnlineSession lang={lang} start={online} token={acc.token} onMaterial={setMaterial} onExit={() => setOnline(null)} />
+        <OnlineSession lang={lang} start={online} token={acc.token} onExit={() => setOnline(null)} />
       ) : playing && saved ? (
         <LocalGame
           lang={lang}
@@ -159,6 +165,7 @@ export function App() {
         )
       )}
       </SlotContext.Provider>
+      </LookContext.Provider>
     </div>
   );
 }
@@ -178,6 +185,7 @@ function SetupScreen(props: {
   const [count, setCount] = useState(4);
   const [names, setNames] = useState(['', '', '', '']);
   const [bots, setBots] = useState<(string | null)[]>([null, 'bence', 'olga', 'gizi']);
+  const { look, setLook } = useLook();
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const seatBots = bots.slice(0, count);
   const finalNames = names
@@ -206,6 +214,8 @@ function SetupScreen(props: {
           <button onClick={props.onContinue}>{t('continueMatch')}</button>
         </p>
       )}
+      <div className="setup-cols">
+      <div className="setup-main">
       <section>
         <h2>{t('players')}</h2>
         <div className="seg seats">
@@ -237,10 +247,19 @@ function SetupScreen(props: {
         ))}
         {!hasHuman && <p className="error">{t('needHuman')}</p>}
       </section>
+      </div>
+      <div className="setup-side">
       <section>
         <h2>{t('settings')}</h2>
         <SettingsEditor lang={lang} settings={settings} onChange={setSettings} />
       </section>
+      <section>
+        <h2>{t('look')}</h2>
+        <LookEditor lang={lang} look={look} onChange={setLook} />
+        <p className="muted small">{t('lookHint')}</p>
+      </section>
+      </div>
+      </div>
       <button className="primary big" disabled={!hasHuman} onClick={() => props.onStart(finalNames, seatBots, settings)}>
         {t('start')}
       </button>

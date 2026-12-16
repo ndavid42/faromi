@@ -197,7 +197,7 @@ export function OnlineSetup(props: {
 }
 
 /** One connection to the server, kept alive across drops by resuming with the seat's token. */
-export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: string | null; onMaterial: (m: string) => void; onExit: () => void }) {
+export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: string | null; onExit: () => void }) {
   const { lang } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   const [lobby, setLobby] = useState<LobbyInfo | null>(null);
@@ -238,7 +238,6 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
             break;
           case 'lobby':
             setLobby(m.lobby);
-            props.onMaterial(m.lobby.settings.material);
             break;
           case 'view':
             setView(m.view);

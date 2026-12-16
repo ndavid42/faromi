@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import type { Color, Tile } from '@faromi/engine';
+import { CLOTH_COLOR, RACK_COLOR } from '../look';
 
 /** Tile faces and wood surfaces, drawn on canvases so the page needs no image files. */
 
 export type Material = 'plastic' | 'wood';
+export type ClothKind = keyof typeof CLOTH_COLOR;
+export type RackKind = keyof typeof RACK_COLOR;
 
 const PLASTIC_INK: Record<Color, string> = { red: '#d0102a', blue: '#1565c0', yellow: '#e89a00', green: '#2e7d32', black: '#1b1b1b' };
 const WOOD_PAINT: Record<Color, string> = { red: '#b31f2b', blue: '#1747b5', yellow: '#f0a61c', green: '#1f4a2c', black: '#222222' };
@@ -189,21 +192,22 @@ export function backTexture(material: Material): THREE.Texture {
   return t;
 }
 
-/** Plank wood for the racks, or black plastic. */
-export function rackTexture(material: Material): THREE.Texture {
-  const key = `rack|${material}`;
+/** Plank wood for the racks (pine or walnut), or black or white plastic. */
+export function rackTexture(kind: RackKind): THREE.Texture {
+  const key = `rack|${kind}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const [c, ctx] = canvas(512, 128);
-  if (material === 'plastic') {
-    ctx.fillStyle = '#1d2024';
+  const [light, dark] = RACK_COLOR[kind];
+  if (kind === 'black' || kind === 'white') {
+    ctx.fillStyle = light;
     ctx.fillRect(0, 0, 512, 128);
     const r = rng(11);
     for (let y = 0; y < 128; y += 2) {
       ctx.fillStyle = `rgba(255,255,255,${r() * 0.05})`;
       ctx.fillRect(0, y, 512, 1);
     }
-  } else grain(ctx, 512, 128, '#e4c896', '#b98b52', 21, false);
+  } else grain(ctx, 512, 128, light, dark, 21, false);
   // Extruded rack UVs are in scene units: repeat the picture every 25 units along the rack.
   const t = finish(c, true);
   t.repeat.set(0.12, 0.04);
@@ -212,14 +216,14 @@ export function rackTexture(material: Material): THREE.Texture {
   return t;
 }
 
-/** The table: dark wood under the wooden set, a light linen tablecloth under the plastic one. */
-export function tableTexture(material: Material): THREE.Texture {
-  const key = `table|${material}`;
+/** The table: bare dark wood, or a woven tablecloth in one of the colours. */
+export function tableTexture(cloth: ClothKind): THREE.Texture {
+  const key = `table|${cloth}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const [c, ctx] = canvas(1024, 1024);
-  if (material === 'plastic') {
-    ctx.fillStyle = '#a9a49b';
+  if (cloth !== 'walnut') {
+    ctx.fillStyle = CLOTH_COLOR[cloth];
     ctx.fillRect(0, 0, 1024, 1024);
     const r = rng(5);
     // Linen weave: fine crossing threads.

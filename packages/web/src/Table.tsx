@@ -24,6 +24,8 @@ import { PlayerIcon } from './Icons';
 import { Slot } from './Slots';
 import { type Corner, type Glow, Scene3D, type Side } from './three/Scene3D';
 import { TileView } from './TileView';
+import { clothOf, rackOf, useLook } from './look';
+import { LookEditor } from './SettingsForm';
 
 export type SortMode = 'color' | 'number';
 
@@ -47,9 +49,9 @@ export function sortTiles(tiles: Tile[], mode: SortMode): Tile[] {
   return tiles.slice().sort((a, b) => key(a) - key(b) || a.id - b.id);
 }
 
-export function logLine(lang: Lang, names: string[], e: LogEntry): string {
+export function logLine(lang: Lang, names: string[], e: LogEntry, fourth: 'green' | 'black' = 'green'): string {
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
-  const tileName = (x: Tile) => (x.joker ? t('jokerName') : `${colorName(lang, x.color)} ${x.value}`);
+  const tileName = (x: Tile) => (x.joker ? t('jokerName') : `${colorName(lang, x.color === 'green' || x.color === 'black' ? fourth : x.color)} ${x.value}`);
   const name = names[e.seat] ?? '?';
   switch (e.kind) {
     case 'talon':
@@ -119,6 +121,8 @@ export function Table(props: TableProps) {
   const [jokersLow, setJokersLow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [askEnd, setAskEnd] = useState(false);
+  const { look, setLook } = useLook();
+  const [lookOpen, setLookOpen] = useState(false);
   const ended = view.phase === 'roundOver' || view.phase === 'matchOver';
   // The result window opens on its own at the end of each round; closing it shows the final table.
   const resultKey = `${view.round}-${view.phase}`;
@@ -403,7 +407,7 @@ export function Table(props: TableProps) {
       <ul className="log">
         {props.log.slice(0, 4).map((e, i) => (
           <li key={i} className={i === 0 ? 'latest' : ''}>
-            {logLine(lang, names, e)}
+            {logLine(lang, names, e, look.fourth)}
           </li>
         ))}
       </ul>
@@ -422,36 +426,6 @@ export function Table(props: TableProps) {
     </Slot>
     </>
   );
-
-  if (view.phase === 'swap') {
-    if (view.mySwapOffer !== null) {
-      const waiting = names.filter((_, i) => !view.swapAnswered[i]);
-      return (
-        <main className="game">
-          {header}
-          <p className="muted">{t('waitingFor', { names: waiting.join(', ') })}</p>
-        </main>
-      );
-    }
-    return (
-      <main className="game">
-        {header}
-        <section className="panel">
-          <h2>
-            {t('swapTitle')}: {names[seat]}
-          </h2>
-          <p>{t('swapHint')}</p>
-          <Rack tiles={sortTiles(view.rack, sortMode)} selected={selected} onToggle={toggle} sort={<SortButtons t={t} mode={sortMode} setMode={setSortMode} />} />
-          <div className="actions">
-            <button className="primary" onClick={async () => (await act({ type: 'offerSwap', tileIds: selected })) && setSelected([])}>
-              {selected.length ? t('offer', { n: selected.length }) : t('noSwap')}
-            </button>
-          </div>
-          {error && <p className="error">{error}</p>}
-        </section>
-      </main>
-    );
-  }
 
   const n = game.playerCount;
   const right = rightDs(game, seat);
@@ -479,7 +453,23 @@ export function Table(props: TableProps) {
   const agreed = names.filter((_, i) => view.agreesToEnd[i]);
 
   const lastResult = view.roundResults[view.roundResults.length - 1];
-  const bannerEl = ended ? (
+  const swapping = view.phase === 'swap';
+  const waitingSwap = names.filter((_, i) => !view.swapAnswered[i]);
+  const bannerEl = swapping ? (
+    <div className="turnbanner swapbox">
+      <div className="turnname">{t('swapTitle')}</div>
+      {view.mySwapOffer !== null ? (
+        <div className="turnhint">{t('waitingFor', { names: waitingSwap.join(', ') })}</div>
+      ) : (
+        <>
+          <div className="turnhint">{t('swapHint')}</div>
+          <button className="primary" onClick={async () => (await act({ type: 'offerSwap', tileIds: selected })) && setSelected([])}>
+            {selected.length ? t('offer', { n: selected.length }) : t('noSwap')}
+          </button>
+        </>
+      )}
+    </div>
+  ) : ended ? (
     <div className="turnbanner ended">
       <div className="turnname">
         {view.phase === 'matchOver' ? t('matchOver') : t('roundOver')}
@@ -543,7 +533,10 @@ export function Table(props: TableProps) {
         <section className="scene3d">
           <Scene3D
             view={view}
-            material={view.settings.material === 'wood' ? 'wood' : 'plastic'}
+            material={look.material}
+            cloth={clothOf(look)}
+            rack={rackOf(look)}
+            fourth={look.fourth}
             names={names}
             isBot={props.isBot}
             sideOf={(s) => sideOf(s) as Side}
@@ -582,13 +575,13 @@ export function Table(props: TableProps) {
       <section className={`felt n${n}`}>
         {others.map((s) => {
           const box = (
-          <div key={s} className={`opponent side-${sideOf(s)} ${!ended && game.turn.seat === s ? 'onturn' : ''}`}>
+          <div key={s} className={`opponent side-${sideOf(s)} ${game.phase === 'play' && game.turn.seat === s ? 'onturn' : ''}`}>
             <div className="who">
               {dot(s)}
               {icon(s)}
               <strong>{names[s]}</strong>
               {s === game.dealer && <span className="tag">{t('dealer')}</span>}
-              {!ended && game.turn.seat === s && <span className="tag turn">{t('onTurn')}</span>}
+              {game.phase === 'play' && game.turn.seat === s && <span className="tag turn">{t('onTurn')}</span>}
               {stolenPts(s) > 0 && <span className="muted">{t('stolen', { n: stolenPts(s) })}</span>}
             </div>
             <div className="melds">
@@ -734,7 +727,10 @@ export function Table(props: TableProps) {
                 <button className="ghost viewtoggle" title={t('viewToggle')} onClick={() => setMode(mode === '3d' ? '2d' : '3d')}>
                   {mode === '3d' ? '2D' : '3D'}
                 </button>
-                {ended ? null : iAgreed && !props.agreeAll ? (
+                <button className="ghost lookbtn" title={t('look')} aria-label={t('look')} onClick={() => setLookOpen(true)}>
+                  🎨
+                </button>
+                {game.phase !== 'play' ? null : iAgreed && !props.agreeAll ? (
                   <button className="ghost endround" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
                     {t('withdrawAgree')}
                   </button>
@@ -762,6 +758,19 @@ export function Table(props: TableProps) {
             ratings={props.ratings ?? null}
             deadline={props.deadline ?? null}
           />
+        </div>
+      )}
+      {lookOpen && (
+        <div className="modal" onClick={(e) => e.target === e.currentTarget && setLookOpen(false)}>
+          <div className="panel lookpanel">
+            <h2>{t('look')}</h2>
+            <LookEditor lang={lang} look={look} onChange={setLook} />
+            <div className="actions">
+              <button className="primary" onClick={() => setLookOpen(false)}>
+                {t('done')}
+              </button>
+            </div>
+          </div>
         </div>
       )}
       {askEnd && (

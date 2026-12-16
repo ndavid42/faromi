@@ -103,8 +103,9 @@ button.flag:hover { opacity: 1; }
   --tw: 48px; --th: 64px; --cols: 11;
   display: grid; grid-template-columns: repeat(var(--cols), var(--tw)); grid-auto-rows: var(--th); gap: 10px 5px; padding: 8px;
   border-radius: 10px; min-height: calc(2 * var(--th) + 26px); align-content: start;
-  background: linear-gradient(to bottom, #8a5a33 0, #6d4527 calc(var(--th) + 10px), #3e2614 calc(var(--th) + 10px),
-    #3e2614 calc(var(--th) + 16px), #8a5a33 calc(var(--th) + 16px), #6d4527 100%);
+  --r1: #8a5a33; --r2: #6d4527; --rg: #3e2614;
+  background: linear-gradient(to bottom, var(--r1) 0, var(--r2) calc(var(--th) + 10px), var(--rg) calc(var(--th) + 10px),
+    var(--rg) calc(var(--th) + 16px), var(--r1) calc(var(--th) + 16px), var(--r2) 100%);
 }
 .rack .tile { width: var(--tw); height: var(--th); }
 .rack .tile .num { font-size: calc(var(--tw) * 0.55); }
@@ -151,6 +152,18 @@ button.icon.on { background: var(--accent); }
 .c-yellow { color: var(--yellow); }
 .c-green { color: var(--green); }
 .c-black { color: var(--black); }
+/* The 4th colour is a personal display choice: green and black tiles are drawn alike. */
+.fourth-green .c-black { color: var(--green); }
+.fourth-black .c-green { color: var(--black); }
+.rack-pine .rack { --r1: #c9a06a; --r2: #a87d48; --rg: #6b4a26; }
+.rack-black .rack { --r1: #2c2f34; --r2: #1d2024; --rg: #0b0c0e; }
+.rack-white .rack { --r1: #ece8de; --r2: #d6d0c3; --rg: #a9a293; }
+.swatches button { padding: 4px 8px; }
+.swatch { display: inline-block; width: 22px; height: 16px; border-radius: 4px; vertical-align: middle; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.lookpanel .choice { margin: 10px 0; }
+.setup:has(.setup-cols) { max-width: 1040px; }
+.setup-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 32px; align-items: start; }
+@media (max-width: 860px) { .setup-cols { grid-template-columns: 1fr; } }
 .material-wood .tile {
   background: linear-gradient(135deg, #e2bf8c, #cfa36b 60%, #c4955c);
   box-shadow: 0 2px 0 #8d6438, 0 3px 6px rgba(0, 0, 0, 0.35);
@@ -353,7 +366,7 @@ td.minus { color: #ffb0a8; font-weight: 700; }
 .topbar.ingame .slot-info { max-width: 270px; }
 .topbar.ingame .tb-left { grid-template-columns: minmax(150px, auto) minmax(140px, 1fr); }
 .scorelist .score { white-space: nowrap; }
-.topbar.ingame .tb-buttons { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 380px; }
+.topbar.ingame .tb-buttons { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 420px; }
 @media (max-width: 760px) {
   .topbar.ingame .tb-buttons { flex-direction: row; align-items: center; }
 }
@@ -362,6 +375,7 @@ td.minus { color: #ffb0a8; font-weight: 700; }
 .scene3d { position: relative; height: max(380px, calc(100vh - 330px)); margin: 6px 0; border-radius: 16px; overflow: hidden; background: #1a1412; touch-action: none; }
 .scene3d canvas { display: block; }
 .scene3d .overlay { position: absolute; bottom: 10px; left: 10px; pointer-events: none; }
+.scene3d .overlay button { pointer-events: auto; }
 .scene3d .turnbanner { background: rgba(0, 0, 0, 0.55); }
 .scene3d .turnbanner.mine { background: var(--accent); }
 .staged3d { justify-content: center; align-items: center; margin-bottom: 8px; }
@@ -373,5 +387,10 @@ button.viewtoggle { font-weight: 800; min-width: 48px; }
 .tb-buttons .viewtoggle { order: 1; }
 .tb-buttons .flags { order: 2; }
 .tb-buttons .endround { order: 3; }
-.topbar.ingame .tb-buttons { min-width: 270px; }
+.topbar.ingame .tb-buttons { min-width: 340px; }
+.tb-buttons .lookbtn { order: 1; }
 @media (max-width: 760px) { .topbar.ingame .tb-buttons { min-width: 0; } }
+.swapbox { max-width: 520px; }
+.setup-side .choice > span { width: 150px; flex-shrink: 0; }
+.setup-side .swatches, .lookpanel .swatches { flex-wrap: nowrap; }
+.swatches button { padding: 4px 6px; }

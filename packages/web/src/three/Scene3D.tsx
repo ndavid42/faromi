@@ -2,7 +2,7 @@ import { Canvas, type ThreeEvent, useThree } from '@react-three/fiber';
 import { type MutableRefObject, type ReactNode, useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import type { Color, Meld, PlayerView, Tile } from '@faromi/engine';
-import { type Material, backTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
+import { type ClothKind, type Material, type RackKind, backTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
 
 /**
  * The table in 3D, seen from the player's own seat. The player's own rack stays a flat panel under
@@ -18,6 +18,9 @@ export type Glow = '' | 'can' | 'ok' | 'over';
 export interface Scene3DProps {
   view: PlayerView;
   material: Material;
+  cloth: ClothKind;
+  rack: RackKind;
+  fourth: 'green' | 'black';
   names: string[];
   isBot: (seat: number) => boolean;
   sideOf: (seat: number) => Side;
@@ -113,8 +116,11 @@ const bodyMaterial = (material: Material) =>
       : new THREE.MeshStandardMaterial({ color: '#ffffff', map: edgeTexture('wood'), roughness: 0.7 }),
   );
 const backMaterial = (material: Material) => cached(`back${material}`, () => new THREE.MeshStandardMaterial({ map: backTexture(material), roughness: material === 'plastic' ? 0.4 : 0.75 }));
+/** The colour the 4th-colour tiles are drawn in; set by Scene3D from the player's look. */
+let fourthShown: 'green' | 'black' = 'green';
+const shown = (c: Color): Color => (c === 'green' || c === 'black' ? fourthShown : c);
 const faceMaterial = (material: Material, tile: Tile, standsFor?: { color: Color; value: number }) => {
-  const tex = faceTexture(material, tile, standsFor);
+  const tex = faceTexture(material, { ...tile, color: shown(tile.color) }, standsFor && { ...standsFor, color: shown(standsFor.color) });
   return cached(`face${tex.uuid}`, () => new THREE.MeshStandardMaterial({ map: tex, roughness: material === 'plastic' ? 0.35 : 0.7 }));
 };
 const thickness = (material: Material) => (material === 'plastic' ? 0.75 : 0.6);
@@ -185,11 +191,11 @@ const SIDE_ROT: Record<Side, number> = { bottom: 0, top: Math.PI, left: -Math.PI
 const RACK_POS: Record<Side, [number, number]> = { bottom: [0, 36], top: [0, -30], left: [-47, 0], right: [47, 0] };
 
 /** A rack seen from the table: plank leaning away from its owner, two triangular feet, a ledge. */
-function Rack(props: { side: Side; material: Material; label: THREE.Texture; onTurn: boolean }) {
+function Rack(props: { side: Side; kind: RackKind; label: THREE.Texture; onTurn: boolean }) {
   const [x, z] = RACK_POS[props.side];
   const len = props.side === 'left' || props.side === 'right' ? 38 : 44;
-  const wood = props.material === 'wood';
-  const plank = cached(`plank${props.material}`, () => new THREE.MeshStandardMaterial({ map: rackTexture(props.material), roughness: wood ? 0.75 : 0.5 }));
+  const wood = props.kind === 'pine' || props.kind === 'walnut';
+  const plank = cached(`plank${props.kind}`, () => new THREE.MeshStandardMaterial({ map: rackTexture(props.kind), roughness: wood ? 0.75 : 0.5 }));
   // One sheet seen from the side as a staircase (thicker at the bottom): the lower row of tiles stands
   // on the bottom step, the upper row on the middle step. It leans back, held by two triangular feet.
   const { sheet, foot } = useMemo(() => {
@@ -218,8 +224,10 @@ function Rack(props: { side: Side; material: Material; label: THREE.Texture; onT
     foot.translate(0.4, 0, 0);
     return { sheet, foot };
   }, [len]);
-  const footMat = cached(`foot${props.material}`, () =>
-    wood ? new THREE.MeshStandardMaterial({ map: backTexture('wood'), roughness: 0.8 }) : new THREE.MeshStandardMaterial({ color: '#16181b', roughness: 0.5 }),
+  const footMat = cached(`foot${props.kind}`, () =>
+    props.kind === 'pine'
+      ? new THREE.MeshStandardMaterial({ map: backTexture('wood'), roughness: 0.8 })
+      : new THREE.MeshStandardMaterial({ color: props.kind === 'walnut' ? '#6b4528' : props.kind === 'white' ? '#dcd8ce' : '#16181b', roughness: wood ? 0.8 : 0.5 }),
   );
   return (
     <group position={[x, 0, z]} rotation={[0, SIDE_ROT[props.side], 0]}>
@@ -275,7 +283,7 @@ function layoutMelds(melds: Meld[], side: Side): Placed[] {
     if (m.kind === 'run') {
       m.cells.forEach((c, i) => {
         const prev = m.cells[i - 1];
-        if (prev && c.pos !== prev.pos + 1) k += 0.25;
+        if (prev && c.pos !== prev.pos + 1) k += 0.12;
         items.push({ tile: c.tile, at: k++, standsFor: c.tile.joker ? { color: m.color, value: c.pos === 14 ? 1 : c.pos } : undefined });
       });
     } else m.cells.forEach((c) => items.push({ tile: c.tile, at: k++, standsFor: c.tile.joker ? { color: c.color, value: m.value } : undefined }));
@@ -360,6 +368,14 @@ function MeldGroup(props: { placed: Placed; material: Material; glow: (key: stri
 }
 
 // ---------- centre: talon, adulap, discard stacks ----------
+
+/** The adulap lies right beside the talon, level with its middle. */
+function adulapPos(talonCount: number): { x: number; z: number } {
+  const stacks = Math.max(1, Math.ceil(talonCount / 7));
+  const rows = Math.ceil(stacks / 8);
+  const width = Math.min(stacks, 8) * (TW + 0.25);
+  return { x: width / 2 + TW / 2 + 1.2, z: -2 + ((rows - 1) * (TD + 0.5)) / 2 };
+}
 
 function Talon(props: { count: number; material: Material; can: boolean; onClick: () => void }) {
   const [hover, events] = useHover();
@@ -454,11 +470,11 @@ function DiscardStack(props: {
   );
 }
 
-function Adulap(props: { tile: Tile | null; material: Material; can: boolean; onClick: () => void; z: number }) {
+function Adulap(props: { tile: Tile | null; material: Material; can: boolean; onClick: () => void; x: number; z: number }) {
   const [hover, events] = useHover();
   if (!props.tile) return null;
   return (
-    <group position={[0, 0, props.z]} userData={{ id: 'adulap' }} {...events}>
+    <group position={[props.x, 0, props.z]} userData={{ id: 'adulap' }} {...events}>
       <Halo w={TW + 1.6} d={TD + 1.6} position={[0, 0.02, 0]} glow={props.can ? (hover ? 'ok' : 'can') : ''} />
       <TileMesh
         tile={props.tile}
@@ -537,18 +553,22 @@ function Picker(props: { pickRef: MutableRefObject<((x: number, y: number) => st
   return null;
 }
 
+/** The page around the table, a little darker than the cloth. */
+const BACKDROP: Record<ClothKind, string> = { walnut: '#1a1412', linen: '#8a8578', felt: '#1f4a30', blue: '#1d3350', burgundy: '#4a1820' };
+
 export function Scene3D(props: Scene3DProps) {
   const { view, material } = props;
+  fourthShown = props.fourth;
   const n = view.playerCount;
   const seats = Array.from({ length: n }, (_, s) => s);
-  const table = useMemo(() => tableTexture(material), [material]);
+  const table = useMemo(() => tableTexture(props.cloth), [props.cloth]);
   const ownSide = props.sideOf(view.seat);
   const ownZone = ZONES[ownSide];
   return (
     <Canvas shadows dpr={[1, 2]} frameloop="demand" gl={{ toneMapping: THREE.NeutralToneMapping }} camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={() => undefined}>
       <CameraRig />
       <Picker pickRef={props.pickRef} />
-      <color attach="background" args={[material === 'plastic' ? '#8a8578' : '#1a1412']} />
+      <color attach="background" args={[BACKDROP[props.cloth]]} />
       <ambientLight intensity={0.85} />
       <hemisphereLight args={['#fff6e6', '#3a2d22', 0.65]} />
       <directionalLight
@@ -586,7 +606,7 @@ export function Scene3D(props: Scene3DProps) {
         return (
           <group key={s}>
             {s !== view.seat && (
-              <Rack side={side} material={material} onTurn={onTurn} label={labelTexture(props.names[s]!, props.subtitle(s), onTurn, props.isBot(s))} />
+              <Rack side={side} kind={props.rack} onTurn={onTurn} label={labelTexture(props.names[s]!, props.subtitle(s), onTurn, props.isBot(s))} />
             )}
             {placed.map((p) => (
               <MeldGroup
@@ -614,7 +634,7 @@ export function Scene3D(props: Scene3DProps) {
         );
       })}
       <Talon count={view.talonCount} material={material} can={props.canMainDraw} onClick={props.onTalon} />
-      <Adulap tile={view.faceUp} material={material} can={props.canTakeAdulap} onClick={props.onAdulap} z={view.talonCount > 56 ? 8 : 5} />
+      <Adulap tile={view.faceUp} material={material} can={props.canTakeAdulap} onClick={props.onAdulap} {...adulapPos(view.talonCount)} />
     </Canvas>
   );
 }
