@@ -1,12 +1,12 @@
 import type { Settings } from '@faromi/engine';
 import { type Key, type Lang, colorName, tr } from './i18n';
 
-export function SettingsEditor(props: { lang: Lang; settings: Settings; onChange: (s: Settings) => void }) {
+export function SettingsEditor(props: { lang: Lang; settings: Settings; onChange: (s: Settings) => void; ranked?: boolean }) {
   const { lang, settings } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   return (
     <>
-        <Choice label={t('jokers')} value={settings.jokers} options={[2, 4]} show={(v) => String(v)} onPick={(jokers) => props.onChange({ ...settings, jokers })} />
+        {!props.ranked && <Choice label={t('jokers')} value={settings.jokers} options={[2, 4]} show={(v) => String(v)} onPick={(jokers) => props.onChange({ ...settings, jokers })} />}
         <Choice
           label={t('fourthColor')}
           value={settings.fourthColor}
@@ -21,6 +21,7 @@ export function SettingsEditor(props: { lang: Lang; settings: Settings; onChange
           show={(v) => t(v)}
           onPick={(material) => props.onChange({ ...settings, material })}
         />
+        {!props.ranked && (
         <Choice
           label={t('jokerPenalty')}
           value={settings.jokerPenalty}
@@ -28,6 +29,7 @@ export function SettingsEditor(props: { lang: Lang; settings: Settings; onChange
           show={(v) => `−${v} ${t('points')}`}
           onPick={(jokerPenalty) => props.onChange({ ...settings, jokerPenalty })}
         />
+        )}
     </>
   );
 }

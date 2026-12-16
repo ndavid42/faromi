@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   type Action,
   type CellSpec,
@@ -6,6 +6,7 @@ import {
   type Meld,
   type MeldSpec,
   type PlayerView,
+  type RatingChange,
   type Tile,
   arrangeRun,
   arrangeSet,
@@ -79,6 +80,23 @@ export interface TableProps {
   waitingFor?: string[];
   /** Hot-seat: everyone at the screen agrees at once; online each player votes. */
   agreeAll?: () => void;
+  /** Online: when the awaited player's time runs out (local clock), or null for no timer. */
+  deadline?: number | null;
+  /** Ranked match: rating changes once it has been rated. */
+  ratings?: RatingChange[] | null;
+  ranked?: boolean;
+}
+
+/** Time left, ticking every second. */
+function Countdown(props: { deadline: number; lang: Lang }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(0, Math.ceil((props.deadline - now) / 1000));
+  const text = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  return <span className={`clock ${left <= 15 ? 'low' : ''}`}>⏱ {tr(props.lang, 'timeLeft', { t: text })}</span>;
 }
 
 export function Table(props: TableProps) {
@@ -162,7 +180,9 @@ export function Table(props: TableProps) {
   }
 
   if (view.phase === 'roundOver' || view.phase === 'matchOver') {
-    return <Scores lang={lang} names={names} view={view} onNext={props.onNextRound} waitingFor={props.waitingFor} />;
+    return (
+      <Scores lang={lang} names={names} view={view} onNext={props.onNextRound} waitingFor={props.waitingFor} ratings={props.ratings ?? null} deadline={props.deadline ?? null} />
+    );
   }
 
   const dot = (s: number) =>
@@ -173,6 +193,8 @@ export function Table(props: TableProps) {
       <strong>{t('round', { n: game.round })}</strong>
       <span>{t('cycle', { n: game.turn.cycle })}</span>
       <span className="req">{requirement(lang, game.round)}</span>
+      {props.ranked && <span className="tag">{t('ranked')}</span>}
+      {props.deadline && <Countdown deadline={props.deadline} lang={lang} />}
       <span className="spacer" />
       {game.phase === 'play' && props.isBot(game.turn.seat) && <span className="hint">{t('thinking', { name: names[game.turn.seat]! })}</span>}
       {names.map((n, i) => (
@@ -585,7 +607,15 @@ function RobModal(props: {
   );
 }
 
-function Scores(props: { lang: Lang; names: string[]; view: PlayerView; onNext: () => void; waitingFor?: string[] }) {
+function Scores(props: {
+  lang: Lang;
+  names: string[];
+  view: PlayerView;
+  onNext: () => void;
+  waitingFor?: string[];
+  ratings: RatingChange[] | null;
+  deadline: number | null;
+}) {
   const { lang, names, view: game } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   const last = game.roundResults[game.roundResults.length - 1]!;
@@ -629,19 +659,31 @@ function Scores(props: { lang: Lang; names: string[]; view: PlayerView; onNext: 
         </tbody>
       </table>
       {over ? (
-        <ol className="standings">
+        <ul className="standings">
           {standings(game).map((r) => (
             <li key={r.seat}>
               {t('place', { n: r.place })}: {names[r.seat]} ({r.total})
+              {props.ratings?.[r.seat] && props.ratings[r.seat]!.before !== props.ratings[r.seat]!.after && (
+                <span className="muted small">
+                  {' '}
+                  ·{' '}
+                  {t('ratingChange', {
+                    before: props.ratings[r.seat]!.before,
+                    after: props.ratings[r.seat]!.after,
+                    diff: `${props.ratings[r.seat]!.after >= props.ratings[r.seat]!.before ? '+' : ''}${props.ratings[r.seat]!.after - props.ratings[r.seat]!.before}`,
+                  })}
+                </span>
+              )}
             </li>
           ))}
-        </ol>
+        </ul>
       ) : (
         <div className="actions">
           <button className="primary big" disabled={!!props.waitingFor} onClick={props.onNext}>
             {t('nextRound')}
           </button>
           {props.waitingFor && <span className="muted">{t('waitingFor', { names: props.waitingFor.join(', ') })}</span>}
+          {props.deadline && <Countdown deadline={props.deadline} lang={lang} />}
         </div>
       )}
     </main>

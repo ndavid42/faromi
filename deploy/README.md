@@ -62,6 +62,41 @@ WebSockets work through Cloudflare without any extra setting.
 
 Then open `https://faromi.ndavid.eu`: the setup screen has an *Online* tab.
 
+## 5. Sign-in for accounts and ranked matches
+
+Players can always play as guests. To let them sign in (needed for ranked matches, ratings
+and match history), turn on one or both methods. The secrets go in `/etc/faromi.env`, which only
+root can read:
+
+```sh
+sudo install -m 600 /dev/null /etc/faromi.env
+sudo nano /etc/faromi.env      # add the lines below
+sudo systemctl daemon-reload && sudo systemctl restart faromi
+```
+
+**Email codes** (the player types their address and gets a 6-digit code). Any SMTP account
+works; with Gmail, turn on 2-step verification and create an *app password*
+(Google Account → Security → App passwords), then:
+
+```
+SMTP_URL=smtps://yourname%40gmail.com:the16letterapppassword@smtp.gmail.com:465
+MAIL_FROM=Farömi <yourname@gmail.com>
+```
+
+(`%40` stands for the `@` in the user name; leave the spaces out of the app password.)
+
+**Sign in with Google.** In the [Google Cloud console](https://console.cloud.google.com/apis/credentials),
+create a project, set up the OAuth consent screen (External, app name "Farömi"), then
+*Create credentials → OAuth client ID → Web application* with **Authorized JavaScript origins**
+`https://faromi.ndavid.eu`. No redirect URI is needed. Put the client ID in the file:
+
+```
+GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+```
+
+Accounts, ratings and match history are stored in `~/faromi-data/faromi.db` (SQLite). To back it
+up, copy that file (for example nightly to the Pi 3).
+
 ## Updating
 
 ```sh
@@ -80,3 +115,7 @@ Set these in the service file (`Environment=` lines), then `sudo systemctl daemo
 | `PORT` | 2567 | Port the server listens on |
 | `DATA_FILE` | `release/data/tables.json` | Where tables are saved |
 | `PAGE` | `release/index.html` | The game page it serves |
+| `DB_FILE` | `faromi.db` next to `DATA_FILE` | Accounts, ratings, match history |
+| `SMTP_URL`, `MAIL_FROM` | none | Email sign-in codes |
+| `GOOGLE_CLIENT_ID` | none | Sign in with Google |
+| `RANKED_TURN_SECONDS` | 120 | Turn timer at ranked tables |

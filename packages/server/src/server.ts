@@ -1,12 +1,15 @@
 /** The game server: serves the web page and runs private tables over a WebSocket at /ws. */
-import { randomInt } from 'node:crypto';
+import { type JsonWebKey, randomInt } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
-import { type ClientMsg, type ServerMsg, DEFAULT_SETTINGS, type Settings } from '@faromi/engine';
+import { type ClientMsg, type RatingChange, type ServerMsg, DEFAULT_SETTINGS, RANKED_RULES, type Settings, standings } from '@faromi/engine';
 import { PERSONALITIES } from '@faromi/ai';
-import { type Conn, Room, type SavedRoom, type Seat, cleanName, newToken } from './room.js';
+import { type MailSender, handleApi } from './auth.js';
+import { Db, type UserRow } from './db.js';
+import { type Rated, rateMatch } from './elo.js';
+import { type Conn, Room, type SavedRoom, type Seat, botRating, cleanName, newToken } from './room.js';
 
 export interface ServerOptions {
   port: number;
@@ -17,6 +20,15 @@ export interface ServerOptions {
   botDelay?: number;
   /** Tables nobody has touched for this long are removed (ms). */
   idleLimit?: number;
+  /** SQLite file for accounts and ratings (':memory:' in tests). */
+  dbFile?: string;
+  mail?: MailSender | null;
+  googleClientId?: string | null;
+  googleKeys?: () => Promise<JsonWebKey[]>;
+  /** Turn timer at ranked tables, in seconds. */
+  rankedTurnSeconds?: number;
+  graceSeconds?: number;
+  scoreSeconds?: number;
 }
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -27,10 +39,12 @@ export class GameServer {
   wss: WebSocketServer;
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
   private sweepTimer: ReturnType<typeof setInterval>;
+  db: Db;
 
   constructor(private opts: ServerOptions) {
+    this.db = new Db(opts.dbFile ?? ':memory:');
     this.load();
-    this.http = createServer((req, res) => this.serveHttp(req, res));
+    this.http = createServer((req, res) => void this.serveHttp(req, res));
     this.wss = new WebSocketServer({ server: this.http, path: '/ws', maxPayload: 64 * 1024 });
     this.wss.on('connection', (ws) => this.onConnection(ws));
     this.sweepTimer = setInterval(() => this.sweep(), 10 * 60 * 1000);
@@ -53,10 +67,50 @@ export class GameServer {
     for (const c of this.wss.clients) c.terminate();
     await new Promise<void>((resolve) => this.wss.close(() => resolve()));
     await new Promise<void>((resolve) => this.http.close(() => resolve()));
+    this.db.close();
   }
 
   private roomOptions() {
-    return { botDelay: this.opts.botDelay ?? 700, onChange: () => this.scheduleSave() };
+    return {
+      botDelay: this.opts.botDelay ?? 700,
+      onChange: () => this.scheduleSave(),
+      onMatchOver: (room: Room) => this.recordMatch(room),
+      graceSeconds: this.opts.graceSeconds,
+      scoreSeconds: this.opts.scoreSeconds,
+    };
+  }
+
+  /** Saves a finished match for the history of signed-in players, and rates it when ranked. */
+  recordMatch(room: Room): RatingChange[] | null {
+    const g = room.game;
+    if (!g) return null;
+    const accounts = room.seats.map((s) => (s.userId !== undefined ? this.db.userById(s.userId) : undefined));
+    if (!accounts.some(Boolean)) return null;
+    const places = standings(g);
+    const placeOf = (seat: number) => places.find((r) => r.seat === seat)!.place;
+    let after: number[] | null = null;
+    const rated: Rated[] = room.seats.map((s, i) => {
+      const u = accounts[i];
+      if (u) return { rating: u.rating, ratedGames: u.rated_games, forfeit: room.forfeited(i) };
+      return { rating: s.kind === 'bot' ? botRating(s.bot) : 1500, ratedGames: 0, fixed: true, forfeit: room.forfeited(i) };
+    });
+    if (room.ranked) after = rateMatch(rated, g.totals);
+    this.db.recordMatch({
+      code: room.code,
+      ranked: room.ranked,
+      settings: room.settings,
+      players: room.seats.map((s, i) => ({
+        seat: i,
+        userId: accounts[i]?.id ?? null,
+        bot: s.bot ?? null,
+        name: s.name,
+        total: g.totals[i]!,
+        place: placeOf(i),
+        ratingBefore: room.ranked ? rated[i]!.rating : null,
+        ratingAfter: after ? after[i]! : null,
+      })),
+    });
+    return after ? rated.map((r, i) => ({ before: Math.round(r.rating), after: Math.round(after![i]!) })) : null;
   }
 
   private newCode(): string {
@@ -66,7 +120,14 @@ export class GameServer {
     }
   }
 
-  private serveHttp(req: IncomingMessage, res: ServerResponse): void {
+  private async serveHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const handled = await handleApi(req, res, {
+      db: this.db,
+      mail: this.opts.mail ?? null,
+      googleClientId: this.opts.googleClientId ?? null,
+      googleKeys: this.opts.googleKeys,
+    });
+    if (handled) return;
     const url = new URL(req.url ?? '/', 'http://x');
     if (url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -84,6 +145,7 @@ export class GameServer {
   private onConnection(ws: WebSocket): void {
     let room: Room | null = null;
     let seat = -1;
+    let user: UserRow | undefined;
     const conn: Conn = {
       send: (msg: ServerMsg) => {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
@@ -120,17 +182,30 @@ export class GameServer {
       }
       if (!msg || typeof msg !== 'object') return fail('Bad message.');
       switch (msg.t) {
+        case 'auth': {
+          user = this.db.userBySession(String(msg.token ?? ''));
+          if (!user) fail('Your sign-in has expired. Please sign in again.');
+          return;
+        }
         case 'create': {
           if (room) return fail('You are already at a table.');
           const wanted = Array.isArray(msg.seats) ? msg.seats.slice(0, 4) : [];
           if (wanted.length < 2) return fail('A table needs 2 to 4 seats.');
+          const ranked = !!msg.ranked;
+          if (ranked && !user) return fail('Sign in to play at a ranked table.');
           const token = newToken();
           const seats: Seat[] = wanted.map((bot, i) => {
-            if (i === 0) return { kind: 'human', name: cleanName(msg.name, 'Host'), token };
+            if (i === 0)
+              return { kind: 'human', name: user ? user.name : cleanName(msg.name, 'Host'), token, userId: user?.id, rating: user ? Math.round(user.rating) : undefined };
             const p = PERSONALITIES.find((x) => x.id === bot);
             return p ? { kind: 'bot', name: p.name, bot: p.id } : { kind: 'open', name: '' };
           });
-          const r = new Room(this.newCode(), seats, sanitizeSettings(msg.settings), this.roomOptions());
+          const settings = sanitizeSettings(msg.settings);
+          const r = new Room(this.newCode(), seats, ranked ? { ...settings, ...RANKED_RULES } : settings, this.roomOptions());
+          if (ranked) {
+            r.ranked = true;
+            r.turnSeconds = this.opts.rankedTurnSeconds ?? 120;
+          }
           this.rooms.set(r.code, r);
           this.scheduleSave();
           return enter(r, 0, token);
@@ -139,7 +214,7 @@ export class GameServer {
           if (room) return fail('You are already at a table.');
           const r = this.rooms.get(String(msg.code ?? '').trim().toUpperCase());
           if (!r) return fail('No table with this code.');
-          const res = r.join(cleanName(msg.name, 'Player'));
+          const res = r.join(user ? user.name : cleanName(msg.name, 'Player'), user ? { id: user.id, rating: user.rating } : undefined);
           if ('error' in res) return fail(res.error);
           return enter(r, res.seat, res.token);
         }

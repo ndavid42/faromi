@@ -5,6 +5,7 @@ import { type Key, type Lang, tr } from './i18n';
 import { SettingsEditor } from './SettingsForm';
 import { LocalGame, personality } from './LocalGame';
 import { OnlineSession, OnlineSetup, type OnlineStart, loadOnline, useServerAvailable } from './Online';
+import { type AccountState, LeaderboardPage, ProfilePage, SignInPage, useAccount } from './Account';
 
 const STORE = 'faromi-hotseat-v1';
 
@@ -47,6 +48,8 @@ export function App() {
   const [material, setMaterial] = useState<string>('plastic');
   const [askQuit, setAskQuit] = useState(false);
   const serverUp = useServerAvailable();
+  const acc = useAccount(serverUp);
+  const [page, setPage] = useState<'home' | 'signin' | 'profile' | 'leaders'>('home');
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
 
   useEffect(() => save(saved), [saved]);
@@ -83,12 +86,34 @@ export function App() {
             <button onClick={() => setAskQuit(false)}>{t('cancel')}</button>
           </span>
         )}
+        {serverUp && !inGame && (
+          <>
+            <button className="ghost" onClick={() => setPage('leaders')}>
+              {t('leaderboard')}
+            </button>
+            {acc.account ? (
+              <button className="ghost account" onClick={() => setPage('profile')}>
+                {acc.account.name} · {acc.account.rating}
+              </button>
+            ) : (
+              <button className="ghost" onClick={() => setPage('signin')}>
+                {t('signIn')}
+              </button>
+            )}
+          </>
+        )}
         <button className="ghost" onClick={() => setLang(lang === 'hu' ? 'en' : 'hu')}>
           {lang === 'hu' ? 'English' : 'Magyar'}
         </button>
       </header>
-      {online ? (
-        <OnlineSession lang={lang} start={online} onMaterial={setMaterial} onExit={() => setOnline(null)} />
+      {!inGame && page === 'signin' ? (
+        <SignInPage lang={lang} acc={acc} onDone={() => setPage('home')} />
+      ) : !inGame && page === 'profile' && acc.account ? (
+        <ProfilePage lang={lang} acc={acc} onDone={() => setPage('home')} />
+      ) : !inGame && page === 'leaders' ? (
+        <LeaderboardPage lang={lang} me={acc.account} onDone={() => setPage('home')} />
+      ) : online ? (
+        <OnlineSession lang={lang} start={online} token={acc.token} onMaterial={setMaterial} onExit={() => setOnline(null)} />
       ) : playing && saved ? (
         <LocalGame
           lang={lang}
@@ -103,6 +128,8 @@ export function App() {
             lang={lang}
             canContinue={!!saved}
             serverUp={serverUp}
+            acc={acc}
+            onSignIn={() => setPage('signin')}
             onContinue={() => setPlaying(true)}
             onOnline={setOnline}
             onStart={(names, bots, settings) => {
@@ -121,6 +148,8 @@ function SetupScreen(props: {
   lang: Lang;
   canContinue: boolean;
   serverUp: boolean | null;
+  acc: AccountState;
+  onSignIn: () => void;
   onContinue: () => void;
   onOnline: (s: OnlineStart) => void;
   onStart: (names: string[], bots: (string | null)[], settings: Settings) => void;
@@ -150,7 +179,7 @@ function SetupScreen(props: {
         </button>
       </div>
       {mode === 'online' ? (
-        <OnlineSetup lang={lang} serverUp={props.serverUp} invite={inviteCode()} onGo={props.onOnline} />
+        <OnlineSetup lang={lang} serverUp={props.serverUp} acc={props.acc} onSignIn={props.onSignIn} invite={inviteCode()} onGo={props.onOnline} />
       ) : (
       <>
       {props.canContinue && (

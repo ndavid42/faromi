@@ -90,3 +90,14 @@ npm test -w @faromi/server
 ```
 
 Deploying on the Raspberry Pi: [deploy/README.md](deploy/README.md).
+
+## Accounts and ELO
+
+Players sign in with an emailed 6-digit code or with Google (`/api/auth/*`), or play as guests.
+Signed-in players can open **ranked** tables: fixed rules (4 jokers, −5 penalty), a 120-second
+turn clock, and the autopilot (the careful bot) plays for anyone whose time runs out or who has
+been disconnected for 60 seconds (that applies at casual tables too, so a game never gets stuck).
+After a ranked match every pair of players is a duel decided by the final totals (pairwise ELO,
+start 1500, K 40 for the first 20 rated matches, then 24; bots fixed at 1100 Easy / 1400
+Normal; a player who left counts as last). Accounts, match history and ratings are in one
+SQLite file (`node:sqlite`, Node 22.13+). Code: `packages/server/src/{db,auth,elo}.ts`.

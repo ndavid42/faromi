@@ -128,7 +128,7 @@ button.icon.on { background: var(--accent); }
 .scores table { border-collapse: collapse; width: 100%; margin: 12px 0; }
 .scores th, .scores td { padding: 6px 8px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
 .scores th:first-child { text-align: left; }
-.standings { font-size: 1.1rem; }
+.standings { font-size: 1.1rem; list-style: none; padding-left: 0; }
 .confirm { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 /* The table seen from above: the viewer at the bottom, others clockwise (left, top, right).
@@ -204,3 +204,28 @@ button.icon.on { background: var(--accent); }
 .invite input { flex: 1; min-width: 220px; margin: 0; width: auto; }
 .bigcode { font-size: 2rem; font-weight: 800; letter-spacing: 0.25em; color: var(--accent); }
 .tag.turn { background: var(--accent); color: #1b1b1b; }
+
+/* Accounts */
+.narrow { max-width: 560px; }
+.signin { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.signin label { display: flex; flex-direction: column; gap: 4px; }
+.signin input { margin: 0; }
+.codeinput.digits { width: 160px !important; letter-spacing: 0.35em; font-size: 1.3rem; }
+.google { margin: 12px 0; min-height: 44px; }
+.or { margin: 4px 0; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font-size: inherit; }
+.check.ranked { margin: 14px 0 2px; }
+button.account { font-weight: 600; }
+.profile { max-width: 820px; }
+.stats { display: flex; gap: 32px; margin: 12px 0 18px; }
+.stats div { display: flex; flex-direction: column; }
+.stats .big { font-size: 2.2rem; font-weight: 800; color: var(--accent); line-height: 1.1; }
+table.history { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+table.history td, table.history th { padding: 6px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); text-align: left; vertical-align: top; }
+table.history .me, tr.me td { color: var(--accent); font-weight: 600; }
+td.plus { color: #8fe39f; font-weight: 700; }
+td.minus { color: #ffb0a8; font-weight: 700; }
+.clock { font-variant-numeric: tabular-nums; background: rgba(0, 0, 0, 0.25); border-radius: 6px; padding: 1px 8px; }
+.clock.low { background: #b3261e; color: #fff; }
+.renamerow { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+.renamerow input { margin: 0; width: 260px; }

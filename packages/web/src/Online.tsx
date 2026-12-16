@@ -3,6 +3,7 @@ import { type Action, type ClientMsg, type LobbyInfo, type LogEntry, type Player
 import { PERSONALITIES } from '@faromi/ai';
 import { type Key, type Lang, tr, translateError } from './i18n';
 import { SettingsEditor } from './SettingsForm';
+import type { AccountState } from './Account';
 import { Table } from './Table';
 
 const STORE = 'faromi-online-v1';
@@ -64,7 +65,14 @@ export function useServerAvailable(): boolean | null {
 /** How the session begins: create a table, join one, or come back to one. */
 export type OnlineStart = { first: ClientMsg };
 
-export function OnlineSetup(props: { lang: Lang; serverUp: boolean | null; invite: string; onGo: (s: OnlineStart) => void }) {
+export function OnlineSetup(props: {
+  lang: Lang;
+  serverUp: boolean | null;
+  acc: AccountState;
+  onSignIn: () => void;
+  invite: string;
+  onGo: (s: OnlineStart) => void;
+}) {
   const { lang } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   const [name, setName] = useState(() => localStorage.getItem(NAME_STORE) ?? '');
@@ -72,6 +80,8 @@ export function OnlineSetup(props: { lang: Lang; serverUp: boolean | null; invit
   const [seats, setSeats] = useState<(string | null)[]>([null, null, 'bence', 'olga']);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [code, setCode] = useState(props.invite);
+  const [ranked, setRanked] = useState(false);
+  const account = props.acc.account;
   const ticket = loadOnline();
 
   if (props.serverUp === false) return <p className="muted">{t('onlineUnavailable')}</p>;
@@ -84,7 +94,7 @@ export function OnlineSetup(props: { lang: Lang; serverUp: boolean | null; invit
       /* ignore */
     }
   };
-  const myName = name.trim() || t('playerN', { n: 1 });
+  const myName = account?.name ?? (name.trim() || t('playerN', { n: 1 }));
 
   return (
     <>
@@ -95,10 +105,14 @@ export function OnlineSetup(props: { lang: Lang; serverUp: boolean | null; invit
           </button>
         </p>
       )}
-      <section>
-        <h2>{t('yourName')}</h2>
-        <input className="nameinput" value={name} maxLength={24} placeholder={t('yourName')} onChange={(e) => setName(e.target.value)} />
-      </section>
+      {account ? (
+        <p className="muted">{t('signedInAs', { name: account.name })}</p>
+      ) : (
+        <section>
+          <h2>{t('yourName')}</h2>
+          <input className="nameinput" value={name} maxLength={24} placeholder={t('yourName')} onChange={(e) => setName(e.target.value)} />
+        </section>
+      )}
       <section className="online-cols">
         <div className="panel">
           <h2>{t('joinTable')}</h2>
@@ -154,12 +168,24 @@ export function OnlineSetup(props: { lang: Lang; serverUp: boolean | null; invit
               )}
             </div>
           ))}
-          <SettingsEditor lang={lang} settings={settings} onChange={setSettings} />
+          <label className="check ranked">
+            <input type="checkbox" checked={ranked} disabled={!account} onChange={(e) => setRanked(e.target.checked)} /> <strong>{t('rankedTable')}</strong>
+          </label>
+          <p className="muted small">
+            {account ? (
+              t('rankedHint', { s: 120 })
+            ) : (
+              <button className="linkish" onClick={props.onSignIn}>
+                {t('rankedNeedsSignIn')}
+              </button>
+            )}
+          </p>
+          <SettingsEditor lang={lang} settings={settings} onChange={setSettings} ranked={ranked && !!account} />
           <button
             className="primary big"
             onClick={() => {
               remember();
-              props.onGo({ first: { t: 'create', name: myName, seats: seats.slice(0, count).map((s, i) => (i === 0 ? null : s)), settings } });
+              props.onGo({ first: { t: 'create', name: myName, seats: seats.slice(0, count).map((s, i) => (i === 0 ? null : s)), settings, ranked: ranked && !!account } });
             }}
           >
             {t('createTable')}
@@ -171,12 +197,13 @@ export function OnlineSetup(props: { lang: Lang; serverUp: boolean | null; invit
 }
 
 /** One connection to the server, kept alive across drops by resuming with the seat's token. */
-export function OnlineSession(props: { lang: Lang; start: OnlineStart; onMaterial: (m: string) => void; onExit: () => void }) {
+export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: string | null; onMaterial: (m: string) => void; onExit: () => void }) {
   const { lang } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   const [lobby, setLobby] = useState<LobbyInfo | null>(null);
   const [view, setView] = useState<PlayerView | null>(null);
   const [waitingNext, setWaitingNext] = useState<number[]>([]);
+  const [deadline, setDeadline] = useState<number | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<'connecting' | 'open' | 'lost'>('connecting');
@@ -197,6 +224,7 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; onMateria
       setStatus('connecting');
       ws.onopen = () => {
         setStatus('open');
+        if (props.token) ws.send(JSON.stringify({ t: 'auth', token: props.token } satisfies ClientMsg));
         ws.send(JSON.stringify(first));
       };
       ws.onmessage = (ev) => {
@@ -215,6 +243,7 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; onMateria
           case 'view':
             setView(m.view);
             setWaitingNext(m.waitingNext);
+            setDeadline(m.msLeft === null ? null : Date.now() + m.msLeft);
             break;
           case 'log':
             setLog((cur) => [m.entry, ...cur].slice(0, 8));
@@ -301,7 +330,10 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; onMateria
     return (
       <main className="setup lobby">
         {banner}
-        <h1>{t('lobbyTitle', { code: lobby.code })}</h1>
+        <h1>
+          {t('lobbyTitle', { code: lobby.code })} <span className="tag">{lobby.ranked ? t('ranked') : t('casual')}</span>
+        </h1>
+        {lobby.ranked && <p className="muted">{t('rankedHint', { s: lobby.turnSeconds ?? 120 })}</p>}
         <p>{t('inviteHint')}</p>
         <div className="invite">
           <code className="bigcode">{lobby.code}</code>
@@ -321,6 +353,7 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; onMateria
             {s.kind === 'human' && (
               <span>
                 <strong>{s.name}</strong>
+                {s.rating !== undefined && <span className="muted"> {s.rating}</span>}
                 {i === lobby.host && <span className="tag">{t('host')}</span>} {i === seat && <span className="muted">({t('you')})</span>}
               </span>
             )}
@@ -370,6 +403,9 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; onMateria
         connected={lobby.seats.map((s) => s.connected)}
         onNextRound={() => send({ t: 'next' })}
         waitingFor={waitingNext.includes(seat) || waitingNext.length === 0 ? undefined : waitingNext.map((s) => names[s]!)}
+        deadline={deadline}
+        ratings={lobby.ratings ?? null}
+        ranked={lobby.ranked}
       />
       {view.phase === 'matchOver' && (
         <p>

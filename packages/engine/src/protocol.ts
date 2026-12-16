@@ -11,6 +11,16 @@ export interface SeatInfo {
   /** Personality id, for bots. */
   bot?: string;
   connected: boolean;
+  /** Rating of a signed-in player or of a bot level, shown at ranked tables. */
+  rating?: number;
+  /** A signed-in player (guests have no account). */
+  account?: boolean;
+}
+
+/** Rating change of each seat after a ranked match. */
+export interface RatingChange {
+  before: number;
+  after: number;
 }
 
 export interface LobbyInfo {
@@ -19,11 +29,18 @@ export interface LobbyInfo {
   seats: SeatInfo[];
   settings: Settings;
   started: boolean;
+  ranked: boolean;
+  /** Seconds a player has for a turn, or null for no timer. */
+  turnSeconds: number | null;
+  /** Set when a ranked match has ended and been rated. */
+  ratings?: RatingChange[] | null;
 }
 
 export type ClientMsg =
+  /** Signs this connection in with an account session (send before create/join/resume). */
+  | { t: 'auth'; token: string }
   /** seats: a bot personality id per seat, or null for a human (seat 0 is the creator). */
-  | { t: 'create'; name: string; seats: (string | null)[]; settings: Settings }
+  | { t: 'create'; name: string; seats: (string | null)[]; settings: Settings; ranked?: boolean }
   | { t: 'join'; code: string; name: string }
   | { t: 'resume'; code: string; token: string }
   /** Host, before the start: make a seat open (null) or put a bot in it. */
@@ -38,8 +55,34 @@ export type ServerMsg =
   | { t: 'welcome'; code: string; seat: number; token: string }
   | { t: 'lobby'; lobby: LobbyInfo }
   /** waitingNext: seats still to press "next round", after a round ends. */
-  | { t: 'view'; view: PlayerView; waitingNext: number[] }
+  /** msLeft: time left for whoever is awaited (the player on turn), or null for no clock. */
+  | { t: 'view'; view: PlayerView; waitingNext: number[]; msLeft: number | null }
   | { t: 'log'; entry: LogEntry }
   | { t: 'result'; id: number; error: string | null }
   /** English message; the browser translates the known ones. */
   | { t: 'error'; message: string; fatal?: boolean };
+
+/** Settings of every ranked table: 4 jokers and a -5 joker penalty (colour and material are only looks). */
+export const RANKED_RULES = { jokers: 4, jokerPenalty: 5 } as const;
+
+/** Account as the browser sees it. */
+export interface AccountInfo {
+  id: number;
+  name: string;
+  email: string | null;
+  rating: number;
+  ratedGames: number;
+}
+
+export interface MatchSummary {
+  id: number;
+  ended: number;
+  ranked: boolean;
+  players: { name: string; bot: string | null; total: number; place: number; ratingBefore: number | null; ratingAfter: number | null; me: boolean }[];
+}
+
+export interface LeaderRow {
+  name: string;
+  rating: number;
+  ratedGames: number;
+}

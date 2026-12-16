@@ -138,6 +138,35 @@ const T = {
   waitHost: ['A házigazda indítja a partit.', 'The host starts the match.'],
   leaveTable: ['Kilépés az asztaltól', 'Leave the table'],
   backToTable: ['Vissza az asztalhoz ({code})', 'Back to table {code}'],
+  signIn: ['Bejelentkezés', 'Sign in'],
+  signOut: ['Kijelentkezés', 'Sign out'],
+  leaderboard: ['Ranglista', 'Leaderboard'],
+  profile: ['Profil', 'Profile'],
+  back: ['Vissza', 'Back'],
+  email: ['E-mail-cím', 'Email address'],
+  sendCode: ['Kód küldése', 'Send code'],
+  codeSent: ['Elküldtük a 6 jegyű kódot ide: {email}. Nézd meg a leveleidet (a spamet is).', 'We sent a 6-digit code to {email}. Check your mail (and spam).'],
+  code: ['Kód', 'Code'],
+  verify: ['Belépés', 'Sign in'],
+  newName: ['Név (ha most regisztrálsz)', 'Name (if you are new)'],
+  orGoogle: ['vagy', 'or'],
+  noSignIn: ['Ezen a szerveren még nincs beállítva a bejelentkezés.', 'Sign-in is not set up on this server yet.'],
+  signInWhy: ['Bejelentkezve rangsorolt partikat játszhatsz, és megmarad a játéktörténeted. Vendégként is játszhatsz, csak nem rangsorolva.', 'Signed in, you can play ranked matches and keep your match history. Guests can still play, just not ranked.'],
+  rating: ['Értékszám', 'Rating'],
+  ratedGames: ['Rangsorolt parti', 'Ranked matches'],
+  history: ['Játéktörténet', 'Match history'],
+  noHistory: ['Még nincs befejezett partid.', 'No finished matches yet.'],
+  save: ['Mentés', 'Save'],
+  rankedTable: ['Rangsorolt parti', 'Ranked match'],
+  rankedHint: ['Fix szabályok (4 dzsóker, −5 pont), {s} mp lépésidő, a végén értékszám-változás.', 'Fixed rules (4 jokers, −5 points), {s} s per turn, ratings change at the end.'],
+  rankedNeedsSignIn: ['Rangsorolt partihoz jelentkezz be.', 'Sign in to play ranked.'],
+  ranked: ['rangsorolt', 'ranked'],
+  casual: ['barátságos', 'casual'],
+  timeLeft: ['{t} van hátra', '{t} left'],
+  ratingChange: ['Értékszám: {before} → {after} ({diff})', 'Rating: {before} → {after} ({diff})'],
+  rank: ['Hely', 'Rank'],
+  playerCol: ['Játékos', 'Player'],
+  signedInAs: ['Bejelentkezve: {name}', 'Signed in as {name}'],
 } as const;
 
 export type Key = keyof typeof T;
@@ -196,6 +225,16 @@ const ERRORS_HU: Record<string, string> = {
   'This seat is taken.': 'Ez a hely foglalt.',
   'That move is not possible.': 'Ez a lépés nem lehetséges.',
   'Connection lost.': 'Megszakadt a kapcsolat.',
+  'Sign in to play at a ranked table.': 'Rangsorolt asztalhoz be kell jelentkezned.',
+  'You already sit at this table.': 'Már ülsz ennél az asztalnál.',
+  'Your sign-in has expired. Please sign in again.': 'Lejárt a bejelentkezésed, lépj be újra.',
+  'Email sign-in is not set up on this server.': 'Ezen a szerveren nincs beállítva az e-mailes belépés.',
+  'Google sign-in is not set up on this server.': 'Ezen a szerveren nincs beállítva a Google-belépés.',
+  'Google sign-in failed.': 'A Google-belépés nem sikerült.',
+  'That is not an email address.': 'Ez nem e-mail-cím.',
+  'Wrong or expired code.': 'Hibás vagy lejárt kód.',
+  'Something went wrong.': 'Valami hiba történt.',
+  'Not signed in.': 'Nem vagy bejelentkezve.',
   'A meld needs at least one real tile.': 'Egy sorban legalább egy valódi lapnak kell lennie.',
   'A robber never takes a joker.': 'Dzsókert nem lehet elrabolni.',
   'A round 6 set has exactly one colour twice.': 'A 6. fordulóban a színsorban pontosan egy szín szerepel kétszer.',
@@ -286,5 +325,7 @@ export function translateError(lang: Lang, message: string): string {
   if (lang === 'en') return message;
   if (ERRORS_HU[message]) return ERRORS_HU[message]!;
   for (const [re, hu] of ERROR_PATTERNS_HU) if (re.test(message)) return message.replace(re, hu);
+  const wait = /^Wait (\d+) seconds before asking for a new code\.$/.exec(message);
+  if (wait) return `Várj ${wait[1]} másodpercet, mielőtt új kódot kérsz.`;
   return message;
 }

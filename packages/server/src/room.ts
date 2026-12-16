@@ -1,6 +1,6 @@
 /**
- * One private table: seats, the match and its bots. Knows nothing about sockets:
- * each seat has a `conn` that can send a message, or null when nobody is connected.
+ * One private table: seats, the match, its bots and its turn timer. Knows nothing about
+ * sockets: each seat has a `conn` that can send a message, or null when nobody is connected.
  */
 import { randomBytes } from 'node:crypto';
 import {
@@ -8,6 +8,7 @@ import {
   type GameState,
   type LobbyInfo,
   type LogEntry,
+  type RatingChange,
   type ServerMsg,
   type Settings,
   applyAction,
@@ -15,7 +16,8 @@ import {
   describeAction,
   viewFor,
 } from '@faromi/engine';
-import { PERSONALITIES, nextAction, playBotTurn } from '@faromi/ai';
+import { PERSONALITIES, type Personality, nextAction, playBotTurn } from '@faromi/ai';
+import { BOT_RATINGS } from './elo.js';
 
 export interface Conn {
   send(msg: ServerMsg): void;
@@ -27,6 +29,10 @@ export interface Seat {
   bot?: string;
   /** Secret that lets a player take their seat back after a reconnect. */
   token?: string;
+  /** Signed-in player's account. */
+  userId?: number;
+  /** Rating when they sat down (shown at the table). */
+  rating?: number;
 }
 
 /** What is saved to disk, so tables survive a server restart. */
@@ -38,6 +44,11 @@ export interface SavedRoom {
   game: GameState | null;
   readyNext: number[];
   touched: number;
+  ranked?: boolean;
+  turnSeconds?: number | null;
+  autoTurns?: number[];
+  ratings?: RatingChange[] | null;
+  recorded?: boolean;
 }
 
 export interface RoomOptions {
@@ -45,6 +56,12 @@ export interface RoomOptions {
   botDelay: number;
   /** Called after every change, for saving. */
   onChange: () => void;
+  /** Called once when the match ends; returns rating changes for a ranked match. */
+  onMatchOver?: (room: Room) => RatingChange[] | null;
+  /** Seconds a disconnected player gets before the autopilot moves for them. */
+  graceSeconds?: number;
+  /** Seconds everyone gets to look at the scores before the next round starts by itself (ranked). */
+  scoreSeconds?: number;
 }
 
 export const MAX_NAME = 24;
@@ -56,17 +73,33 @@ export function cleanName(name: unknown, fallback: string): string {
 
 export const newToken = () => randomBytes(18).toString('base64url');
 
+/** Plays for a player who is away or out of time: the careful bot. */
+const AUTOPILOT: Personality = PERSONALITIES.find((p) => p.id === 'olga')!;
+
+export const botRating = (botId: string | undefined) => BOT_RATINGS[PERSONALITIES.find((p) => p.id === botId)?.level ?? 'normal'] ?? 1400;
+
 export class Room {
   code: string;
   host = 0;
   seats: Seat[];
   settings: Settings;
+  ranked = false;
+  turnSeconds: number | null = null;
   game: GameState | null = null;
   readyNext = new Set<number>();
   touched = Date.now();
   conns: (Conn | null)[];
+  /** Turns in a row the autopilot played for each seat. */
+  autoTurns: number[];
+  ratings: RatingChange[] | null = null;
+  recorded = false;
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   private botSteps = { key: '', n: 0 };
+  private clock: ReturnType<typeof setTimeout> | null = null;
+  /** What everyone is waiting for (a turn, the swap, the scores) and since when. */
+  private waitKey = '';
+  private waitSince = 0;
+  private awaySince: (number | null)[];
 
   constructor(
     code: string,
@@ -78,6 +111,8 @@ export class Room {
     this.seats = seats;
     this.settings = settings;
     this.conns = seats.map(() => null);
+    this.autoTurns = seats.map(() => 0);
+    this.awaySince = seats.map(() => null);
   }
 
   static restore(saved: SavedRoom, opts: RoomOptions): Room {
@@ -86,7 +121,15 @@ export class Room {
     room.game = saved.game;
     room.readyNext = new Set(saved.readyNext);
     room.touched = saved.touched;
+    room.ranked = !!saved.ranked;
+    room.turnSeconds = saved.turnSeconds ?? null;
+    room.autoTurns = saved.autoTurns ?? saved.seats.map(() => 0);
+    room.ratings = saved.ratings ?? null;
+    room.recorded = !!saved.recorded;
+    // After a restart nobody is connected yet: everyone gets the grace period from now.
+    room.awaySince = saved.seats.map(() => Date.now());
     room.pump();
+    room.schedule();
     return room;
   }
 
@@ -99,6 +142,11 @@ export class Room {
       game: this.game,
       readyNext: [...this.readyNext],
       touched: this.touched,
+      ranked: this.ranked,
+      turnSeconds: this.turnSeconds,
+      autoTurns: this.autoTurns,
+      ratings: this.ratings,
+      recorded: this.recorded,
     };
   }
 
@@ -116,17 +164,29 @@ export class Room {
       host: this.host,
       started: this.started,
       settings: this.settings,
-      seats: this.seats.map((s, i) => ({ kind: s.kind, name: s.name, bot: s.bot, connected: s.kind === 'bot' || !!this.conns[i] })),
+      ranked: this.ranked,
+      turnSeconds: this.turnSeconds,
+      ratings: this.ratings,
+      seats: this.seats.map((s, i) => ({
+        kind: s.kind,
+        name: s.name,
+        bot: s.bot,
+        connected: s.kind === 'bot' || !!this.conns[i],
+        account: s.userId !== undefined,
+        rating: s.kind === 'bot' ? botRating(s.bot) : s.rating,
+      })),
     };
   }
 
   /** Takes the first open seat. Returns the seat and its token, or an error. */
-  join(name: string): { seat: number; token: string } | { error: string } {
+  join(name: string, user?: { id: number; rating: number }): { seat: number; token: string } | { error: string } {
     if (this.started) return { error: 'The match has already started.' };
+    if (this.ranked && !user) return { error: 'Sign in to play at a ranked table.' };
+    if (this.ranked && user && this.seats.some((s) => s.userId === user.id)) return { error: 'You already sit at this table.' };
     const seat = this.seats.findIndex((s) => s.kind === 'open');
     if (seat < 0) return { error: 'This table is full.' };
     const token = newToken();
-    this.seats[seat] = { kind: 'human', name, token };
+    this.seats[seat] = { kind: 'human', name, token, userId: user?.id, rating: user ? Math.round(user.rating) : undefined };
     this.changed();
     return { seat, token };
   }
@@ -139,8 +199,10 @@ export class Room {
     const old = this.conns[seat];
     if (old && old !== conn) old.send({ t: 'error', message: 'You joined this table from another window.', fatal: true });
     this.conns[seat] = conn;
+    this.awaySince[seat] = null;
     this.touched = Date.now();
     this.broadcastLobby();
+    this.schedule();
     this.sendView(seat);
   }
 
@@ -148,15 +210,20 @@ export class Room {
     const seat = this.conns.indexOf(conn);
     if (seat < 0) return;
     this.conns[seat] = null;
+    this.awaySince[seat] = Date.now();
     this.broadcastLobby();
+    this.schedule();
+    this.broadcastViews();
   }
 
   /** A player leaves before the start: the seat opens again. */
   leave(seat: number): void {
     this.conns[seat] = null;
+    this.awaySince[seat] = Date.now();
     if (!this.started && seat !== this.host) this.seats[seat] = { kind: 'open', name: '' };
     this.changed();
     this.broadcastLobby();
+    this.schedule();
   }
 
   setSeat(by: number, index: number, bot: string | null): string | null {
@@ -184,6 +251,7 @@ export class Room {
     this.broadcastLobby();
     this.broadcastViews();
     this.pump();
+    this.schedule();
     return null;
   }
 
@@ -194,6 +262,7 @@ export class Room {
     const r = applyAction(before, seat, action);
     if (!r.ok) return r.error;
     this.game = r.state;
+    this.autoTurns[seat] = 0;
     // When a human agrees to end a stuck round, the bots agree too.
     if (action.type === 'agreeToEnd' && action.agree) {
       for (let s = 0; s < this.seats.length; s++) {
@@ -211,17 +280,25 @@ export class Room {
     const g = this.game;
     if (!g || g.phase !== 'roundOver') return null;
     this.readyNext.add(seat);
+    this.tryNextRound();
+    return null;
+  }
+
+  private tryNextRound(): void {
+    const g = this.game;
+    if (!g || g.phase !== 'roundOver') return;
     const humans = this.seats.map((s, i) => (s.kind === 'human' ? i : -1)).filter((i) => i >= 0);
     if (humans.every((i) => this.readyNext.has(i))) {
-      const r = applyAction(g, seat, { type: 'nextRound' });
-      if (!r.ok) return r.error;
-      this.game = r.state;
+      const r = applyAction(g, humans[0] ?? 0, { type: 'nextRound' });
+      if (r.ok) this.game = r.state;
       this.readyNext.clear();
+      // After the 6th round, "next" ends the match.
+      this.finishIfOver();
       this.pump();
     }
     this.changed();
     this.broadcastViews();
-    return null;
+    this.schedule();
   }
 
   waitingNext(): number[] {
@@ -229,10 +306,95 @@ export class Room {
     return this.seats.map((s, i) => (s.kind === 'human' && !this.readyNext.has(i) ? i : -1)).filter((i) => i >= 0);
   }
 
+  // Turn timer and autopilot
+
+  /** Seats a decision is awaited from now, and a key that changes when the wait changes. */
+  private awaited(): { key: string; seats: number[]; scores: boolean } {
+    const g = this.game;
+    if (!g) return { key: '', seats: [], scores: false };
+    const humans = (s: number) => this.seats[s]!.kind === 'human';
+    if (g.phase === 'swap') {
+      return { key: `swap-${g.round}`, seats: g.players.map((p, s) => (humans(s) && p.swapOffer === null ? s : -1)).filter((s) => s >= 0), scores: false };
+    }
+    if (g.phase === 'play') return { key: `play-${g.round}-${g.turnIndex}`, seats: humans(g.turn.seat) ? [g.turn.seat] : [], scores: false };
+    if (g.phase === 'roundOver') return { key: `scores-${g.round}`, seats: this.waitingNext(), scores: true };
+    return { key: '', seats: [], scores: false };
+  }
+
+  /** When this seat's time runs out, or null for no limit. */
+  deadlineOf(seat: number): number | null {
+    const { seats, scores } = this.awaited();
+    if (!seats.includes(seat)) return null;
+    const grace = (this.opts.graceSeconds ?? 60) * 1000;
+    const away = this.awaySince[seat] ?? null;
+    const awayDeadline = away === null || this.conns[seat] ? null : Math.max(away, this.waitSince) + grace;
+    let own: number | null = null;
+    if (this.ranked) own = this.waitSince + (scores ? (this.opts.scoreSeconds ?? 60) : (this.turnSeconds ?? 120)) * 1000;
+    if (own === null) return awayDeadline;
+    return awayDeadline === null ? own : Math.min(own, awayDeadline);
+  }
+
+  /** Starts or moves the timer for whatever the table is waiting for. */
+  schedule(): void {
+    const { key, seats } = this.awaited();
+    if (key !== this.waitKey) {
+      this.waitKey = key;
+      this.waitSince = Date.now();
+    }
+    if (this.clock) clearTimeout(this.clock);
+    this.clock = null;
+    const deadlines = seats.map((s) => this.deadlineOf(s)).filter((d): d is number => d !== null);
+    if (!deadlines.length) return;
+    const wait = Math.max(0, Math.min(...deadlines) - Date.now());
+    this.clock = setTimeout(() => {
+      this.clock = null;
+      this.timeUp();
+    }, wait + 5);
+    this.clock.unref?.();
+  }
+
+  private timeUp(): void {
+    const g = this.game;
+    if (!g) return;
+    const now = Date.now();
+    const late = this.awaited().seats.filter((s) => (this.deadlineOf(s) ?? Infinity) <= now);
+    if (!late.length) return this.schedule();
+    if (g.phase === 'swap') {
+      let next = g;
+      for (const s of late) {
+        const r = applyAction(next, s, { type: 'offerSwap', tileIds: [] });
+        if (r.ok) next = r.state;
+      }
+      this.game = next;
+      this.changed();
+      this.broadcastViews();
+      this.pump();
+      this.schedule();
+      return;
+    }
+    if (g.phase === 'play') {
+      const s = g.turn.seat;
+      const res = playBotTurn(g, s, AUTOPILOT, Math.random);
+      this.game = res.state;
+      this.autoTurns[s] = (this.autoTurns[s] ?? 0) + 1;
+      this.afterMove(g, s, res.actions);
+      return;
+    }
+    if (g.phase === 'roundOver') {
+      for (const s of late) this.readyNext.add(s);
+      this.tryNextRound();
+    }
+  }
+
+  // Sending
+
   sendView(seat: number): void {
     const conn = this.conns[seat];
     if (!conn || !this.game) return;
-    conn.send({ t: 'view', view: viewFor(this.game, seat), waitingNext: this.waitingNext() });
+    const g = this.game;
+    // Everyone sees the clock of the player on turn; in the swap and the scores, their own.
+    const deadline = g.phase === 'play' ? this.deadlineOf(g.turn.seat) : this.deadlineOf(seat);
+    conn.send({ t: 'view', view: viewFor(g, seat), waitingNext: this.waitingNext(), msLeft: deadline === null ? null : Math.max(0, deadline - Date.now()) });
   }
 
   broadcastViews(): void {
@@ -260,9 +422,29 @@ export class Room {
       if (step.ok) g = step.state;
     }
     this.broadcastLog(entries);
+    this.finishIfOver();
     this.changed();
+    this.schedule();
     this.broadcastViews();
     this.pump();
+  }
+
+  /** Records a finished match once (and rates it when ranked). */
+  private finishIfOver(): void {
+    if (this.game?.phase !== 'matchOver' || this.recorded) return;
+    this.recorded = true;
+    try {
+      this.ratings = this.opts.onMatchOver?.(this) ?? null;
+    } catch (e) {
+      console.error('Could not record the match:', e);
+    }
+    if (this.ratings) this.ratings.forEach((r, s) => this.seats[s]!.userId !== undefined && (this.seats[s]!.rating = Math.round(r.after)));
+    this.broadcastLobby();
+  }
+
+  /** A seat that left the match: away at the end and played by the autopilot for its last 3 turns or more. */
+  forfeited(seat: number): boolean {
+    return this.seats[seat]!.kind === 'human' && !this.conns[seat] && (this.autoTurns[seat] ?? 0) >= 3;
   }
 
   private changed(): void {
@@ -285,6 +467,7 @@ export class Room {
         this.game = next;
         this.changed();
         this.broadcastViews();
+        this.schedule();
       }
       return;
     }
@@ -315,6 +498,8 @@ export class Room {
 
   dispose(): void {
     if (this.botTimer) clearTimeout(this.botTimer);
+    if (this.clock) clearTimeout(this.clock);
     this.botTimer = null;
+    this.clock = null;
   }
 }

@@ -11,6 +11,8 @@ WorkingDirectory=/home/YOURUSER/faromi
 ExecStart=/usr/bin/node release/server.mjs
 Environment=PORT=2567
 Environment=DATA_FILE=/home/YOURUSER/faromi-data/tables.json
+# Sign-in secrets (SMTP_URL, MAIL_FROM, GOOGLE_CLIENT_ID) live here, readable only by root:
+EnvironmentFile=-/etc/faromi.env
 Restart=always
 RestartSec=3
 
