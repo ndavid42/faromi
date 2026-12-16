@@ -346,6 +346,8 @@ export function Table(props: TableProps) {
       {props.deadline && <Countdown deadline={props.deadline} lang={lang} />}
     </div>
     <div className="req">{requirement(lang, game.round)}</div>
+    </Slot>
+    <Slot to="log">
     {props.log.length > 0 && (
       <ul className="log">
         {props.log.slice(0, 4).map((e, i) => (

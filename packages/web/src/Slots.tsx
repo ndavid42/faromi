@@ -4,12 +4,13 @@ import { createPortal } from 'react-dom';
 /** Places in the page header that the game table fills: info on the left, the opposite player in the middle, actions and scores on the right. */
 export interface Slots {
   info: HTMLElement | null;
+  log: HTMLElement | null;
   top: HTMLElement | null;
   actions: HTMLElement | null;
   scores: HTMLElement | null;
 }
 
-export const SlotContext = createContext<Slots>({ info: null, top: null, actions: null, scores: null });
+export const SlotContext = createContext<Slots>({ info: null, log: null, top: null, actions: null, scores: null });
 
 /** Renders its children into a header slot (nothing until the slot exists). */
 export function Slot(props: { to: keyof Slots; children: ReactNode }) {

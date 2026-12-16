@@ -51,10 +51,11 @@ export function App() {
   const serverUp = useServerAvailable();
   const acc = useAccount(serverUp);
   const [slotInfo, setSlotInfo] = useState<HTMLElement | null>(null);
+  const [slotLog, setSlotLog] = useState<HTMLElement | null>(null);
   const [slotTop, setSlotTop] = useState<HTMLElement | null>(null);
   const [slotActions, setSlotActions] = useState<HTMLElement | null>(null);
   const [slotScores, setSlotScores] = useState<HTMLElement | null>(null);
-  const slots: Slots = { info: slotInfo, top: slotTop, actions: slotActions, scores: slotScores };
+  const slots: Slots = { info: slotInfo, log: slotLog, top: slotTop, actions: slotActions, scores: slotScores };
   const [page, setPage] = useState<'home' | 'signin' | 'profile' | 'leaders'>('home');
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
 
@@ -71,6 +72,7 @@ export function App() {
             <span className="muted">{t('prototype')}</span>
           </div>
           <div className="slot-info" ref={setSlotInfo} />
+          <div className="slot-log" ref={setSlotLog} />
         </div>
         <div className="slot-top" ref={setSlotTop} />
         <div className="tb-right">

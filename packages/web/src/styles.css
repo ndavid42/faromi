@@ -37,6 +37,7 @@ input[type='text'], input:not([type]) {
 .tb-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 .slot-actions { display: contents; }
 .topbar:not(.ingame) .slot-top { display: none; }
+.topbar:not(.ingame) .slot-log { display: none; }
 /* In a game the header has three parts: round info and log, the opposite player, buttons and scores. */
 .topbar.ingame {
   display: grid; gap: 8px; align-items: start; padding: 4px 8px;
@@ -44,7 +45,15 @@ input[type='text'], input:not([type]) {
 }
 .slot-info { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
 .slot-info .req { color: var(--accent); font-size: 0.9rem; }
-.slot-info .log { flex-direction: column; gap: 1px; margin: 2px 0 0; }
+/* Left: title and round info, with the log beside them. Right: scores beside the buttons. */
+.topbar.ingame .tb-left { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'brand log' 'info log'; gap: 0 16px; }
+.topbar.ingame .tb-brand { grid-area: brand; }
+.topbar.ingame .slot-info { grid-area: info; }
+.slot-log { grid-area: log; min-width: 0; }
+.slot-log .log { flex-direction: column; flex-wrap: nowrap; gap: 1px; margin: 4px 0 0; font-size: 0.85rem; }
+.slot-log .log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar.ingame .tb-right { flex-direction: row-reverse; align-items: flex-start; gap: 14px; }
+.topbar.ingame .scorelist { display: grid; grid-template-columns: auto auto; gap: 2px 14px; justify-items: start; font-size: 0.95rem; }
 .scorelist { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 .slot-top .opponent { background: var(--panel); border-radius: 12px; padding: 6px 8px; min-height: 100%; }
 .flags { display: inline-flex; gap: 4px; }
@@ -163,7 +172,7 @@ button.icon.on { background: var(--accent); }
   display: grid; gap: 8px; margin: 6px 0; padding: 8px; border-radius: 16px;
   background: rgba(0, 0, 0, 0.14); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.06);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
-  grid-template-areas: 'left center right' 'bottom bottom bottom';
+  grid-template-areas: 'left center right' '. bottom .';
   align-items: stretch;
 }
 .felt.n2 { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'center' 'bottom'; }
@@ -309,7 +318,7 @@ td.minus { color: #ffb0a8; font-weight: 700; }
   .choice > span { width: auto; flex: 1 0 100%; }
   .rack .tile.selected { transform: translateY(-5px); }
   .topbar.ingame { display: flex; flex-direction: column; align-items: stretch; padding: 4px 0; }
-  .topbar.ingame .tb-right { align-items: stretch; }
+  .topbar.ingame .tb-right { flex-direction: column; align-items: stretch; }
   .topbar.ingame .tb-buttons { justify-content: flex-start; }
   .topbar.ingame .tb-brand .muted { display: none; }
   .topbar.ingame .tb-left { display: flex; flex-direction: column; }
@@ -337,3 +346,10 @@ td.minus { color: #ffb0a8; font-weight: 700; }
 .stagedctl { display: flex; gap: 6px; align-items: center; }
 .stagedctl button { padding: 6px 12px; }
 .meld .tile:disabled { pointer-events: none; }
+.topbar.ingame .slot-info { max-width: 270px; }
+.topbar.ingame .tb-left { grid-template-columns: minmax(150px, auto) minmax(140px, 1fr); }
+.scorelist .score { white-space: nowrap; }
+.topbar.ingame .tb-buttons { flex-direction: column; align-items: flex-end; }
+@media (max-width: 760px) {
+  .topbar.ingame .tb-buttons { flex-direction: row; align-items: center; }
+}
