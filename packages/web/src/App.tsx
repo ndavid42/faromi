@@ -5,6 +5,7 @@ import { type Key, type Lang, tr } from './i18n';
 import { SettingsEditor } from './SettingsForm';
 import { LocalGame, personality } from './LocalGame';
 import { OnlineSession, OnlineSetup, type OnlineStart, loadOnline, useServerAvailable } from './Online';
+import { LangFlags, SlotContext, type Slots } from './Slots';
 import { type AccountState, LeaderboardPage, ProfilePage, SignInPage, useAccount } from './Account';
 
 const STORE = 'faromi-hotseat-v1';
@@ -49,6 +50,11 @@ export function App() {
   const [askQuit, setAskQuit] = useState(false);
   const serverUp = useServerAvailable();
   const acc = useAccount(serverUp);
+  const [slotInfo, setSlotInfo] = useState<HTMLElement | null>(null);
+  const [slotTop, setSlotTop] = useState<HTMLElement | null>(null);
+  const [slotActions, setSlotActions] = useState<HTMLElement | null>(null);
+  const [slotScores, setSlotScores] = useState<HTMLElement | null>(null);
+  const slots: Slots = { info: slotInfo, top: slotTop, actions: slotActions, scores: slotScores };
   const [page, setPage] = useState<'home' | 'signin' | 'profile' | 'leaders'>('home');
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
 
@@ -57,10 +63,18 @@ export function App() {
   const inGame = playing || online !== null;
   return (
     <div className={`app material-${online ? material : (saved?.game.settings.material ?? 'plastic')}`}>
-      <header className="topbar">
-        <strong className="brand">Farömi</strong>
-        <span className="muted">{t('prototype')}</span>
-        <span className="spacer" />
+      <SlotContext.Provider value={slots}>
+      <header className={`topbar ${inGame ? 'ingame' : ''}`}>
+        <div className="tb-left">
+          <div className="tb-brand">
+            <strong className="brand">Farömi</strong>
+            <span className="muted">{t('prototype')}</span>
+          </div>
+          <div className="slot-info" ref={setSlotInfo} />
+        </div>
+        <div className="slot-top" ref={setSlotTop} />
+        <div className="tb-right">
+        <div className="tb-buttons">
         {online && (
           <button className="ghost" onClick={() => setOnline(null)}>
             {t('menu')}
@@ -102,9 +116,11 @@ export function App() {
             )}
           </>
         )}
-        <button className="ghost" onClick={() => setLang(lang === 'hu' ? 'en' : 'hu')}>
-          {lang === 'hu' ? 'English' : 'Magyar'}
-        </button>
+        <div className="slot-actions" ref={setSlotActions} />
+        <LangFlags lang={lang} setLang={setLang} />
+        </div>
+        <div className="slot-scores" ref={setSlotScores} />
+        </div>
       </header>
       {!inGame && page === 'signin' ? (
         <SignInPage lang={lang} acc={acc} onDone={() => setPage('home')} />
@@ -140,6 +156,7 @@ export function App() {
           />
         )
       )}
+      </SlotContext.Provider>
     </div>
   );
 }

@@ -43,7 +43,7 @@ const T = {
   cancel: ['Mégse', 'Cancel'],
   ok: ['Rendben', 'OK'],
   discard: ['Eldobás', 'Discard'],
-  undoLays: ['Visszavonás (lerakások, adulap)', 'Undo (lays, face-up tile)'],
+  undoLays: ['Visszavonás', 'Undo'],
   add: ['Hozzáadás', 'Add'],
   rob: ['Rablás', 'Rob'],
   staged: ['Lerakásra vár', 'Ready to lay'],

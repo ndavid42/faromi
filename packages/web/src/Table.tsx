@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   type Action,
   type CellSpec,
@@ -21,16 +21,10 @@ import {
 } from '@faromi/engine';
 import { type Key, type Lang, colorName, requirement, tr, translateError, winName } from './i18n';
 import { PlayerIcon } from './Icons';
+import { Slot } from './Slots';
 import { TileView } from './TileView';
 
 export type SortMode = 'color' | 'number';
-
-interface RobDialog {
-  meldId: number;
-  add: CellSpec;
-  tile: Tile;
-  take: number[];
-}
 
 /** A tile being dragged from the rack: where the pointer is, and the drop target under it. */
 interface DragState {
@@ -119,7 +113,6 @@ export function Table(props: TableProps) {
   const [sortMode, setSortMode] = useState<SortMode>('color');
   const [jokersLow, setJokersLow] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [rob, setRob] = useState<RobDialog | null>(null);
   const [askEnd, setAskEnd] = useState(false);
   /** A discard waiting while staged melds are not laid down yet. */
   const [askDiscard, setAskDiscard] = useState<Tile | null>(null);
@@ -130,7 +123,6 @@ export function Table(props: TableProps) {
     setSelected([]);
     setStaged([]);
     setError(null);
-    setRob(null);
   }
 
   async function act(action: Action): Promise<boolean> {
@@ -180,13 +172,13 @@ export function Table(props: TableProps) {
     if (await act({ type: 'extend', meldId: meld.id, cells })) setSelected([]);
   }
 
-  function startRob(meld: Meld, tiles: Tile[] = selectedTiles) {
+  /** Robbery, done for the player: the tiles taken are the ones worth the most points allowed. */
+  async function startRob(meld: Meld, tiles: Tile[] = selectedTiles) {
     if (tiles.length !== 1) return setError(t('needOne'));
     const tile = tiles[0]!;
     const add = robCell(meld, tile, colors, view.round);
     if (!add) return setError(t('notFit'));
-    setRob({ meldId: meld.id, add, tile, take: [] });
-    setError(null);
+    if (await act({ type: 'rob', meldId: meld.id, add, take: bestTake(meld, add, view.round) })) setSelected([]);
   }
 
   async function swapJoker(meld: Meld, jokerId: number, tiles: Tile[] = selectedTiles) {
@@ -277,9 +269,20 @@ export function Table(props: TableProps) {
       const key = el?.getAttribute('data-drop') ?? null;
       return key && canDropRef.current(key, ids) ? key : null;
     };
+    // Near the top or bottom edge the page scrolls, so a tile can reach melds off screen (phones).
+    let last = { x: e.clientX, y: e.clientY };
+    const scroller = setInterval(() => {
+      if (!press.current?.ids) return;
+      const edge = 70;
+      const dy = last.y < edge ? -(edge - last.y) / 3 : last.y > innerHeight - edge ? (last.y - innerHeight + edge) / 3 : 0;
+      if (!dy) return;
+      scrollBy(0, dy);
+      setDrag({ ids, x: last.x, y: last.y, target: targetAt(last.x, last.y) });
+    }, 30);
     const move = (ev: PointerEvent) => {
       const p = press.current;
       if (!p) return;
+      last = { x: ev.clientX, y: ev.clientY };
       if (!p.ids) {
         if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < 6) return;
         p.ids = ids;
@@ -288,6 +291,7 @@ export function Table(props: TableProps) {
       setDrag({ ids, x: ev.clientX, y: ev.clientY, target: targetAt(ev.clientX, ev.clientY) });
     };
     const up = (ev: PointerEvent) => {
+      clearInterval(scroller);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
@@ -302,6 +306,7 @@ export function Table(props: TableProps) {
       if (key) dropRef.current(key, p.ids);
     };
     const cancel = () => {
+      clearInterval(scroller);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', cancel);
@@ -332,13 +337,27 @@ export function Table(props: TableProps) {
     props.connected && !props.isBot(s) ? <span className={`conn ${props.connected[s] ? 'on' : 'off'}`} title={props.connected[s] ? t('online') : t('offline')} /> : null;
 
   const header = (
+    <>
+    <Slot to="info">
     <div className="roundbar">
       <strong>{t('round', { n: game.round })}</strong>
       <span>{t('cycle', { n: game.turn.cycle })}</span>
-      <span className="req">{requirement(lang, game.round)}</span>
       {props.ranked && <span className="tag">{t('ranked')}</span>}
       {props.deadline && <Countdown deadline={props.deadline} lang={lang} />}
-      <span className="spacer" />
+    </div>
+    <div className="req">{requirement(lang, game.round)}</div>
+    {props.log.length > 0 && (
+      <ul className="log">
+        {props.log.slice(0, 4).map((e, i) => (
+          <li key={i} className={i === 0 ? 'latest' : ''}>
+            {logLine(lang, names, e)}
+          </li>
+        ))}
+      </ul>
+    )}
+    </Slot>
+    <Slot to="scores">
+    <div className="scorelist">
       {names.map((n, i) => (
         <span key={i} className={`score ${i === seat ? 'me' : ''} ${game.phase === 'play' && game.turn.seat === i ? 'onturn' : ''}`}>
           {dot(i)}
@@ -347,6 +366,8 @@ export function Table(props: TableProps) {
         </span>
       ))}
     </div>
+    </Slot>
+    </>
   );
 
   if (view.phase === 'swap') {
@@ -407,17 +428,9 @@ export function Table(props: TableProps) {
   return (
     <main className={`game ${drag ? 'dragging' : ''}`}>
       {header}
-      {props.log.length > 0 && (
-        <ul className="log">
-          {props.log.slice(0, 4).map((e, i) => (
-            <li key={i} className={i === 0 ? 'latest' : ''}>
-              {logLine(lang, names, e)}
-            </li>
-          ))}
-        </ul>
-      )}
       <section className={`felt n${n}`}>
-        {others.map((s) => (
+        {others.map((s) => {
+          const box = (
           <div key={s} className={`opponent side-${sideOf(s)} ${game.turn.seat === s ? 'onturn' : ''}`}>
             <div className="who">
               {dot(s)}
@@ -441,7 +454,10 @@ export function Table(props: TableProps) {
               ))}
             </div>
           </div>
-        ))}
+          );
+          // The opposite player sits in the page header, between the round info and the scores.
+          return sideOf(s) === 'top' ? <Slot key={s} to="top">{box}</Slot> : box;
+        })}
         <div className="center">
           {Array.from({ length: n }, (_, s) => s).map((s) => {
             const ds = game.discards[s]!;
@@ -558,9 +574,6 @@ export function Table(props: TableProps) {
               <label className="check">
                 <input type="checkbox" checked={jokersLow} onChange={(e) => setJokersLow(e.target.checked)} /> {t('jokersLow')}
               </label>
-              <button disabled={!canPlay} onClick={() => makeMeld()}>
-                {t('makeMeld')}
-              </button>
               {myTurn && view.canUndo && (
                 <button
                   onClick={() => {
@@ -572,46 +585,50 @@ export function Table(props: TableProps) {
                   {t('undoLays')}
                 </button>
               )}
-              <button
-                className="primary"
-                disabled={!canDiscard}
-                onClick={() => discard()}
-              >
-                {t('discard')}
-              </button>
             </div>
             {error && <p className="error">{error}</p>}
             <div className="foot">
               <span className="muted small">{t('dragHint')}</span>
               {agreed.length > 0 && !props.agreeAll && <span className="hint small">{t('agreedSoFar', { names: agreed.join(', ') })}</span>}
-              {iAgreed && !props.agreeAll ? (
-                <button className="ghost small" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
-                  {t('withdrawAgree')}
-                </button>
-              ) : askEnd ? (
-                <span className="confirm">
-                  {t('agreeConfirm')}{' '}
-                  <button
-                    onClick={() => {
-                      setAskEnd(false);
-                      if (props.agreeAll) props.agreeAll();
-                      else void act({ type: 'agreeToEnd', agree: true });
-                    }}
-                  >
-                    {t('yes')}
-                  </button>{' '}
-                  <button onClick={() => setAskEnd(false)}>{t('cancel')}</button>
-                </span>
-              ) : (
-                <button className="ghost small" onClick={() => setAskEnd(true)}>
-                  {t('agreeEnd')}
-                </button>
-              )}
+              <Slot to="actions">
+                {iAgreed && !props.agreeAll ? (
+                  <button className="ghost" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
+                    {t('withdrawAgree')}
+                  </button>
+                ) : (
+                  <button className="ghost" onClick={() => setAskEnd(true)}>
+                    {t('agreeEnd')}
+                  </button>
+                )}
+              </Slot>
             </div>
           </div>
         </div>
       </section>
 
+      {askEnd && (
+        <div className="modal">
+          <div className="panel">
+            <h2>{t('agreeEnd')}</h2>
+            <p>{t('agreeConfirm')}</p>
+            <div className="actions">
+              <button
+                className="primary"
+                onClick={() => {
+                  setAskEnd(false);
+                  if (props.agreeAll) props.agreeAll();
+                  else void act({ type: 'agreeToEnd', agree: true });
+                }}
+              >
+                {t('yes')}
+              </button>
+              <button className="ghost" onClick={() => setAskEnd(false)}>
+                {t('cancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {askDiscard && (
         <div className="modal">
           <div className="panel">
@@ -652,21 +669,6 @@ export function Table(props: TableProps) {
             <TileView key={x.id} tile={x} />
           ))}
         </div>
-      )}
-      {rob && (
-        <RobModal
-          lang={lang}
-          view={view}
-          rob={rob}
-          setRob={setRob}
-          onConfirm={async () => {
-            if (await act({ type: 'rob', meldId: rob.meldId, add: rob.add, take: rob.take })) {
-              setRob(null);
-              setSelected([]);
-            }
-          }}
-          error={error}
-        />
       )}
     </main>
   );
@@ -794,65 +796,6 @@ function MeldView(props: {
   );
 }
 
-function RobModal(props: {
-  lang: Lang;
-  view: PlayerView;
-  rob: RobDialog;
-  setRob: (r: RobDialog | null) => void;
-  onConfirm: () => void;
-  error: string | null;
-}) {
-  const { lang, view, rob } = props;
-  const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
-  const meld = view.melds.find((m) => m.id === rob.meldId)!;
-  const { eligible, x } = useMemo(() => {
-    if (meld.kind === 'run') {
-      const pos = rob.add.pos!;
-      const min = Math.min(meld.cells[0]!.pos, pos);
-      const max = Math.max(meld.cells[meld.cells.length - 1]!.pos, pos);
-      return {
-        x: positionPoints(pos),
-        eligible: meld.cells.filter((c) => !c.tile.joker && c.pos !== min && c.pos !== max).map((c) => ({ tile: c.tile, points: positionPoints(c.pos) })),
-      };
-    }
-    const dup = view.round === 6 ? duplicatedColor(meld) : null;
-    return {
-      x: positionPoints(meld.value),
-      eligible: meld.cells.filter((c) => !c.tile.joker && (!dup || c.color === dup)).map((c) => ({ tile: c.tile, points: positionPoints(meld.value) })),
-    };
-  }, [meld, rob.add, view.round]);
-  const sum = eligible.filter((e) => rob.take.includes(e.tile.id)).reduce((a, e) => a + e.points, 0);
-
-  return (
-    <div className="modal">
-      <div className="panel">
-        <h2>{t('robTitle')}</h2>
-        <MeldView meld={meld} />
-        <div className="rack">
-          {eligible.map((e) => (
-            <TileView
-              key={e.tile.id}
-              tile={e.tile}
-              selected={rob.take.includes(e.tile.id)}
-              onClick={() =>
-                props.setRob({ ...rob, take: rob.take.includes(e.tile.id) ? rob.take.filter((i) => i !== e.tile.id) : [...rob.take, e.tile.id] })
-              }
-            />
-          ))}
-        </div>
-        <p>{t('robValue', { x, sum, rest: Math.max(0, x - sum) })}</p>
-        {props.error && <p className="error">{props.error}</p>}
-        <div className="actions">
-          <button onClick={() => props.setRob(null)}>{t('cancel')}</button>
-          <button className="primary" onClick={props.onConfirm}>
-            {t('rob')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function Scores(props: {
   lang: Lang;
   names: string[];
@@ -938,4 +881,31 @@ function Scores(props: {
       )}
     </main>
   );
+}
+
+/**
+ * The tiles a robber takes: the most points that the added tile allows (its value, X),
+ * and among those the fewest tiles. Whatever is left of X is paid as a substitute tile.
+ */
+export function bestTake(meld: Meld, add: CellSpec, round: number): number[] {
+  if (meld.kind === 'set') {
+    const dup = round === 6 ? duplicatedColor(meld) : null;
+    const c = meld.cells.find((c) => !c.tile.joker && (!dup || c.color === dup));
+    return c ? [c.tile.id] : [];
+  }
+  const pos = add.pos!;
+  const x = positionPoints(pos);
+  const min = Math.min(meld.cells[0]!.pos, pos);
+  const max = Math.max(meld.cells[meld.cells.length - 1]!.pos, pos);
+  const eligible = meld.cells.filter((c) => !c.tile.joker && c.pos !== min && c.pos !== max).map((c) => ({ id: c.tile.id, points: positionPoints(c.pos) }));
+  let best: { ids: number[]; sum: number } = { ids: [], sum: 0 };
+  const n = eligible.length;
+  for (let mask = 1; mask < 1 << n; mask++) {
+    let sum = 0;
+    const ids: number[] = [];
+    for (let i = 0; i < n; i++) if (mask & (1 << i)) (sum += eligible[i]!.points), ids.push(eligible[i]!.id);
+    if (sum > x) continue;
+    if (sum > best.sum || (sum === best.sum && ids.length < best.ids.length)) best = { ids, sum };
+  }
+  return best.ids;
 }
