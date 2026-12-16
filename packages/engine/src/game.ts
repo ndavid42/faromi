@@ -615,7 +615,21 @@ function swapJoker(state: GameState, seat: number, meldId: number, jokerId: numb
   } else {
     const cell = meld.cells.find((c) => c.tile.id === jokerId && c.tile.joker);
     if (!cell) fail('No such joker in that meld.');
-    if (tile.color !== cell.color || tile.value !== meld.value) fail('That tile is not the one the joker stands for.');
+    if (tile.value !== meld.value) fail('That tile is not the one the joker stands for.');
+    // A joker in a set stands for any colour the set is missing (Dave, 2026-12-16): on J-Y5-G5,
+    // R5 or B5 can replace it. The real tiles must still make a valid set afterwards.
+    if (tile.color !== cell.color) {
+      const counts = new Map<Color, number>();
+      for (const c of meld.cells) if (c !== cell && !c.tile.joker) counts.set(c.color, (counts.get(c.color) ?? 0) + 1);
+      counts.set(tile.color, (counts.get(tile.color) ?? 0) + 1);
+      const doubles = [...counts.values()].filter((n) => n === 2).length;
+      const ok = [...counts.values()].every((n) => n <= 2) && (state.round === 6 && meld.cells.length === 5 ? doubles <= 1 : doubles === 0);
+      if (!ok) fail('That colour is already in the set.');
+      // Another joker that stood for this colour now stands for the one this joker had.
+      const other = meld.cells.find((c) => c !== cell && c.tile.joker && c.color === tile.color);
+      if (other && !(state.round === 6 && meld.cells.length === 5)) other.color = cell.color;
+      cell.color = tile.color;
+    }
     takeTile(state, seat, tileId);
     state.turn.pendingJoker = cell.tile;
     cell.tile = tile;

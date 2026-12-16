@@ -225,6 +225,19 @@ describe('joker swap', () => {
   });
 });
 
+describe('joker in a set (Dave, 2026-12-16)', () => {
+  it('stands for any missing colour: J-Y5-G5 takes B5 or R5, but not Y5', () => {
+    const meld = set(1, 1, 'J:red Y5 G5');
+    const rack = tiles('B5 Y5 R7 R8');
+    const s = play(scenario({ round: 2, racks: [rack, tiles('B9')], melds: [meld], firstMeldCycle: [2, 2] }), 0, { type: 'draw', source: 'talon' });
+    const joker = meld.cells[0]!.tile.id;
+    expect(refused(s, 0, { type: 'swapJoker', meldId: 1, jokerId: joker, tileId: id(rack, 'Y5') })).toMatch(/already in the set/);
+    const swapped = play(s, 0, { type: 'swapJoker', meldId: 1, jokerId: joker, tileId: id(rack, 'B5') });
+    expect((swapped.melds[0] as SetMeld).cells.map((c) => c.color).sort()).toEqual(['blue', 'green', 'yellow']);
+    expect(swapped.turn.pendingJoker?.id).toBe(joker);
+  });
+});
+
 describe('Dave\'s answers (2026-12-15)', () => {
   it('allows joker swaps only from the cycle after the first meld', () => {
     const rack = tiles('B4 R7 R8');
