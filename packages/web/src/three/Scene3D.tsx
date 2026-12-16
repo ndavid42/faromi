@@ -146,7 +146,7 @@ function TileMesh(props: {
     <group
       position={props.position}
       rotation={[0, props.rotationY ?? 0, 0]}
-      userData={props.drop ? { drop: props.drop } : {}}
+      userData={props.drop ? { drop: props.drop, tile: props.tile?.id } : { tile: props.tile?.id }}
       onClick={props.onClick}
       onPointerDown={props.onPointerDown}
     >
@@ -376,12 +376,15 @@ function MeldGroup(props: { placed: Placed; material: Material; glow: (key: stri
 
 // ---------- centre: talon, adulap, discard stacks ----------
 
+/** Depth of the talon's first row: a little toward the viewer from the centre. */
+const TALON_Z = 0.5;
+
 /** The adulap lies right beside the talon, level with its middle. */
 function adulapPos(talonCount: number): { x: number; z: number } {
   const stacks = Math.max(1, Math.ceil(talonCount / 7));
   const rows = Math.ceil(stacks / 8);
   const width = Math.min(stacks, 8) * (TW + 0.25);
-  return { x: width / 2 + TW / 2 + 1.2, z: -2 + ((rows - 1) * (TD + 0.5)) / 2 };
+  return { x: width / 2 + TW / 2 + 1.2, z: TALON_Z + ((rows - 1) * (TD + 0.5)) / 2 };
 }
 
 function Talon(props: { count: number; material: Material; can: boolean; onClick: () => void }) {
@@ -405,10 +408,10 @@ function Talon(props: { count: number; material: Material; can: boolean; onClick
           : undefined
       }
     >
-      <Halo w={width + 1.5} d={rows * (TD + 0.5) + 1.5} position={[0, 0.02, -2 + ((rows - 1) * (TD + 0.5)) / 2]} glow={props.can ? (hover ? 'ok' : 'can') : ''} />
+      <Halo w={width + 1.5} d={rows * (TD + 0.5) + 1.5} position={[0, 0.02, TALON_Z + ((rows - 1) * (TD + 0.5)) / 2]} glow={props.can ? (hover ? 'ok' : 'can') : ''} />
       {stacks.map((n, i) => {
         const x = (i % perRow) * (TW + 0.25) - width / 2 + TW / 2 + 0.12;
-        const z = -2 + Math.floor(i / perRow) * (TD + 0.5);
+        const z = TALON_Z + Math.floor(i / perRow) * (TD + 0.5);
         return Array.from({ length: n }, (_, j) => <TileMesh key={`${i}-${j}`} material={props.material} faceDown position={[x, j * h, z]} />);
       })}
     </group>
@@ -533,6 +536,9 @@ function Picker(props: { pickRef: MutableRefObject<((x: number, y: number) => st
         for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
           const k = o.userData?.drop as string | undefined;
           if (k && !keys.includes(k)) keys.push(k);
+          // The tile under the pointer, so a drop can tell which end of a meld it is near.
+          const id = o.userData?.tile as number | undefined;
+          if (id !== undefined && !keys.some((x) => x.startsWith('tile:'))) keys.push(`tile:${id}`);
         }
       }
       return keys;

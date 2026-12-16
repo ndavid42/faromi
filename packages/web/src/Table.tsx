@@ -119,6 +119,8 @@ export function Table(props: TableProps) {
   const [staged, setStaged] = useState<MeldSpec[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>('color');
   const [jokersLow, setJokersLow] = useState(false);
+  /** Where the last drag was let go, while its drop is handled. */
+  const lastPoint = useRef<{ x: number; y: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [askEnd, setAskEnd] = useState(false);
   const { look, setLook } = useLook();
@@ -189,9 +191,9 @@ export function Table(props: TableProps) {
     setError(null);
   }
 
-  async function extend(meld: Meld, tiles: Tile[] = selectedTiles) {
+  async function extend(meld: Meld, tiles: Tile[] = selectedTiles, preferLow = jokersLow) {
     if (tiles.length === 0) return setError(t('needSelect'));
-    const cells = extensionCells(meld, tiles, colors);
+    const cells = extensionCells(meld, tiles, colors, preferLow);
     if (!cells) return setError(t('notFit'));
     if (await act({ type: 'extend', meldId: meld.id, cells })) setSelected([]);
   }
@@ -312,11 +314,35 @@ export function Table(props: TableProps) {
     else if (kind === 'table') makeMeld(tiles);
     else if (kind === 'joker' && meld) void swapJoker(meld, Number(b), tiles);
     else if (kind === 'meld' && meld) {
-      if (meld.owner === seat) void extend(meld, tiles);
+      if (meld.owner === seat) void extend(meld, tiles, lowEndUnder(meld));
       else startRob(meld, tiles);
     }
   }
   dropRef.current = onDrop;
+
+  /**
+   * A joker dropped on a run goes to the end it was dropped near: on the left half it goes before
+   * the first tile (Dave, 2026-12-17). Elsewhere the "jokers low" box decides.
+   */
+  function lowEndUnder(meld: Meld): boolean {
+    const pt = lastPoint.current;
+    if (meld.kind !== 'run' || !pt) return jokersLow;
+    let id: number | null = null;
+    const hit = document.elementFromPoint(pt.x, pt.y);
+    if (hit?.closest('.scene3d canvas') && pick3d.current) {
+      const k = pick3d.current(pt.x, pt.y).find((x) => x.startsWith('tile:'));
+      if (k) id = Number(k.slice(5));
+    } else {
+      // 2D: meld tiles don't take pointer events, so go by which half of the meld's tiles it is over.
+      const cells = document.querySelector(`[data-drop="meld:${meld.id}"] .cells`);
+      if (!cells) return jokersLow;
+      const r = cells.getBoundingClientRect();
+      return pt.x < r.left + r.width / 2;
+    }
+    const cell = meld.cells.find((c) => c.tile.id === id);
+    if (!cell) return jokersLow;
+    return cell.pos <= (meld.cells[0]!.pos + meld.cells[meld.cells.length - 1]!.pos) / 2;
+  }
   canDropRef.current = canDrop;
 
   function startPress(id: number, e: { button: number; clientX: number; clientY: number }, fromDs?: number) {
@@ -364,7 +390,9 @@ export function Table(props: TableProps) {
       setTimeout(() => (justDragged.current = false), 0);
       setDrag(null);
       const key = targetAt(ev.clientX, ev.clientY);
+      lastPoint.current = { x: ev.clientX, y: ev.clientY };
       if (key) dropRef.current(key, p.ids, fromDs);
+      lastPoint.current = null;
     };
     const cancel = () => {
       clearInterval(scroller);
@@ -570,7 +598,7 @@ export function Table(props: TableProps) {
             }
             pickRef={pick3d}
           />
-          <div className="overlay">{bannerEl}</div>
+          <div className={`overlay ${swapping ? 'center' : ''}`}>{bannerEl}</div>
         </section>
       ) : (
       <section className={`felt n${n}`}>

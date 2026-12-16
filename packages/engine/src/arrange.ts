@@ -85,7 +85,8 @@ export function arrangeSet(tiles: Tile[], colors: Color[], round: RoundNumber): 
 }
 
 /** Where tiles go when added to a meld's ends (own meld extension). */
-export function extensionCells(meld: Meld, tiles: Tile[], colors: Color[]): CellSpec[] | null {
+/** preferLow: jokers that only lengthen a run go before its first tile instead of after its last. */
+export function extensionCells(meld: Meld, tiles: Tile[], colors: Color[], preferLow = false): CellSpec[] | null {
   if (meld.kind === 'set') {
     const present = meld.cells.map((c) => c.color);
     const missing = colors.filter((c) => !present.includes(c));
@@ -113,7 +114,8 @@ export function extensionCells(meld: Meld, tiles: Tile[], colors: Color[]): Cell
   let hi = Math.max(max, ...above);
   let lo = Math.min(min, ...below);
   while (free.length < jokers.length) {
-    if (hi < 14) free.push(++hi);
+    if (preferLow && lo > 1) free.push(--lo);
+    else if (hi < 14) free.push(++hi);
     else if (lo > 1) free.push(--lo);
     else return null;
   }

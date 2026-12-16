@@ -34,6 +34,11 @@ describe('arrange', () => {
     const ts = tiles('R7 J R3');
     expect(extensionCells(m, ts, [])!.map((c) => c.pos)).toEqual([7, 3, 8]);
   });
+  it('puts a lone joker before the run when asked (G10-G13 + J -> G9)', () => {
+    const m = run(1, 0, 'G10 G11 G12 G13');
+    expect(extensionCells(m, tiles('J'), [])!.map((c) => c.pos)).toEqual([14]);
+    expect(extensionCells(m, tiles('J'), [], true)!.map((c) => c.pos)).toEqual([9]);
+  });
   it('puts a robber tile on the right end or colour', () => {
     const m = run(1, 0, 'R11 R12 R13');
     expect(robCell(m, tiles('R1')[0]!, [], 1)!.pos).toBe(14);

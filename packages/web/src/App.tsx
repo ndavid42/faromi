@@ -82,7 +82,10 @@ export function App() {
         <div className="tb-left">
           <div className="tb-brand">
             <strong className="brand">Farömi</strong>
-            <span className="muted">{t('prototype')}</span>
+            <span className="muted" title={__APP_COMMIT__ ? `commit ${__APP_COMMIT__}` : undefined}>
+              {t('prototype')} v{__APP_VERSION__}
+              {__APP_COMMIT__ && <span className="small"> · {__APP_COMMIT__}</span>}
+            </span>
           </div>
           <div className="slot-info" ref={setSlotInfo} />
           <div className="slot-log" ref={setSlotLog} />
