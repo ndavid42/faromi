@@ -538,19 +538,19 @@ export function Scene3D(props: Scene3DProps) {
   const { view, material } = props;
   const n = view.playerCount;
   const seats = Array.from({ length: n }, (_, s) => s);
-  const table = useMemo(() => tableTexture(), []);
+  const table = useMemo(() => tableTexture(material), [material]);
   const ownSide = props.sideOf(view.seat);
   const ownZone = ZONES[ownSide];
   return (
-    <Canvas shadows dpr={[1, 2]} frameloop="demand" camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={() => undefined}>
+    <Canvas shadows dpr={[1, 2]} frameloop="demand" gl={{ toneMapping: THREE.NeutralToneMapping }} camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={() => undefined}>
       <CameraRig />
       <Picker pickRef={props.pickRef} />
-      <color attach="background" args={['#1a1412']} />
-      <ambientLight intensity={0.75} />
-      <hemisphereLight args={['#fff6e6', '#2a1d14', 0.55]} />
+      <color attach="background" args={[material === 'plastic' ? '#8a8578' : '#1a1412']} />
+      <ambientLight intensity={0.85} />
+      <hemisphereLight args={['#fff6e6', '#3a2d22', 0.65]} />
       <directionalLight
         position={[-30, 80, 40]}
-        intensity={1.9}
+        intensity={2.1}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-70}
@@ -583,7 +583,7 @@ export function Scene3D(props: Scene3DProps) {
         return (
           <group key={s}>
             {s !== view.seat && (
-              <Rack side={side} material={material} onTurn={onTurn} label={labelTexture(`${props.isBot(s) ? '🤖 ' : ''}${props.names[s]}`, props.subtitle(s), onTurn)} />
+              <Rack side={side} material={material} onTurn={onTurn} label={labelTexture(props.names[s]!, props.subtitle(s), onTurn, props.isBot(s))} />
             )}
             {placed.map((p) => (
               <MeldGroup

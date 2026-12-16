@@ -212,13 +212,29 @@ export function rackTexture(material: Material): THREE.Texture {
   return t;
 }
 
-/** The dark wooden table top. */
-export function tableTexture(): THREE.Texture {
-  const key = 'table';
+/** The table: dark wood under the wooden set, a light linen tablecloth under the plastic one. */
+export function tableTexture(material: Material): THREE.Texture {
+  const key = `table|${material}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const [c, ctx] = canvas(1024, 1024);
-  grain(ctx, 1024, 1024, '#2a211c', '#0f0b09', 31, false);
+  if (material === 'plastic') {
+    ctx.fillStyle = '#a9a49b';
+    ctx.fillRect(0, 0, 1024, 1024);
+    const r = rng(5);
+    // Linen weave: fine crossing threads.
+    for (let i = 0; i < 1024; i += 2) {
+      ctx.fillStyle = `rgba(120, 105, 80, ${0.03 + r() * 0.06})`;
+      ctx.fillRect(0, i, 1024, 1);
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.03 + r() * 0.05})`;
+      ctx.fillRect(i, 0, 1, 1024);
+    }
+    const t = finish(c, true);
+    t.repeat.set(3, 3);
+    cache.set(key, t);
+    return t;
+  }
+  grain(ctx, 1024, 1024, '#3a2d24', '#16100c', 31, false);
   const r = rng(77);
   for (let i = 0; i < 400; i++) {
     ctx.fillStyle = `rgba(255,240,220,${r() * 0.025})`;
@@ -231,8 +247,8 @@ export function tableTexture(): THREE.Texture {
 }
 
 /** A name label lying on the table. */
-export function labelTexture(text: string, sub: string, highlight: boolean): THREE.Texture {
-  const key = `label|${text}|${sub}|${highlight}`;
+export function labelTexture(text: string, sub: string, highlight: boolean, bot: boolean): THREE.Texture {
+  const key = `label|${text}|${sub}|${highlight}|${bot}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const [c, ctx] = canvas(512, 128);
@@ -243,7 +259,37 @@ export function labelTexture(text: string, sub: string, highlight: boolean): THR
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '700 50px "Segoe UI", Roboto, Arial, sans-serif';
-  ctx.fillText(text, 256, sub ? 46 : 64, 480);
+  const tw = Math.min(400, ctx.measureText(text).width);
+  const ty = sub ? 46 : 64;
+  ctx.fillText(text, 256 + 22, ty, 400);
+  // A little robot or person before the name (drawn: emoji fonts differ between computers).
+  const ix = 256 + 22 - tw / 2 - 38;
+  const ink = ctx.fillStyle;
+  ctx.save();
+  ctx.translate(ix, ty);
+  if (bot) {
+    ctx.fillRect(-1.5, -24, 3, 8);
+    ctx.beginPath();
+    ctx.arc(0, -25, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    roundRect(ctx, -17, -17, 34, 30, 7);
+    ctx.fill();
+    ctx.fillStyle = highlight ? 'rgb(242, 193, 78)' : '#3a3a3a';
+    ctx.beginPath();
+    ctx.arc(-7, -4, 4, 0, Math.PI * 2);
+    ctx.arc(7, -4, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillRect(-7, 5, 14, 3);
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, -10, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 17, 12, 0, Math.PI, 0);
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = ink;
   if (sub) {
     ctx.font = '500 32px "Segoe UI", Roboto, Arial, sans-serif';
     ctx.fillText(sub, 256, 96, 480);
