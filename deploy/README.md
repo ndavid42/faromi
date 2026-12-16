@@ -15,16 +15,15 @@ node -v    # v22.x
 
 ## 2. Get the code and build it (once)
 
-The repository is private, so the Pi needs access to GitHub. The easiest way is the GitHub CLI:
-
 ```sh
-sudo apt-get install -y gh
-gh auth login            # choose GitHub.com, HTTPS, log in with a browser code
-gh repo clone ndavid42/faromi ~/faromi
+git clone https://github.com/ndavid42/faromi.git ~/faromi
 cd ~/faromi
 npm ci
 npm run release          # builds release/server.mjs and release/index.html
 ```
+
+(If the repository is private, the Pi needs a GitHub login first: `sudo apt-get install -y gh`,
+`gh auth login`, then `gh repo clone ndavid42/faromi ~/faromi`.)
 
 Try it: `npm run serve`, then open `http://<pi-address>:2567` from another computer on your
 network. Stop it with Ctrl+C.

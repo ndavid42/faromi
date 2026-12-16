@@ -1,103 +1,91 @@
 # Farömi
 
-A Hungarian tile rummy (römi) for 2 to 4 players, as a browser game with online multiplayer,
-AI players, ELO ranking and a 3D table. The game is Hungarian by default, with English as a second language.
+**A Hungarian tile rummy (römi) for 2 to 4 players, played in the browser against friends or AI opponents.**
 
-- Rules spec and EN–HU dictionary: "Farömi rules and dictionary" (Claude Doc)
-- Plan: "Farömi videogame plan" (Claude Doc)
+**Play it:** [faromi.ndavid.eu](https://faromi.ndavid.eu)
 
-## Packages
+![A round of Farömi against three bots](docs/images/game.webp)
+
+Farömi began as a board game I made by hand: a wooden set of 108 tiles and plywood racks, built
+for the rummy variant my family plays. This project turns that table game into a videogame
+that follows our house rules exactly, with online play, computer opponents and a rating ladder.
+
+<p>
+  <img src="docs/images/wooden-set.jpg" alt="The handmade wooden tile set laid out: four colours, 1 to 13 twice, and four smiley jokers" width="49%">
+  <img src="docs/images/wooden-rack.jpg" alt="A handmade wooden rack with tiles and melds" width="49%">
+</p>
+
+## Features
+
+- **The full rules, enforced.** A pure TypeScript rules engine checks every move: six rounds with
+  a different first-meld requirement each, secret tile swaps, drawing from up to three piles,
+  robbing other players' melds, joker swaps, and the bonus wins ("going rummy" in one turn).
+- **AI opponents with personalities.** Five named bots on two levels: Kata the beginner, Bence the
+  bold robber, Olga who is careful about what she discards, and more. They see only what a real
+  player would see.
+- **Online multiplayer.** Create a private table, share a 4-letter code or an invite link, and fill
+  empty seats with bots. The server checks every move, and players who drop out get their seat
+  back when they reconnect.
+- **Accounts and ELO ranking.** Sign in with Google or an emailed code to play ranked matches with
+  a turn clock, a pairwise ELO rating, a leaderboard and a match history. Guests can always play
+  casual games.
+- **Hot-seat play** on one device, with drag-and-drop tiles, one-tap sorting and an undo for the
+  current turn.
+- **Hungarian first, English too.** The game speaks Hungarian by default, with an English switch.
+- **Wood or plastic tiles,** modelled on the real sets.
+- **Coming next:** a 3D table view.
+
+<img src="docs/images/setup-hu.webp" alt="The new-game screen in Hungarian: players, bots and rule settings" width="60%">
+
+## How the game works, briefly
+
+The set has 104 tiles (1 to 13, twice, in four colours) plus 2 or 4 jokers. A match is six rounds.
+Each player builds runs (same colour, consecutive, and 12-13-1 wraps) and sets (same number,
+different colours) on the table in front of them. Every round raises the bar for a player's first
+meld, from a run of three in round 1 to a run of five plus a set of five in round 6. Once you have
+melded, you can **rob**: add a tile to someone else's meld and take tiles of the same value for
+yourself. The first player to empty their rack wins the round; everyone else scores their melds
+minus what is left in their hand.
+
+## Tech stack
+
+| Part | Built with |
+| --- | --- |
+| Rules engine | TypeScript, no dependencies; deterministic, so a game replays exactly from its seed and moves |
+| AI | TypeScript; a meld search plus rule-based personalities |
+| Web client | React 19, Vite, a single self-contained HTML page |
+| Server | Node.js 22, `ws` WebSockets, SQLite (`node:sqlite`) for accounts and ratings, bundled with esbuild |
+| Tests | Vitest: rules, bot-vs-bot matches, server and account tests |
+| Hosting | A Raspberry Pi 400 at home, behind a Cloudflare Tunnel |
+
+The code is a monorepo of four npm workspaces:
 
 | Package | What it is |
 | --- | --- |
-| `packages/engine` | The rules engine: pure TypeScript, no UI, no network. Used by the client, the server and the AI. |
-| `packages/ai` | Computer players (Easy and Normal). Bots decide from their own `PlayerView` only. |
-| `packages/web` | The 2D game in React: hot-seat on one device, or online at a private table. |
-| `packages/server` | Game server: serves the page and runs private tables over a WebSocket (`/ws`). |
+| [`packages/engine`](packages/engine) | The rules engine: no UI, no network. Used by the client, the server and the AI. |
+| [`packages/ai`](packages/ai) | The computer players. |
+| [`packages/web`](packages/web) | The game in React: hot-seat or online. |
+| [`packages/server`](packages/server) | Serves the page, runs tables over a WebSocket, and handles accounts and ratings. |
 
-## Development
+## Run it locally
+
+You need Node.js 22.13 or newer.
 
 ```sh
 npm install
-npm test          # all tests
-npm run typecheck
+npm test                      # all tests
+npm run dev -w @faromi/web    # hot-seat game with bots, at the address Vite prints
 ```
 
-## Rules engine
-
-`createGame({ playerCount, seed, settings })` deals round 1. `applyAction(state, seat, action)` checks a move
-and returns the new state or a readable error; it never changes the state it is given. `viewFor(state, seat)`
-gives what one player may see. Everything is plain JSON, and a game replays exactly from its seed and actions.
-
-Actions: `offerSwap`, `draw` (talon or right DS), `drawOpposite`, `takeFaceUp`, `lay`, `extend` (own melds),
-`rob`, `swapJoker`, `resetTurn` (undo this turn's lays), `discard` (ends the turn), `agreeToEnd`, `nextRound`.
-
-### Details agreed with Dave (2026-12-15)
-
-1. A robber may take fewer real tiles than possible and get a larger substitute tile (segédlap) for the rest.
-2. Joker swaps follow the robbery timing: only from the cycle after the player's first meld.
-3. The first meld's whole requirement is sent as one `lay` action (several melds at once).
-4. Tiles are added to one's own runs at the ends only; gaps left by robberies are not filled.
-5. Every meld needs at least one real tile (no all-joker melds).
-6. Round 6: if only jokers stand for the doubled colour, the set cannot be robbed; swap a joker instead.
-7. A stuck round ends when every player agrees (`agreeToEnd`): nobody wins, everyone scores the state of the game.
-   If no tile can be drawn at all, a player may discard without drawing; if nobody can draw, the round ends the same way.
-8. Stack N for the face-up tile is counted from a randomly chosen end.
-
-## Web prototype (hot-seat)
-
-`packages/web` is a 2D prototype for one device: players take turns and pass the device between them.
-It is Hungarian by default, with an English switch. Each seat can be a human or a bot;
-with one human there is no pass screen, and bots play one action at a time.
+For online play, build and start the server:
 
 ```sh
-npm run dev -w @faromi/web     # local dev server
-npm run build -w @faromi/web   # one self-contained file: packages/web/dist/index.html
+npm run release               # builds release/server.mjs and release/index.html
+npm run serve                 # http://localhost:2567
 ```
 
-## AI players
+## More
 
-`packages/ai` holds the bots. `findMelds` searches the rack for the best set of melds
-(most tiles, then most points) that meets the round's first-meld requirement.
-`nextAction(view, personality, rng)` picks one action from a player's own view, and
-`playBotTurn` plays a whole turn with safe fallbacks.
-
-| Bot | Level | Style |
-|---|---|---|
-| Kata | Easy | Beginner, never robs |
-| Tibi | Easy | Plays it simple |
-| Bence | Normal | Bold robber |
-| Olga | Normal | Careful, watches what she discards |
-| Gizi | Normal | Collects from the discard stacks |
-
-```sh
-npm test -w @faromi/ai          # finder tests + bot-vs-bot matches
-```
-
-## Online play
-
-`packages/server` runs private tables. The host creates a table and gets a 4-letter code and
-an invite link (`?t=CODE`); friends join from their own devices, and bots fill the seats the
-host gives them. The server deals and checks every move with the same engine and sends each
-player only their own `PlayerView`. Players who lose the connection get their seat back
-automatically (a token in `localStorage`), and tables are saved to a file so they survive a
-restart. Protocol: `packages/engine/src/protocol.ts`.
-
-```sh
-npm run release    # release/server.mjs + release/index.html
-npm run serve      # http://localhost:2567
-npm test -w @faromi/server
-```
-
-Deploying on the Raspberry Pi: [deploy/README.md](deploy/README.md).
-
-## Accounts and ELO
-
-Players sign in with an emailed 6-digit code or with Google (`/api/auth/*`), or play as guests.
-Signed-in players can open **ranked** tables: fixed rules (4 jokers, −5 penalty), a 120-second
-turn clock, and the autopilot (the careful bot) plays for anyone whose time runs out or who has
-been disconnected for 60 seconds (that applies at casual tables too, so a game never gets stuck).
-After a ranked match every pair of players is a duel decided by the final totals (pairwise ELO,
-start 1500, K 40 for the first 20 rated matches, then 24; bots fixed at 1100 Easy / 1400
-Normal; a player who left counts as last). Accounts, match history and ratings are in one
-SQLite file (`node:sqlite`, Node 22.13+). Code: `packages/server/src/{db,auth,elo}.ts`.
+- [Developer notes](docs/DEVELOPMENT.md): the engine API, the rule details we settled on, the bots,
+  the online protocol, and how accounts and ELO work.
+- [Deploying on a Raspberry Pi](deploy/README.md) with systemd and a Cloudflare Tunnel.
