@@ -421,3 +421,4 @@ button.viewtoggle { font-weight: 800; min-width: 48px; }
 .tb-buttons .rulesbtn { order: 1; }
 .robbedtag { background: rgba(160, 40, 40, 0.85); color: #fff4e0; border-radius: 8px; padding: 0 6px; font-size: 0.75rem; font-weight: 700; cursor: help; }
 .scene3d .overlay.center { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); }
+.tb-brand .muted { white-space: nowrap; }
