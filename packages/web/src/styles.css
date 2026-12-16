@@ -319,6 +319,7 @@ td.minus { color: #ffb0a8; font-weight: 700; }
   .rack .tile.selected { transform: translateY(-5px); }
   .topbar.ingame { display: flex; flex-direction: column; align-items: stretch; padding: 4px 0; }
   .topbar.ingame .tb-right { flex-direction: column; align-items: stretch; }
+  .topbar.ingame .slot-top { order: 2; }
   .topbar.ingame .tb-buttons { justify-content: flex-start; }
   .topbar.ingame .tb-brand .muted { display: none; }
   .topbar.ingame .tb-left { display: flex; flex-direction: column; }
