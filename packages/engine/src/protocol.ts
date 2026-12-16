@@ -62,8 +62,8 @@ export type ServerMsg =
   /** English message; the browser translates the known ones. */
   | { t: 'error'; message: string; fatal?: boolean };
 
-/** Settings of every ranked table: 4 jokers and a -5 joker penalty (colour and material are only looks). */
-export const RANKED_RULES = { jokers: 4, jokerPenalty: 5 } as const;
+/** Settings of every ranked table: 2 jokers and a -5 joker penalty (colour and material are only looks). */
+export const RANKED_RULES = { jokers: 2, jokerPenalty: 5 } as const;
 
 /** Account as the browser sees it. */
 export interface AccountInfo {

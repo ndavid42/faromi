@@ -37,7 +37,7 @@ describe('setup', () => {
   });
 
   it('keeps all 108 tiles with 4 jokers', () => {
-    const g = createGame({ playerCount: 3, seed: 5 });
+    const g = createGame({ playerCount: 3, seed: 5, settings: { jokers: 4 } });
     const total = g.players.reduce((a, p) => a + p.rack.length, 0) + g.talon.length + 1;
     expect(total).toBe(108);
     const ids = new Set([...g.players.flatMap((p) => p.rack), ...g.talon, g.faceUp!].map((x) => x.id));

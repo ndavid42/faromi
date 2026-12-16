@@ -24,7 +24,7 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  jokers: 4,
+  jokers: 2,
   fourthColor: 'green',
   material: 'plastic',
   jokerPenalty: 5,

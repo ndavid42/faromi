@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Action,
   type CellSpec,
@@ -29,6 +29,14 @@ interface RobDialog {
   add: CellSpec;
   tile: Tile;
   take: number[];
+}
+
+/** A tile being dragged from the rack: where the pointer is, and the drop target under it. */
+interface DragState {
+  ids: number[];
+  x: number;
+  y: number;
+  target: string | null;
 }
 
 const COLOR_ORDER = ['red', 'blue', 'yellow', 'green', 'black'];
@@ -140,12 +148,13 @@ export function Table(props: TableProps) {
   const selectedTiles = selected.map(tileById).filter((x): x is Tile => !!x);
 
   function toggle(id: number) {
+    if (justDragged.current) return;
     setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   }
 
-  function makeMeld() {
-    if (selectedTiles.length === 0) return setError(t('needSelect'));
-    const spec = arrangeRun(selectedTiles, jokersLow) ?? (rules.setsAllowed ? arrangeSet(selectedTiles, colors, view.round) : null);
+  function makeMeld(tiles: Tile[] = selectedTiles) {
+    if (tiles.length === 0) return setError(t('needSelect'));
+    const spec = arrangeRun(tiles, jokersLow) ?? (rules.setsAllowed ? arrangeSet(tiles, colors, view.round) : null);
     if (!spec) return setError(t('notMeld'));
     if (spec.kind === 'run' && spec.cells.length < rules.minRun) {
       return setError(translateError(lang, `A run needs at least ${rules.minRun} tiles in this round.`));
@@ -154,30 +163,126 @@ export function Table(props: TableProps) {
       return setError(translateError(lang, `A set needs ${rules.minSet} tiles in this round.`));
     }
     setStaged([...staged, spec]);
-    setSelected([]);
+    setSelected(selected.filter((id) => !tiles.some((x) => x.id === id)));
     setError(null);
   }
 
-  async function extend(meld: Meld) {
-    if (selectedTiles.length === 0) return setError(t('needSelect'));
-    const cells = extensionCells(meld, selectedTiles, colors);
+  async function extend(meld: Meld, tiles: Tile[] = selectedTiles) {
+    if (tiles.length === 0) return setError(t('needSelect'));
+    const cells = extensionCells(meld, tiles, colors);
     if (!cells) return setError(t('notFit'));
     if (await act({ type: 'extend', meldId: meld.id, cells })) setSelected([]);
   }
 
-  function startRob(meld: Meld) {
-    if (selectedTiles.length !== 1) return setError(t('needOne'));
-    const tile = selectedTiles[0]!;
+  function startRob(meld: Meld, tiles: Tile[] = selectedTiles) {
+    if (tiles.length !== 1) return setError(t('needOne'));
+    const tile = tiles[0]!;
     const add = robCell(meld, tile, colors, view.round);
     if (!add) return setError(t('notFit'));
     setRob({ meldId: meld.id, add, tile, take: [] });
     setError(null);
   }
 
-  async function swapJoker(meld: Meld, jokerId: number) {
-    if (selectedTiles.length !== 1) return setError(t('jokerHint'));
-    if (await act({ type: 'swapJoker', meldId: meld.id, jokerId, tileId: selectedTiles[0]!.id })) setSelected([]);
+  async function swapJoker(meld: Meld, jokerId: number, tiles: Tile[] = selectedTiles) {
+    if (tiles.length !== 1) return setError(t('jokerHint'));
+    if (await act({ type: 'swapJoker', meldId: meld.id, jokerId, tileId: tiles[0]!.id })) setSelected([]);
   }
+
+  async function discard(tiles: Tile[] = selectedTiles) {
+    if (tiles.length !== 1) return setError(t('needOne'));
+    if (await act({ type: 'discard', tileId: tiles[0]!.id })) reset();
+  }
+
+  // Drag and drop: press a rack tile and move it. A selected tile carries the whole selection with it.
+  // Drop targets carry a data-drop key: "discard", "table" (a new meld), "meld:<id>" or "joker:<meldId>:<jokerId>".
+  const [drag, setDrag] = useState<DragState | null>(null);
+  const press = useRef<{ id: number; x: number; y: number; ids: number[] | null } | null>(null);
+  const justDragged = useRef(false);
+  const dropRef = useRef<(target: string, ids: number[]) => void>(() => {});
+  const canDropRef = useRef<(target: string, ids: number[]) => boolean>(() => false);
+
+  function canDrop(target: string, ids: number[]): boolean {
+    if (view.phase !== 'play' || !myTurn) return false;
+    const turn = view.turn;
+    const opening = view.turnIndex === 0;
+    const drawn = turn.mainDraw !== null || turn.oppositeDraws.length > 0 || turn.tookFaceUp;
+    const play = turn.cycle >= 2 && !opening;
+    const first = view.firstMeldCycle[seat];
+    const robOk = play && first !== null && first !== undefined && first < turn.cycle;
+    const [kind, a] = target.split(':');
+    if (kind === 'discard') return (opening || drawn) && ids.length === 1;
+    if (kind === 'table') return play;
+    if (kind === 'joker') return robOk && ids.length === 1;
+    if (kind === 'meld') {
+      const meld = view.melds.find((m) => m.id === Number(a));
+      if (!meld) return false;
+      return meld.owner === seat ? play : robOk && ids.length === 1;
+    }
+    return false;
+  }
+
+  function onDrop(target: string, ids: number[]) {
+    const tiles = ids.map(tileById).filter((x): x is Tile => !!x);
+    const [kind, a, b] = target.split(':');
+    const meld = view.melds.find((m) => m.id === Number(a));
+    if (kind === 'discard') void discard(tiles);
+    else if (kind === 'table') makeMeld(tiles);
+    else if (kind === 'joker' && meld) void swapJoker(meld, Number(b), tiles);
+    else if (kind === 'meld' && meld) {
+      if (meld.owner === seat) void extend(meld, tiles);
+      else startRob(meld, tiles);
+    }
+  }
+  dropRef.current = onDrop;
+  canDropRef.current = canDrop;
+
+  function startPress(id: number, e: React.PointerEvent) {
+    if (e.button !== 0) return;
+    const ids = selected.includes(id) ? selected.filter((x) => pool.some((p) => p.id === x)) : [id];
+    press.current = { id, x: e.clientX, y: e.clientY, ids: null };
+    const targetAt = (x: number, y: number) => {
+      const el = document.elementFromPoint(x, y)?.closest('[data-drop]');
+      const key = el?.getAttribute('data-drop') ?? null;
+      return key && canDropRef.current(key, ids) ? key : null;
+    };
+    const move = (ev: PointerEvent) => {
+      const p = press.current;
+      if (!p) return;
+      if (!p.ids) {
+        if (Math.hypot(ev.clientX - p.x, ev.clientY - p.y) < 6) return;
+        p.ids = ids;
+      }
+      ev.preventDefault();
+      setDrag({ ids, x: ev.clientX, y: ev.clientY, target: targetAt(ev.clientX, ev.clientY) });
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      const p = press.current;
+      press.current = null;
+      if (!p?.ids) return;
+      // The click that follows the drag must not toggle the tile.
+      justDragged.current = true;
+      setTimeout(() => (justDragged.current = false), 0);
+      setDrag(null);
+      const key = targetAt(ev.clientX, ev.clientY);
+      if (key) dropRef.current(key, p.ids);
+    };
+    const cancel = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      press.current = null;
+      setDrag(null);
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+  }
+
+  /** Classes for a drop target while a tile is dragged. */
+  const dropCls = (key: string) => (!drag ? '' : drag.target === key ? 'drop-over' : canDrop(key, drag.ids) ? 'drop-ok' : '');
 
   if (view.phase === 'roundOver' || view.phase === 'matchOver') {
     return (
@@ -262,7 +367,7 @@ export function Table(props: TableProps) {
   const agreed = names.filter((_, i) => view.agreesToEnd[i]);
 
   return (
-    <main className="game">
+    <main className={`game ${drag ? 'dragging' : ''}`}>
       {header}
       {props.log.length > 0 && (
         <ul className="log">
@@ -285,7 +390,7 @@ export function Table(props: TableProps) {
             </div>
             <div className="melds">
               {meldsOf(s).map((m) => (
-                <MeldView key={m.id} meld={m} onJoker={canRob ? (j) => swapJoker(m, j) : undefined}>
+                <MeldView key={m.id} meld={m} onJoker={canRob ? (j) => swapJoker(m, j) : undefined} drop dropCls={dropCls}>
                   <button disabled={!canRob} onClick={() => startRob(m)}>
                     {t('rob')}
                   </button>
@@ -303,7 +408,12 @@ export function Table(props: TableProps) {
             const take = () => act(s === right ? { type: 'draw', source: 'right' } : { type: 'drawOpposite', ds: s });
             const title = `${t('dsOf', { name: names[s]! })} · ${t(relation)} · ${t('tiles', { n: ds.count })}`;
             return (
-              <div key={s} className={`ds corner-${cornerOf(s)} ${s === seat ? 'own' : canTake ? 'can' : 'cannot'}`} title={title}>
+              <div
+                key={s}
+                className={`ds corner-${cornerOf(s)} ${s === seat ? `own ${dropCls('discard')}` : canTake ? 'can' : 'cannot'}`}
+                title={title}
+                data-drop={s === seat ? 'discard' : undefined}
+              >
                 <div className="stack">{top ? <TileView tile={top} onClick={canTake ? take : undefined} /> : <div className="empty" />}</div>
               </div>
             );
@@ -319,7 +429,7 @@ export function Table(props: TableProps) {
             <div className="label">{t('adulap')}</div>
           </div>
         </div>
-        <div className="opponent side-bottom">
+        <div className={`opponent side-bottom ${dropCls('table')}`} data-drop="table">
           <div className="who">
             <strong className="me-label">{names[seat]}</strong>
             <span>{myTurn ? t('yourTurn') : t('turnOf', { name: names[game.turn.seat]! })}</span>
@@ -334,7 +444,7 @@ export function Table(props: TableProps) {
           )}
           <div className="melds">
             {meldsOf(seat).map((m) => (
-              <MeldView key={m.id} meld={m} onJoker={canRob ? (j) => swapJoker(m, j) : undefined}>
+              <MeldView key={m.id} meld={m} onJoker={canRob ? (j) => swapJoker(m, j) : undefined} drop dropCls={dropCls}>
                 <button disabled={!canPlay} onClick={() => extend(m)}>
                   {t('add')}
                 </button>
@@ -356,7 +466,13 @@ export function Table(props: TableProps) {
         {pending && myTurn && (
           <div className="pendingJoker">
             <span>{t('pendingJoker')}</span>
-            <TileView tile={pending} selected={selected.includes(pending.id)} onClick={() => toggle(pending.id)} />
+            <TileView
+              tile={pending}
+              selected={selected.includes(pending.id)}
+              onClick={() => toggle(pending.id)}
+              onPointerDown={(e) => startPress(pending.id, e)}
+              className={drag?.ids.includes(pending.id) ? 'lifted' : ''}
+            />
           </div>
         )}
         <div className="minerow">
@@ -365,6 +481,8 @@ export function Table(props: TableProps) {
             selected={selected}
             onToggle={toggle}
             fresh={myTurn ? game.turn.drawnIds : []}
+            onPress={myTurn ? startPress : undefined}
+            lifted={drag?.ids ?? []}
             sort={<SortButtons t={t} mode={sortMode} setMode={setSortMode} />}
           />
           <div className="controls">
@@ -372,7 +490,7 @@ export function Table(props: TableProps) {
               <label className="check">
                 <input type="checkbox" checked={jokersLow} onChange={(e) => setJokersLow(e.target.checked)} /> {t('jokersLow')}
               </label>
-              <button disabled={!canPlay} onClick={makeMeld}>
+              <button disabled={!canPlay} onClick={() => makeMeld()}>
                 {t('makeMeld')}
               </button>
               {staged.length > 0 && (
@@ -397,17 +515,14 @@ export function Table(props: TableProps) {
               <button
                 className="primary"
                 disabled={!canDiscard}
-                onClick={async () => {
-                  if (selected.length !== 1) return setError(t('needOne'));
-                  if (await act({ type: 'discard', tileId: selected[0]! })) reset();
-                }}
+                onClick={() => discard()}
               >
                 {t('discard')}
               </button>
             </div>
             {error && <p className="error">{error}</p>}
             <div className="foot">
-              <span className="muted small">{t('jokerHint')}</span>
+              <span className="muted small">{t('dragHint')}</span>
               {agreed.length > 0 && !props.agreeAll && <span className="hint small">{t('agreedSoFar', { names: agreed.join(', ') })}</span>}
               {iAgreed && !props.agreeAll ? (
                 <button className="ghost small" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
@@ -437,6 +552,13 @@ export function Table(props: TableProps) {
         </div>
       </section>
 
+      {drag && (
+        <div className="dragghost" style={{ left: drag.x, top: drag.y }}>
+          {drag.ids.map(tileById).filter((x): x is Tile => !!x).map((x) => (
+            <TileView key={x.id} tile={x} />
+          ))}
+        </div>
+      )}
       {rob && (
         <RobModal
           lang={lang}
@@ -488,7 +610,15 @@ function SortButtons(props: { t: (k: Key) => string; mode: SortMode; setMode: (m
   );
 }
 
-function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number) => void; fresh?: number[]; sort: React.ReactNode }) {
+function Rack(props: {
+  tiles: Tile[];
+  selected: number[];
+  onToggle: (id: number) => void;
+  fresh?: number[];
+  sort: React.ReactNode;
+  onPress?: (id: number, e: React.PointerEvent) => void;
+  lifted?: number[];
+}) {
   return (
     <div className="rackwrap">
     {props.sort}
@@ -500,6 +630,8 @@ function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number)
           fresh={props.fresh?.includes(x.id)}
           selected={props.selected.includes(x.id)}
           onClick={() => props.onToggle(x.id)}
+          onPointerDown={props.onPress ? (e) => props.onPress!(x.id, e) : undefined}
+          className={props.lifted?.includes(x.id) ? 'lifted' : ''}
         />
       ))}
     </div>
@@ -507,8 +639,17 @@ function Rack(props: { tiles: Tile[]; selected: number[]; onToggle: (id: number)
   );
 }
 
-function MeldView(props: { meld: Meld; onJoker?: (jokerId: number) => void; children?: React.ReactNode }) {
+function MeldView(props: {
+  meld: Meld;
+  onJoker?: (jokerId: number) => void;
+  children?: React.ReactNode;
+  /** Accept dropped tiles (and on jokers, a joker swap). */
+  drop?: boolean;
+  dropCls?: (key: string) => string;
+}) {
   const { meld } = props;
+  const jokerDrop = (id: number) => (props.drop ? `joker:${meld.id}:${id}` : undefined);
+  const jokerCls = (id: number) => (props.drop && props.dropCls ? props.dropCls(`joker:${meld.id}:${id}`) : '');
   const items: React.ReactNode[] = [];
   if (meld.kind === 'run') {
     meld.cells.forEach((c, i) => {
@@ -521,6 +662,8 @@ function MeldView(props: { meld: Meld; onJoker?: (jokerId: number) => void; chil
           small
           standsFor={c.tile.joker ? { color: meld.color, value: c.pos === 14 ? 1 : c.pos } : undefined}
           onClick={c.tile.joker && props.onJoker ? () => props.onJoker!(c.tile.id) : undefined}
+          drop={c.tile.joker ? jokerDrop(c.tile.id) : undefined}
+          className={c.tile.joker ? jokerCls(c.tile.id) : ''}
         />,
       );
     });
@@ -533,12 +676,17 @@ function MeldView(props: { meld: Meld; onJoker?: (jokerId: number) => void; chil
           small
           standsFor={c.tile.joker ? { color: c.color, value: meld.value } : undefined}
           onClick={c.tile.joker && props.onJoker ? () => props.onJoker!(c.tile.id) : undefined}
+          drop={c.tile.joker ? jokerDrop(c.tile.id) : undefined}
+          className={c.tile.joker ? jokerCls(c.tile.id) : ''}
         />,
       ),
     );
   }
   return (
-    <div className="meld">
+    <div
+      className={`meld ${props.drop && props.dropCls ? props.dropCls(`meld:${meld.id}`) : ''}`}
+      data-drop={props.drop ? `meld:${meld.id}` : undefined}
+    >
       <div className="cells">{items}</div>
       <div className="meldfoot">
         <span className="muted">{meld.ownerPoints}</span>

@@ -169,9 +169,9 @@ describe('accounts on the server', () => {
     const host = client(port);
     await host.open();
     host.send({ t: 'auth', token });
-    host.send({ t: 'create', name: 'ignored', seats: [null, null], settings: { ...DEFAULT_SETTINGS, jokers: 2, jokerPenalty: 50 }, ranked: true });
+    host.send({ t: 'create', name: 'ignored', seats: [null, null], settings: { ...DEFAULT_SETTINGS, jokers: 4, jokerPenalty: 50 }, ranked: true });
     const lobby = await host.until(() => host.last('lobby')?.lobby);
-    expect(lobby).toMatchObject({ ranked: true, turnSeconds: 120, settings: { jokers: 4, jokerPenalty: 5 } });
+    expect(lobby).toMatchObject({ ranked: true, turnSeconds: 120, settings: { jokers: 2, jokerPenalty: 5 } });
     expect(lobby.seats[0]).toMatchObject({ name: 'Dávid', account: true, rating: 1500 });
     guest.send({ t: 'join', code: lobby.code, name: 'G' });
     await guest.until(() => guest.last('error')?.message === 'Sign in to play at a ranked table.');
@@ -235,6 +235,12 @@ describe('accounts on the server', () => {
     b.ws.close();
     // A answers the swap; B's swap and turns are then played for them while A keeps playing.
     a.send({ t: 'act', id: 1, action: { type: 'offerSwap', tileIds: [] } });
+    // Whoever starts depends on the deal: if it is A, A opens with a discard so that B's turn comes.
+    const play = await a.until(() => {
+      const v = a.last('view')?.view;
+      return v?.phase === 'play' ? v : undefined;
+    });
+    if (play.turn.seat === 0) a.send({ t: 'act', id: 2, action: { type: 'discard', tileId: play.rack[0]!.id } });
     const away = await a.until(() => a.msgs.find((m) => m.t === 'log' && m.entry.seat === 1));
     expect(away).toBeTruthy();
     a.ws.close();

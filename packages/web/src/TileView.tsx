@@ -10,13 +10,28 @@ export function TileView(props: {
   onClick?: () => void;
   /** For a joker in a meld: the tile it stands for. */
   standsFor?: { color: Color; value: number };
+  /** Starts dragging this tile (rack tiles). */
+  onPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
+  /** Makes this tile a drop target with this key (jokers in melds). */
+  drop?: string;
+  /** Extra classes, e.g. drop-target state. */
+  className?: string;
 }) {
   const { tile } = props;
-  const cls = ['tile', `c-${tile.color}`, props.small ? 'small' : '', props.selected ? 'selected' : '', props.fresh ? 'fresh' : '', props.onClick ? 'clickable' : '']
+  const cls = ['tile', `c-${tile.color}`, props.small ? 'small' : '', props.selected ? 'selected' : '', props.fresh ? 'fresh' : '', props.onClick ? 'clickable' : '', props.onPointerDown ? 'draggable' : '', props.className ?? '']
     .filter(Boolean)
     .join(' ');
   return (
-    <button type="button" className={cls} onClick={props.onClick} disabled={!props.onClick} aria-pressed={props.selected}>
+    <button
+      type="button"
+      className={cls}
+      onClick={props.onClick}
+      onPointerDown={props.onPointerDown}
+      data-drop={props.drop}
+      data-tile={tile.id}
+      disabled={!props.onClick && !props.drop}
+      aria-pressed={props.selected}
+    >
       {tile.joker ? (
         <>
           <span className="smiley">☺</span>

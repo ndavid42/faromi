@@ -70,10 +70,15 @@ input[type='text'], input:not([type]) {
 .rackwrap { display: flex; gap: 6px; align-items: flex-start; }
 /* A two-tier rack, like the real one: up to 11 tiles a row. */
 .rack {
-  display: grid; grid-template-columns: repeat(11, 48px); grid-auto-rows: 64px; gap: 10px 5px; padding: 8px;
-  border-radius: 10px; min-height: 154px; align-content: start;
-  background: linear-gradient(to bottom, #8a5a33 0, #6d4527 74px, #3e2614 74px, #3e2614 80px, #8a5a33 80px, #6d4527 100%);
+  --tw: 48px; --th: 64px; --cols: 11;
+  display: grid; grid-template-columns: repeat(var(--cols), var(--tw)); grid-auto-rows: var(--th); gap: 10px 5px; padding: 8px;
+  border-radius: 10px; min-height: calc(2 * var(--th) + 26px); align-content: start;
+  background: linear-gradient(to bottom, #8a5a33 0, #6d4527 calc(var(--th) + 10px), #3e2614 calc(var(--th) + 10px),
+    #3e2614 calc(var(--th) + 16px), #8a5a33 calc(var(--th) + 16px), #6d4527 100%);
 }
+.rack .tile { width: var(--tw); height: var(--th); }
+.rack .tile .num { font-size: calc(var(--tw) * 0.55); }
+.rack .tile .smiley { font-size: calc(var(--tw) * 0.62); }
 .sorticons { display: flex; flex-direction: column; gap: 6px; }
 button.icon { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.85); }
 button.icon.on { background: var(--accent); }
@@ -229,3 +234,52 @@ td.minus { color: #ffb0a8; font-weight: 700; }
 .clock.low { background: #b3261e; color: #fff; }
 .renamerow { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
 .renamerow input { margin: 0; width: 260px; }
+
+/* Drag and drop */
+.tile.draggable { touch-action: none; -webkit-user-select: none; user-select: none; }
+.tile.lifted { opacity: 0.35; }
+.dragghost {
+  position: fixed; z-index: 20; pointer-events: none; display: flex; gap: 3px;
+  transform: translate(-50%, -60%) rotate(-4deg); filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.5));
+}
+.dragging, .dragging * { cursor: grabbing !important; }
+.dragging .drop-ok { outline: 2px dashed rgba(242, 193, 78, 0.8); outline-offset: 2px; }
+.dragging .drop-over { outline: 3px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 18px 4px rgba(242, 193, 78, 0.6); }
+.dragging .ds.own.drop-ok .stack, .dragging .ds.own.drop-over .stack { border-radius: 8px; }
+
+/* Medium windows (tablets, phones on their side): the buttons go under the rack. */
+@media (max-width: 1100px) {
+  .minerow { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 8px; }
+  .minerow .rackwrap, .controls { grid-column: 1; }
+  .controls { width: 100%; max-width: 680px; }
+  .controls .foot { flex-direction: row; align-items: center; flex-wrap: wrap; }
+}
+/* Phones and narrow windows: everything stacks, the rack shrinks to fit the screen. */
+@media (max-width: 760px) {
+  .app { padding: 4px 6px 12px; }
+  .panel { padding: 8px; }
+  .minerow { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .minerow .rackwrap, .controls { grid-column: 1; }
+  .rackwrap { flex-direction: column; align-items: stretch; }
+  .sorticons { flex-direction: row; }
+  button.icon { width: 36px; height: 32px; }
+  .rack { --cols: 8; --tw: min(48px, calc((100vw - 75px) / 8)); --th: calc(var(--tw) * 1.33); gap: 8px 4px; padding: 6px; }
+  .felt { padding: 6px; gap: 6px; }
+  .felt .center { padding: 12px 70px; min-height: 170px; gap: 14px; }
+  .pile { min-width: 56px; }
+  .pile .label { max-width: 80px; }
+  .felt .ds.corner-tl, .felt .ds.corner-tr { top: 10px; }
+  .felt .ds.corner-bl, .felt .ds.corner-br { bottom: 10px; }
+  .felt .ds.corner-tl, .felt .ds.corner-bl { left: 12px; }
+  .felt .ds.corner-tr, .felt .ds.corner-br { right: 12px; }
+  .roundbar { gap: 4px 10px; font-size: 0.9rem; }
+  .log { font-size: 0.8rem; }
+  .meld .cells { flex-wrap: wrap; }
+  .felt .opponent { min-width: 0; }
+  .tile.small { width: 28px; height: 38px; }
+  .tile.small .num { font-size: 0.95rem; }
+  input[type='text'], input:not([type]), .nameinput, .renamerow input { width: 100%; max-width: 260px; }
+  .choice { flex-wrap: wrap; gap: 6px 12px; }
+  .choice > span { width: auto; flex: 1 0 100%; }
+  .rack .tile.selected { transform: translateY(-5px); }
+}
