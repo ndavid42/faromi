@@ -7,7 +7,7 @@ export function TileView(props: {
   /** Drawn this turn: marked so the player can find it. */
   fresh?: boolean;
   small?: boolean;
-  onClick?: () => void;
+  onClick?: (e?: React.MouseEvent) => void;
   /** For a joker in a meld: the tile it stands for. */
   standsFor?: { color: Color; value: number };
   /** Starts dragging this tile (rack tiles). */

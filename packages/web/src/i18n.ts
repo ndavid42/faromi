@@ -93,6 +93,13 @@ const T = {
   prototype: ['Prototípus', 'Prototype'],
   human: ['Ember', 'Human'],
   bot: ['gép', 'bot'],
+  unlaidTitle: ['Le nem rakott sorok', 'Melds not laid down'],
+  unlaidText: [
+    'Összeállítottál sorokat, de még nem raktad le őket. Ha most eldobsz, nem kerülnek az asztalra.',
+    'You made melds but have not laid them down yet. If you discard now, they stay off the table.',
+  ],
+  layThenDiscard: ['Lerakás, aztán eldobás', 'Lay down, then discard'],
+  discardAnyway: ['Eldobás lerakás nélkül', 'Discard without laying'],
   easy: ['könnyű', 'easy'],
   normal: ['normál', 'normal'],
   persona_kata: ['kezdő', 'beginner'],

@@ -320,7 +320,7 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
   }
 
   const seat = seatRef.current;
-  const names = lobby.seats.map((s, i) => (s.kind === 'bot' ? `${s.name} (${t('bot')})` : s.name || t('playerN', { n: i + 1 })));
+  const names = lobby.seats.map((s, i) => (s.kind === 'bot' ? s.name : s.name || t('playerN', { n: i + 1 })));
   const banner = status === 'lost' && <p className="error">{t('reconnecting')}</p>;
 
   if (!lobby.started || !view) {

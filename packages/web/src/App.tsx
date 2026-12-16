@@ -163,7 +163,7 @@ function SetupScreen(props: {
   const seatBots = bots.slice(0, count);
   const finalNames = names
     .slice(0, count)
-    .map((n, i) => (seatBots[i] ? `${personality(seatBots[i])!.name} (${t('bot')})` : n.trim() || t('playerN', { n: i + 1 })));
+    .map((n, i) => (seatBots[i] ? personality(seatBots[i])!.name : n.trim() || t('playerN', { n: i + 1 })));
   const hasHuman = seatBots.some((b) => b === null);
   const [mode, setMode] = useState<'local' | 'online'>(inviteCode() || loadOnline() ? 'online' : 'local');
 
