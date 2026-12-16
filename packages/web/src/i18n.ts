@@ -77,6 +77,8 @@ const T = {
   roundTotal: ['Forduló', 'Round'],
   matchTotal: ['Összesen', 'Total'],
   nextRound: ['Következő forduló', 'Next round'],
+  viewTable: ['Asztal megtekintése', 'View the table'],
+  showResults: ['Eredmények', 'Results'],
   matchOver: ['A römiparti véget ért', 'Match over'],
   place: ['{n}. hely', '{n}. place'],
   agreeEnd: ['Elakadt forduló befejezése', 'End a stuck round'],

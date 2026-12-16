@@ -160,6 +160,9 @@ button.icon.on { background: var(--accent); }
 .modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; z-index: 10; }
 .modal .panel { background: var(--felt-dark); max-width: 560px; width: 92%; }
 .scores { max-width: 760px; }
+.modal .panel.scores { max-width: 760px; position: relative; max-height: 92vh; overflow: auto; }
+.scores .closex { position: absolute; top: 8px; right: 8px; padding: 4px 10px; }
+.turnbanner.ended button { margin-top: 6px; }
 .scores table { border-collapse: collapse; width: 100%; margin: 12px 0; }
 .scores th, .scores td { padding: 6px 8px; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.15); }
 .scores th:first-child { text-align: left; }

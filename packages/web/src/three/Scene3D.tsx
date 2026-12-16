@@ -236,6 +236,9 @@ function Rack(props: { side: Side; material: Material; label: THREE.Texture; onT
 }
 
 // ---------- layout of melds in front of each player ----------
+// The four zones never overlap: top/bottom use |x| <= 20 and |z| >= 11,
+// left/right use |x| >= 21 and |z| <= 18. The centre (|x| < 20, |z| < 11)
+// holds the talon, the adulap and the discard stacks.
 
 interface Zone {
   origin: [number, number];
@@ -248,10 +251,10 @@ interface Zone {
   rot: number;
 }
 const ZONES: Record<Side, Zone> = {
-  bottom: { origin: [-23.5, 13], along: [1, 0], wrap: [0, 1], length: 47, step: TW + 0.12, rowStep: TD + 0.9, rot: 0 },
-  top: { origin: [-23.5, -13], along: [1, 0], wrap: [0, -1], length: 47, step: TW + 0.12, rowStep: TD + 0.9, rot: 0 },
-  left: { origin: [-22, -15], along: [0, 1], wrap: [-1, 0], length: 31, step: TW + 0.12, rowStep: TD + 0.9, rot: -Math.PI / 2 },
-  right: { origin: [22, 16], along: [0, -1], wrap: [1, 0], length: 31, step: TW + 0.12, rowStep: TD + 0.9, rot: Math.PI / 2 },
+  bottom: { origin: [-20, 11], along: [1, 0], wrap: [0, 1], length: 40, step: TW + 0.12, rowStep: TD + 0.9, rot: 0 },
+  top: { origin: [-20, -11], along: [1, 0], wrap: [0, -1], length: 40, step: TW + 0.12, rowStep: TD + 0.9, rot: 0 },
+  left: { origin: [-21, -18], along: [0, 1], wrap: [-1, 0], length: 36, step: TW + 0.12, rowStep: TD + 0.9, rot: -Math.PI / 2 },
+  right: { origin: [21, 18], along: [0, -1], wrap: [1, 0], length: 36, step: TW + 0.12, rowStep: TD + 0.9, rot: Math.PI / 2 },
 };
 
 interface Placed {
@@ -390,10 +393,10 @@ function Talon(props: { count: number; material: Material; can: boolean; onClick
 }
 
 const CORNER_POS: Record<Corner, [number, number, number]> = {
-  bl: [-17, 9, -Math.PI / 4],
-  br: [17, 9, Math.PI / 4],
-  tl: [-17, -9, Math.PI / 4],
-  tr: [17, -9, -Math.PI / 4],
+  bl: [-16.5, 6.8, -Math.PI / 4],
+  br: [16.5, 6.8, Math.PI / 4],
+  tl: [-16.5, -6.8, Math.PI / 4],
+  tr: [16.5, -6.8, -Math.PI / 4],
 };
 
 function DiscardStack(props: {
@@ -569,10 +572,10 @@ export function Scene3D(props: Scene3DProps) {
         position={[0, 0.01, ownZone.origin[1] + 9]}
         userData={{ drop: 'table' }}
       >
-        <planeGeometry args={[ownZone.length + 4, 18]} />
+        <planeGeometry args={[ownZone.length + 1, 18]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
-      <Halo w={ownZone.length + 4} d={18} position={[0, 0.015, ownZone.origin[1] + 9]} glow={props.glow('table')} />
+      <Halo w={ownZone.length + 1} d={18} position={[0, 0.015, ownZone.origin[1] + 9]} glow={props.glow('table')} />
       {seats.map((s) => {
         const side = props.sideOf(s);
         const onTurn = view.phase === 'play' && view.turn.seat === s;

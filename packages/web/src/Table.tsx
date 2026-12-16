@@ -119,6 +119,11 @@ export function Table(props: TableProps) {
   const [jokersLow, setJokersLow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [askEnd, setAskEnd] = useState(false);
+  const ended = view.phase === 'roundOver' || view.phase === 'matchOver';
+  // The result window opens on its own at the end of each round; closing it shows the final table.
+  const resultKey = `${view.round}-${view.phase}`;
+  const [resultHidden, setResultHidden] = useState<string | null>(null);
+  const showResult = ended && resultHidden !== resultKey;
   const [mode, setModeState] = useState<'2d' | '3d'>(() => (localStorage.getItem(VIEW_STORE) === '3d' ? '3d' : '2d'));
   const setMode = (m: '2d' | '3d') => {
     setModeState(m);
@@ -378,12 +383,6 @@ export function Table(props: TableProps) {
     return '';
   };
 
-  if (view.phase === 'roundOver' || view.phase === 'matchOver') {
-    return (
-      <Scores lang={lang} names={names} isBot={props.isBot} view={view} onNext={props.onNextRound} waitingFor={props.waitingFor} ratings={props.ratings ?? null} deadline={props.deadline ?? null} />
-    );
-  }
-
   const icon = (s: number) => <PlayerIcon bot={props.isBot(s)} title={props.isBot(s) ? t('bot') : t('human')} />;
   const dot = (s: number) =>
     props.connected && !props.isBot(s) ? <span className={`conn ${props.connected[s] ? 'on' : 'off'}`} title={props.connected[s] ? t('online') : t('offline')} /> : null;
@@ -479,7 +478,22 @@ export function Table(props: TableProps) {
   const iAgreed = view.agreesToEnd[seat];
   const agreed = names.filter((_, i) => view.agreesToEnd[i]);
 
-  const bannerEl = (
+  const lastResult = view.roundResults[view.roundResults.length - 1];
+  const bannerEl = ended ? (
+    <div className="turnbanner ended">
+      <div className="turnname">
+        {view.phase === 'matchOver' ? t('matchOver') : t('roundOver')}
+      </div>
+      {lastResult && (
+        <div className="turnhint">
+          {lastResult.winner !== null ? t('won', { name: names[lastResult.winner]!, type: winName(lang, lastResult.winType!) }) : t('noWinner')}
+        </div>
+      )}
+      <button className="primary" onClick={() => setResultHidden(null)}>
+        {t('showResults')}
+      </button>
+    </div>
+  ) : (
           <div className={`turnbanner ${myTurn ? 'mine' : ''}`}>
             <div className="turnname">
               {icon(game.turn.seat)}
@@ -568,13 +582,13 @@ export function Table(props: TableProps) {
       <section className={`felt n${n}`}>
         {others.map((s) => {
           const box = (
-          <div key={s} className={`opponent side-${sideOf(s)} ${game.turn.seat === s ? 'onturn' : ''}`}>
+          <div key={s} className={`opponent side-${sideOf(s)} ${!ended && game.turn.seat === s ? 'onturn' : ''}`}>
             <div className="who">
               {dot(s)}
               {icon(s)}
               <strong>{names[s]}</strong>
               {s === game.dealer && <span className="tag">{t('dealer')}</span>}
-              {game.turn.seat === s && <span className="tag turn">{t('onTurn')}</span>}
+              {!ended && game.turn.seat === s && <span className="tag turn">{t('onTurn')}</span>}
               {stolenPts(s) > 0 && <span className="muted">{t('stolen', { n: stolenPts(s) })}</span>}
             </div>
             <div className="melds">
@@ -720,7 +734,7 @@ export function Table(props: TableProps) {
                 <button className="ghost viewtoggle" title={t('viewToggle')} onClick={() => setMode(mode === '3d' ? '2d' : '3d')}>
                   {mode === '3d' ? '2D' : '3D'}
                 </button>
-                {iAgreed && !props.agreeAll ? (
+                {ended ? null : iAgreed && !props.agreeAll ? (
                   <button className="ghost endround" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
                     {t('withdrawAgree')}
                   </button>
@@ -735,6 +749,21 @@ export function Table(props: TableProps) {
         </div>
       </section>
 
+      {showResult && (
+        <div className="modal">
+          <Scores
+            lang={lang}
+            names={names}
+            isBot={props.isBot}
+            view={view}
+            onNext={props.onNextRound}
+            onClose={() => setResultHidden(resultKey)}
+            waitingFor={props.waitingFor}
+            ratings={props.ratings ?? null}
+            deadline={props.deadline ?? null}
+          />
+        </div>
+      )}
       {askEnd && (
         <div className="modal">
           <div className="panel">
@@ -931,6 +960,7 @@ function Scores(props: {
   isBot: (seat: number) => boolean;
   view: PlayerView;
   onNext: () => void;
+  onClose: () => void;
   waitingFor?: string[];
   ratings: RatingChange[] | null;
   deadline: number | null;
@@ -940,7 +970,10 @@ function Scores(props: {
   const last = game.roundResults[game.roundResults.length - 1]!;
   const over = game.phase === 'matchOver';
   return (
-    <main className="scores panel">
+    <div className="scores panel">
+      <button className="ghost closex" onClick={props.onClose} title={t('viewTable')} aria-label={t('viewTable')}>
+        ✕
+      </button>
       <h1>{over ? t('matchOver') : t('roundOver')}</h1>
       <p>
         {t('round', { n: game.round })}:{' '}
@@ -999,16 +1032,20 @@ function Scores(props: {
             </li>
           ))}
         </ul>
-      ) : (
-        <div className="actions">
+      ) : null}
+      <div className="actions">
+        {!over && (
           <button className="primary big" disabled={!!props.waitingFor} onClick={props.onNext}>
             {t('nextRound')}
           </button>
-          {props.waitingFor && <span className="muted">{t('waitingFor', { names: props.waitingFor.join(', ') })}</span>}
-          {props.deadline && <Countdown deadline={props.deadline} lang={lang} />}
-        </div>
-      )}
-    </main>
+        )}
+        <button className="ghost" onClick={props.onClose}>
+          {t('viewTable')}
+        </button>
+        {!over && props.waitingFor && <span className="muted">{t('waitingFor', { names: props.waitingFor.join(', ') })}</span>}
+        {!over && props.deadline && <Countdown deadline={props.deadline} lang={lang} />}
+      </div>
+    </div>
   );
 }
 
