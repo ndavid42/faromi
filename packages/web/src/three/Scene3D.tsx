@@ -2,7 +2,7 @@ import { Canvas, type ThreeEvent, useThree } from '@react-three/fiber';
 import { type MutableRefObject, type ReactNode, useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import type { Color, Meld, PlayerView, Tile } from '@faromi/engine';
-import { type ClothKind, type Material, type RackKind, backTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
+import { type ClothKind, type Material, type RackKind, backTexture, chipTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
 
 /**
  * The table in 3D, seen from the player's own seat. The player's own rack stays a flat panel under
@@ -21,6 +21,8 @@ export interface Scene3DProps {
   cloth: ClothKind;
   rack: RackKind;
   fourth: 'green' | 'black';
+  /** The chip over a robbed meld, e.g. "30 pont · rabolt". */
+  robbedTag: (points: number) => string;
   names: string[];
   isBot: (seat: number) => boolean;
   sideOf: (seat: number) => Side;
@@ -316,7 +318,7 @@ function layoutMelds(melds: Meld[], side: Side): Placed[] {
   return out;
 }
 
-function MeldGroup(props: { placed: Placed; material: Material; glow: (key: string) => Glow; onClick?: () => void; onJoker?: (id: number) => void; inert: boolean }) {
+function MeldGroup(props: { placed: Placed; material: Material; glow: (key: string) => Glow; onClick?: () => void; onJoker?: (id: number) => void; inert: boolean; tag?: string | null }) {
   const { placed, material } = props;
   const key = `meld:${placed.meld.id}`;
   const h = thickness(material);
@@ -357,6 +359,11 @@ function MeldGroup(props: { placed: Placed; material: Material; glow: (key: stri
           </group>
         );
       })}
+      {props.tag && (
+        <sprite position={[placed.box.x, h + 2.2, placed.box.z - placed.box.d / 2 + 0.6]} scale={[7, 1.75, 1]} renderOrder={3}>
+          <spriteMaterial map={chipTexture(props.tag)} transparent depthTest={false} depthWrite={false} toneMapped={false} />
+        </sprite>
+      )}
       {props.inert && (
         <mesh position={[placed.box.x, h + 0.05, placed.box.z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
           <planeGeometry args={[placed.box.w - 0.6, placed.box.d - 0.6]} />
@@ -617,6 +624,7 @@ export function Scene3D(props: Scene3DProps) {
                 onClick={props.meldClick(p.meld)}
                 onJoker={props.onJoker ? (id) => props.onJoker!(p.meld, id) : undefined}
                 inert={props.inert(p.meld)}
+                tag={p.meld.robbed ? props.robbedTag(p.meld.ownerPoints) : null}
               />
             ))}
             <DiscardStack

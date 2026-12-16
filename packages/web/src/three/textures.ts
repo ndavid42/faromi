@@ -250,6 +250,25 @@ export function tableTexture(cloth: ClothKind): THREE.Texture {
   return t;
 }
 
+/** A small chip over a robbed meld: what it scores for its owner. */
+export function chipTexture(text: string): THREE.Texture {
+  const key = `chip|${text}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const [c, ctx] = canvas(384, 96);
+  ctx.fillStyle = 'rgba(120, 30, 30, 0.88)';
+  roundRect(ctx, 4, 4, 376, 88, 40);
+  ctx.fill();
+  ctx.fillStyle = '#fff4e0';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 46px "Segoe UI", Roboto, Arial, sans-serif';
+  ctx.fillText(text, 192, 50, 350);
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
+
 /** A name label lying on the table. */
 export function labelTexture(text: string, sub: string, highlight: boolean, bot: boolean): THREE.Texture {
   const key = `label|${text}|${sub}|${highlight}|${bot}`;

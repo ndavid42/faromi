@@ -23,6 +23,8 @@ interface MeldBase {
    * must not gain points from being robbed. Adding to one's own meld raises it.
    */
   ownerPoints: number;
+  /** Robbed at least once this round (shown in the UI, so a score below the tiles' sum is explained). */
+  robbed?: boolean;
 }
 
 export interface RunMeld extends MeldBase {

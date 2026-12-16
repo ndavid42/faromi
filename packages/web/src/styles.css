@@ -419,3 +419,4 @@ button.viewtoggle { font-weight: 800; min-width: 48px; }
 .rtable { border-collapse: collapse; margin: 8px 0; }
 .rtable th, .rtable td { padding: 5px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); text-align: left; }
 .tb-buttons .rulesbtn { order: 1; }
+.robbedtag { background: rgba(160, 40, 40, 0.85); color: #fff4e0; border-radius: 8px; padding: 0 6px; font-size: 0.75rem; font-weight: 700; cursor: help; }

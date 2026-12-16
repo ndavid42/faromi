@@ -537,6 +537,7 @@ export function Table(props: TableProps) {
             cloth={clothOf(look)}
             rack={rackOf(look)}
             fourth={look.fourth}
+            robbedTag={(n) => t('robbedTag', { n })}
             names={names}
             isBot={props.isBot}
             sideOf={(s) => sideOf(s) as Side}
@@ -587,6 +588,8 @@ export function Table(props: TableProps) {
             <div className="melds">
               {meldsOf(s).map((m) => (
                 <MeldView
+                  robbedLabel={t('robbedShort')}
+                  robbedText={t('robbedExplain')}
                   key={m.id}
                   meld={m}
                   onJoker={canRob ? (j) => swapJoker(m, j) : undefined}
@@ -658,6 +661,8 @@ export function Table(props: TableProps) {
           <div className="melds">
             {meldsOf(seat).map((m) => (
               <MeldView
+                robbedLabel={t('robbedShort')}
+                robbedText={t('robbedExplain')}
                 key={m.id}
                 meld={m}
                 onJoker={canRob ? (j) => swapJoker(m, j) : undefined}
@@ -913,6 +918,9 @@ function MeldView(props: {
   onClick?: () => void;
   /** Nothing can be done with it now (shown faded). */
   inert?: boolean;
+  /** Shown on robbed melds: a short tag and its explanation. */
+  robbedLabel?: string;
+  robbedText?: string;
 }) {
   const { meld } = props;
   const jokerDrop = (id: number) => (props.drop ? `joker:${meld.id}:${id}` : undefined);
@@ -958,6 +966,11 @@ function MeldView(props: {
       <div className="cells">{items}</div>
       <div className="meldfoot">
         <span className="muted">{meld.ownerPoints}</span>
+        {meld.robbed && props.robbedText && (
+          <span className="robbedtag" title={props.robbedText}>
+            {props.robbedLabel}
+          </span>
+        )}
       </div>
     </div>
   );

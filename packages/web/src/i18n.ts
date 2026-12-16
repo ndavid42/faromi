@@ -65,6 +65,12 @@ const T = {
   staged: ['Lerakásra vár', 'Ready to lay'],
   yourMelds: ['Sorok', 'Melds'],
   stolen: ['Rabolt: {n} pont', 'Stolen: {n} points'],
+  robbedTag: ['{n} pont · rabolt', '{n} pts · robbed'],
+  robbedShort: ['rabolt', 'robbed'],
+  robbedExplain: [
+    'Ezt a sort kirabolták. A tulajdonosa a rablás előtti értékét kapja, akkor is, ha a lapok most többet érnek.',
+    'This meld was robbed. Its owner scores its value from before the robbery, even if the tiles now add up to more.',
+  ],
   pendingJoker: ['Kicserélt dzsóker: azonnal fel kell használni', 'Swapped joker: use it now'],
   dragHint: [
     'Húzd a lapokat: a saját dobott lapjaidra (eldobás), egy sorra (hozzáadás vagy rablás), dzsókerre (csere) vagy a saját asztaladra (új sor). Kijelölt lapokat együtt is húzhatsz.',

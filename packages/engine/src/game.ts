@@ -555,6 +555,7 @@ function rob(state: GameState, seat: number, meldId: number, add: CellSpec, take
     meld.cells.sort((a, b) => a.pos - b.pos);
     for (const c of taken) player.stolen.push({ tile: c.tile, points: positionPoints(c.pos) });
     player.substitutePoints += x - sum;
+    meld.robbed = true;
     return;
   }
 
@@ -586,6 +587,7 @@ function rob(state: GameState, seat: number, meldId: number, add: CellSpec, take
   meld.cells = meld.cells.filter((c) => c !== takenCell);
   player.stolen.push({ tile: takenCell.tile, points: x });
   meld.cells.push({ tile, color });
+  meld.robbed = true;
 }
 
 /** Robbing and joker swaps start in the cycle after the player's first meld. */
