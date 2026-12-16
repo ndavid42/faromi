@@ -4,7 +4,7 @@
 
 **Play it:** [faromi.ndavid.eu](https://faromi.ndavid.eu)
 
-![A round of Farömi against three bots](docs/images/game.webp)
+![A round of Farömi in the 3D view, with wooden tiles and racks](docs/images/game-3d.webp)
 
 Farömi began as a board game I made by hand: a wooden set of 108 tiles and plywood racks, built
 for the rummy variant my family plays. This project turns that table game into a videogame
@@ -29,13 +29,21 @@ that follows our house rules exactly, with online play, computer opponents and a
 - **Accounts and ELO ranking.** Sign in with Google or an emailed code to play ranked matches with
   a turn clock, a pairwise ELO rating, a leaderboard and a match history. Guests can always play
   casual games.
-- **Hot-seat play** on one device, with drag-and-drop tiles, one-tap sorting and an undo for the
-  current turn.
+- **A 3D table,** modelled on my wooden set and racks: the talon in stacks, the discard piles in
+  the corners, everyone's melds in front of them. Switch between 3D and a flat 2D view at any time.
+- **Drag and drop.** Drag tiles from your rack, or straight from a discard pile, onto melds, jokers,
+  your own table or your discard pile. Only the places a tile fits light up. Robbing is automatic:
+  you always get the most points the added tile allows.
+- **Hot-seat play** on one device, with one-tap sorting and an undo for the current turn.
 - **Hungarian first, English too.** The game speaks Hungarian by default, with an English switch.
-- **Wood or plastic tiles,** modelled on the real sets.
-- **Coming next:** a 3D table view.
+- **Your own look.** Wood or plastic tiles, a green or black fourth colour, and a choice of
+  tablecloth and rack colours, all changeable mid-game. Each player sees their own choice.
+- **Coming next:** a harder AI level.
 
-<img src="docs/images/setup-hu.webp" alt="The new-game screen in Hungarian: players, bots and rule settings" width="60%">
+<p>
+  <img src="docs/images/game.webp" alt="The same game in the flat 2D view" width="49%">
+  <img src="docs/images/setup-hu.webp" alt="The new-game screen in Hungarian: players and bots, rule settings and the look of the table" width="49%">
+</p>
 
 ## How the game works, briefly
 
@@ -53,7 +61,7 @@ minus what is left in their hand.
 | --- | --- |
 | Rules engine | TypeScript, no dependencies; deterministic, so a game replays exactly from its seed and moves |
 | AI | TypeScript; a meld search plus rule-based personalities |
-| Web client | React 19, Vite, a single self-contained HTML page |
+| Web client | React 19, Vite, a single self-contained HTML page; the 3D view in three.js with React Three Fiber, all textures drawn in code |
 | Server | Node.js 22, `ws` WebSockets, SQLite (`node:sqlite`) for accounts and ratings, bundled with esbuild |
 | Tests | Vitest: rules, bot-vs-bot matches, server and account tests |
 | Hosting | A Raspberry Pi 400 at home, behind a Cloudflare Tunnel |
