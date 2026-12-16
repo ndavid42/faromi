@@ -350,7 +350,19 @@ td.minus { color: #ffb0a8; font-weight: 700; }
 .topbar.ingame .slot-info { max-width: 270px; }
 .topbar.ingame .tb-left { grid-template-columns: minmax(150px, auto) minmax(140px, 1fr); }
 .scorelist .score { white-space: nowrap; }
-.topbar.ingame .tb-buttons { flex-direction: column; align-items: flex-end; }
+.topbar.ingame .tb-buttons { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; max-width: 380px; }
 @media (max-width: 760px) {
   .topbar.ingame .tb-buttons { flex-direction: row; align-items: center; }
+}
+
+/* 3D view */
+.scene3d { position: relative; height: max(380px, calc(100vh - 330px)); margin: 6px 0; border-radius: 16px; overflow: hidden; background: #1a1412; touch-action: none; }
+.scene3d canvas { display: block; }
+.scene3d .overlay { position: absolute; bottom: 10px; left: 10px; pointer-events: none; }
+.scene3d .turnbanner { background: rgba(0, 0, 0, 0.55); }
+.scene3d .turnbanner.mine { background: var(--accent); }
+.staged3d { justify-content: center; align-items: center; margin-bottom: 8px; }
+button.viewtoggle { font-weight: 800; min-width: 48px; }
+@media (max-width: 760px) {
+  .scene3d { height: 62vh; min-height: 320px; }
 }

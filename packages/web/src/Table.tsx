@@ -22,9 +22,12 @@ import {
 import { type Key, type Lang, colorName, requirement, tr, translateError, winName } from './i18n';
 import { PlayerIcon } from './Icons';
 import { Slot } from './Slots';
+import { type Corner, type Glow, Scene3D, type Side } from './three/Scene3D';
 import { TileView } from './TileView';
 
 export type SortMode = 'color' | 'number';
+
+const VIEW_STORE = 'faromi-view';
 
 /** A tile being dragged from the rack: where the pointer is, and the drop target under it. */
 interface DragState {
@@ -114,6 +117,16 @@ export function Table(props: TableProps) {
   const [jokersLow, setJokersLow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [askEnd, setAskEnd] = useState(false);
+  const [mode, setModeState] = useState<'2d' | '3d'>(() => (localStorage.getItem(VIEW_STORE) === '3d' ? '3d' : '2d'));
+  const setMode = (m: '2d' | '3d') => {
+    setModeState(m);
+    try {
+      localStorage.setItem(VIEW_STORE, m);
+    } catch {
+      /* storage not available */
+    }
+  };
+  const pick3d = useRef<((x: number, y: number) => string[]) | null>(null);
   /** A discard waiting while staged melds are not laid down yet. */
   const [askDiscard, setAskDiscard] = useState<Tile | null>(null);
   const colors = gameColors(view.settings);
@@ -265,7 +278,9 @@ export function Table(props: TableProps) {
     const ids = selected.includes(id) ? selected.filter((x) => pool.some((p) => p.id === x)) : [id];
     press.current = { id, x: e.clientX, y: e.clientY, ids: null };
     const targetAt = (x: number, y: number) => {
-      const el = document.elementFromPoint(x, y)?.closest('[data-drop]');
+      const hit = document.elementFromPoint(x, y);
+      if (hit?.closest('.scene3d canvas') && pick3d.current) return pick3d.current(x, y).find((k) => canDropRef.current(k, ids)) ?? null;
+      const el = hit?.closest('[data-drop]');
       const key = el?.getAttribute('data-drop') ?? null;
       return key && canDropRef.current(key, ids) ? key : null;
     };
@@ -427,9 +442,88 @@ export function Table(props: TableProps) {
   const iAgreed = view.agreesToEnd[seat];
   const agreed = names.filter((_, i) => view.agreesToEnd[i]);
 
+  const bannerEl = (
+          <div className={`turnbanner ${myTurn ? 'mine' : ''}`}>
+            <div className="turnname">
+              {icon(game.turn.seat)}
+              {myTurn ? t('yourTurn') : t('turnOf', { name: names[game.turn.seat]! })}
+            </div>
+            {props.isBot(game.turn.seat) && !myTurn && <div className="turnhint">{t('thinking', { name: names[game.turn.seat]! })}</div>}
+            {myTurn && opening && <div className="turnhint">{t('openingHint')}</div>}
+            {myTurn && !opening && game.turn.cycle === 1 && <div className="turnhint">{t('firstCycleHint')}</div>}
+          </div>
+  );
+  const stagedEl = (
+    <>
+            {staged.map((spec, i) => (
+              <div key={`s${i}`} className="meld staged">
+                <span className="tag">{t('staged')}</span>
+                {specTiles(spec, pool).map((x, j) => (
+                  <TileView key={j} tile={x} small />
+                ))}
+              </div>
+            ))}
+            {staged.length > 0 && (
+              <div className="stagedctl">
+                <button className="primary" disabled={!canPlay} onClick={() => void layStaged()} title={t('layMelds')}>
+                  ✔ {t('layMelds')}
+                </button>
+                <button className="ghost" onClick={() => setStaged([])} title={t('cancel')} aria-label={t('cancel')}>
+                  ✕
+                </button>
+              </div>
+            )}
+    </>
+  );
+  const receivedEl = received.length > 0 && game.turn.cycle === 1 && (
+    <div className="received">
+      {t('received')} {received.map((x) => <TileView key={x.id} tile={x} small />)}
+    </div>
+  );
+  const glow3d = (key: string): Glow => {
+    const c = dropCls(key);
+    return c.includes('drop-over') ? 'over' : c.includes('drop-ok') ? 'ok' : '';
+  };
+
   return (
     <main className={`game ${drag ? 'dragging' : ''}`}>
       {header}
+      {mode === '3d' ? (
+        <section className="scene3d">
+          <Scene3D
+            view={view}
+            material={view.settings.material === 'wood' ? 'wood' : 'plastic'}
+            names={names}
+            isBot={props.isBot}
+            sideOf={(s) => sideOf(s) as Side}
+            cornerOf={(s) => cornerOf(s) as Corner}
+            subtitle={(s) =>
+              [s === game.dealer ? t('dealer') : '', stolenPts(s) > 0 ? t('stolen', { n: stolenPts(s) }) : ''].filter(Boolean).join(' · ')
+            }
+            canTakeDs={(s) => {
+              const top = game.discards[s]!.top;
+              return !!top && canDraw && (s === right ? canMainDraw : s !== seat && !game.turn.oppositeDraws.includes(s));
+            }}
+            onTakeDs={(s) => void act(s === right ? { type: 'draw', source: 'right' } : { type: 'drawOpposite', ds: s })}
+            canMainDraw={canMainDraw}
+            onTalon={() => void act({ type: 'draw', source: 'talon' })}
+            canTakeAdulap={canTakeAdulap}
+            onAdulap={() => void act({ type: 'takeFaceUp' })}
+            glow={glow3d}
+            meldClick={(m) =>
+              selected.length > 0 && canDrop(`meld:${m.id}`, selected) ? () => void (m.owner === seat ? extend(m) : startRob(m)) : undefined
+            }
+            onJoker={canRob ? (m, j) => void swapJoker(m, j) : undefined}
+            inert={(m) =>
+              m.owner === seat
+                ? canPlay && !addable(m) && !(canRob && m.cells.some((c) => c.tile.joker))
+                : canRob && !robbable(m) && !m.cells.some((c) => c.tile.joker)
+            }
+            pickRef={pick3d}
+          />
+          <div className="overlay">{bannerEl}</div>
+        </section>
+      ) : (
       <section className={`felt n${n}`}>
         {others.map((s) => {
           const box = (
@@ -491,15 +585,7 @@ export function Table(props: TableProps) {
             <div className="label">{t('adulap')}</div>
           </div>
           </div>
-          <div className={`turnbanner ${myTurn ? 'mine' : ''}`}>
-            <div className="turnname">
-              {icon(game.turn.seat)}
-              {myTurn ? t('yourTurn') : t('turnOf', { name: names[game.turn.seat]! })}
-            </div>
-            {props.isBot(game.turn.seat) && !myTurn && <div className="turnhint">{t('thinking', { name: names[game.turn.seat]! })}</div>}
-            {myTurn && opening && <div className="turnhint">{t('openingHint')}</div>}
-            {myTurn && !opening && game.turn.cycle === 1 && <div className="turnhint">{t('firstCycleHint')}</div>}
-          </div>
+          {bannerEl}
         </div>
         <div className={`opponent side-bottom ${myTurn ? 'onturn' : ''} ${dropCls('table')}`} data-drop="table">
           <div className="who">
@@ -509,11 +595,7 @@ export function Table(props: TableProps) {
             {myTurn && <span className="tag turn">{t('onTurn')}</span>}
             {stolenPts(seat) > 0 && <span className="muted">{t('stolen', { n: stolenPts(seat) })}</span>}
           </div>
-          {received.length > 0 && game.turn.cycle === 1 && (
-            <div className="received">
-              {t('received')} {received.map((x) => <TileView key={x.id} tile={x} small />)}
-            </div>
-          )}
+          {receivedEl}
           <div className="melds">
             {meldsOf(seat).map((m) => (
               <MeldView
@@ -526,29 +608,19 @@ export function Table(props: TableProps) {
                 inert={canPlay && !addable(m) && !(canRob && m.cells.some((c) => c.tile.joker))}
               />
             ))}
-            {staged.map((spec, i) => (
-              <div key={`s${i}`} className="meld staged">
-                <span className="tag">{t('staged')}</span>
-                {specTiles(spec, pool).map((x, j) => (
-                  <TileView key={j} tile={x} small />
-                ))}
-              </div>
-            ))}
-            {staged.length > 0 && (
-              <div className="stagedctl">
-                <button className="primary" disabled={!canPlay} onClick={() => void layStaged()} title={t('layMelds')}>
-                  ✔ {t('layMelds')}
-                </button>
-                <button className="ghost" onClick={() => setStaged([])} title={t('cancel')} aria-label={t('cancel')}>
-                  ✕
-                </button>
-              </div>
-            )}
+            {stagedEl}
           </div>
         </div>
       </section>
+      )}
 
       <section className="mine panel">
+        {mode === '3d' && (receivedEl || staged.length > 0) && (
+          <div className="melds staged3d">
+            {receivedEl}
+            {stagedEl}
+          </div>
+        )}
         {pending && myTurn && (
           <div className="pendingJoker">
             <span>{t('pendingJoker')}</span>
@@ -593,6 +665,9 @@ export function Table(props: TableProps) {
               <span className="muted small">{t('dragHint')}</span>
               {agreed.length > 0 && !props.agreeAll && <span className="hint small">{t('agreedSoFar', { names: agreed.join(', ') })}</span>}
               <Slot to="actions">
+                <button className="ghost viewtoggle" title={t('viewToggle')} onClick={() => setMode(mode === '3d' ? '2d' : '3d')}>
+                  {mode === '3d' ? '2D' : '3D'}
+                </button>
                 {iAgreed && !props.agreeAll ? (
                   <button className="ghost" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
                     {t('withdrawAgree')}

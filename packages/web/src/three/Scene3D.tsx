@@ -1,0 +1,581 @@
+import { Canvas, type ThreeEvent, useThree } from '@react-three/fiber';
+import { type MutableRefObject, type ReactNode, useEffect, useMemo, useState } from 'react';
+import * as THREE from 'three';
+import type { Color, Meld, PlayerView, Tile } from '@faromi/engine';
+import { type Material, backTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
+
+/**
+ * The table in 3D, seen from the player's own seat. The player's own rack stays a flat panel under
+ * the scene; everything on the table is here: the others' racks, all melds, the talon, the adulap
+ * and the discard stacks. Drop targets carry their key in userData.drop, like data-drop in 2D.
+ */
+
+export type Side = 'bottom' | 'left' | 'top' | 'right';
+export type Corner = 'bl' | 'tl' | 'tr' | 'br';
+/** Highlight of a target: '' none, 'can' may be used, 'ok' a dragged tile fits, 'over' it will drop here. */
+export type Glow = '' | 'can' | 'ok' | 'over';
+
+export interface Scene3DProps {
+  view: PlayerView;
+  material: Material;
+  names: string[];
+  isBot: (seat: number) => boolean;
+  sideOf: (seat: number) => Side;
+  cornerOf: (seat: number) => Corner;
+  /** Text under a player's name (dealer, stolen points). */
+  subtitle: (seat: number) => string;
+  canTakeDs: (seat: number) => boolean;
+  onTakeDs: (seat: number) => void;
+  canMainDraw: boolean;
+  onTalon: () => void;
+  canTakeAdulap: boolean;
+  onAdulap: () => void;
+  /** Drop-target state of a key ("discard", "table", "meld:1", "joker:1:5"). */
+  glow: (key: string) => Glow;
+  /** Click on a meld with tiles selected: add or rob. */
+  meldClick: (meld: Meld) => (() => void) | undefined;
+  onJoker?: (meld: Meld, jokerId: number) => void;
+  inert: (meld: Meld) => boolean;
+  /** Filled by the scene: drop keys under a screen point, nearest first. */
+  pickRef: MutableRefObject<((x: number, y: number) => string[]) | null>;
+}
+
+const TW = 3;
+const TD = 4;
+const ACCENT = '#f2c14e';
+
+// ---------- shared geometry and materials ----------
+
+function roundedRect(w: number, h: number, r: number): THREE.Shape {
+  const s = new THREE.Shape();
+  const x = -w / 2;
+  const y = -h / 2;
+  s.moveTo(x + r, y);
+  s.lineTo(x + w - r, y);
+  s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r);
+  s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h);
+  s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r);
+  s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+const geoCache = new Map<string, THREE.BufferGeometry>();
+function tileGeometry(h: number): THREE.BufferGeometry {
+  const key = `tile${h}`;
+  let g = geoCache.get(key);
+  if (!g) {
+    const bevel = 0.07;
+    g = new THREE.ExtrudeGeometry(roundedRect(TW - 2 * bevel, TD - 2 * bevel, 0.32), {
+      depth: h - 2 * bevel,
+      bevelEnabled: true,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 2,
+      curveSegments: 5,
+    });
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, bevel, 0);
+    geoCache.set(key, g);
+  }
+  return g;
+}
+function faceGeometry(): THREE.BufferGeometry {
+  let g = geoCache.get('face');
+  if (!g) {
+    g = new THREE.ShapeGeometry(roundedRect(TW - 0.12, TD - 0.12, 0.28));
+    // ShapeGeometry UVs are in shape units: map them to 0..1.
+    const uv = g.attributes.uv!;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) + (TW - 0.12) / 2) / (TW - 0.12), (uv.getY(i) + (TD - 0.12) / 2) / (TD - 0.12));
+    g.rotateX(-Math.PI / 2);
+    geoCache.set('face', g);
+  }
+  return g;
+}
+
+const matCache = new Map<string, THREE.Material>();
+function cached<T extends THREE.Material>(key: string, make: () => T): T {
+  let m = matCache.get(key) as T | undefined;
+  if (!m) {
+    m = make();
+    matCache.set(key, m);
+  }
+  return m;
+}
+const bodyMaterial = (material: Material) =>
+  cached(`body${material}`, () =>
+    material === 'plastic'
+      ? new THREE.MeshStandardMaterial({ color: '#efe6cc', roughness: 0.38 })
+      : new THREE.MeshStandardMaterial({ color: '#ffffff', map: edgeTexture('wood'), roughness: 0.7 }),
+  );
+const backMaterial = (material: Material) => cached(`back${material}`, () => new THREE.MeshStandardMaterial({ map: backTexture(material), roughness: material === 'plastic' ? 0.4 : 0.75 }));
+const faceMaterial = (material: Material, tile: Tile, standsFor?: { color: Color; value: number }) => {
+  const tex = faceTexture(material, tile, standsFor);
+  return cached(`face${tex.uuid}`, () => new THREE.MeshStandardMaterial({ map: tex, roughness: material === 'plastic' ? 0.35 : 0.7 }));
+};
+const thickness = (material: Material) => (material === 'plastic' ? 0.75 : 0.6);
+
+// ---------- pieces ----------
+
+/** One tile lying on the table, face up (or down). Its top is at y = thickness. */
+function TileMesh(props: {
+  tile?: Tile;
+  material: Material;
+  position?: [number, number, number];
+  rotationY?: number;
+  faceDown?: boolean;
+  standsFor?: { color: Color; value: number };
+  drop?: string;
+  onClick?: (e: ThreeEvent<MouseEvent>) => void;
+}) {
+  const h = thickness(props.material);
+  return (
+    <group position={props.position} rotation={[0, props.rotationY ?? 0, 0]} userData={props.drop ? { drop: props.drop } : {}} onClick={props.onClick}>
+      <mesh geometry={tileGeometry(h)} material={[props.faceDown ? backMaterial(props.material) : bodyMaterial(props.material), bodyMaterial(props.material)]} castShadow receiveShadow />
+      {!props.faceDown && props.tile && (
+        <mesh geometry={faceGeometry()} material={faceMaterial(props.material, props.tile, props.standsFor)} position={[0, h + 0.004, 0]} />
+      )}
+    </group>
+  );
+}
+
+/** A soft rounded glow lying on the table under something that can be used or dropped on. */
+function Halo(props: { w: number; d: number; position: [number, number, number]; rotationY?: number; glow: Glow; strong?: boolean }) {
+  const geo = useMemo(() => {
+    const g = new THREE.ShapeGeometry(roundedRect(props.w, props.d, Math.min(1.2, props.w / 4)));
+    g.rotateX(-Math.PI / 2);
+    return g;
+  }, [props.w, props.d]);
+  if (!props.glow) return null;
+  const opacity = props.glow === 'over' ? 0.85 : props.glow === 'ok' ? 0.45 : props.strong ? 0.3 : 0.2;
+  return (
+    <mesh geometry={geo} position={props.position} rotation={[0, props.rotationY ?? 0, 0]} renderOrder={1}>
+      <meshBasicMaterial color={ACCENT} transparent opacity={opacity} depthWrite={false} />
+    </mesh>
+  );
+}
+
+/** Highlights under the pointer: piles light up a little when they can be used, more under the mouse. */
+function useHover(): [boolean, { onPointerOver: (e: ThreeEvent<PointerEvent>) => void; onPointerOut: () => void }] {
+  const [hover, setHover] = useState(false);
+  return [
+    hover,
+    {
+      onPointerOver: (e) => {
+        e.stopPropagation();
+        setHover(true);
+      },
+      onPointerOut: () => setHover(false),
+    },
+  ];
+}
+
+const SIDE_ROT: Record<Side, number> = { bottom: 0, top: Math.PI, left: -Math.PI / 2, right: Math.PI / 2 };
+const RACK_POS: Record<Side, [number, number]> = { bottom: [0, 36], top: [0, -30], left: [-47, 0], right: [47, 0] };
+
+/** A rack seen from the table: plank leaning away from its owner, two triangular feet, a ledge. */
+function Rack(props: { side: Side; material: Material; label: THREE.Texture; onTurn: boolean }) {
+  const [x, z] = RACK_POS[props.side];
+  const len = props.side === 'left' || props.side === 'right' ? 38 : 44;
+  const wood = props.material === 'wood';
+  const plank = cached(`plank${props.material}`, () => new THREE.MeshStandardMaterial({ map: rackTexture(props.material), roughness: wood ? 0.75 : 0.5 }));
+  const foot = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.lineTo(5, 0);
+    s.lineTo(0, 5);
+    s.lineTo(0, 0);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.9, bevelEnabled: false });
+    g.rotateY(Math.PI / 2);
+    return g;
+  }, []);
+  const footMat = cached(`foot${props.material}`, () =>
+    wood ? new THREE.MeshStandardMaterial({ map: backTexture('wood'), roughness: 0.8 }) : new THREE.MeshStandardMaterial({ color: '#16181b', roughness: 0.5 }),
+  );
+  const tilt = -0.32;
+  return (
+    <group position={[x, 0, z]} rotation={[0, SIDE_ROT[props.side], 0]}>
+      <Halo w={len + 4} d={7} position={[0, 0.02, -1.2]} glow={props.onTurn ? 'can' : ''} strong />
+      <group rotation={[tilt, 0, 0]}>
+        <mesh position={[0, 3.4, 0]} material={plank} castShadow receiveShadow>
+          <boxGeometry args={[len, 6.8, 0.6]} />
+        </mesh>
+        <mesh position={[0, 0.45, 0.9]} material={plank} castShadow>
+          <boxGeometry args={[len, 0.9, 1.5]} />
+        </mesh>
+        <mesh position={[0, 3.6, 0.7]} material={plank} castShadow>
+          <boxGeometry args={[len, 0.45, 0.8]} />
+        </mesh>
+      </group>
+      {[-len / 2 + 9, len / 2 - 9].map((fx) => (
+        <mesh key={fx} geometry={foot} material={footMat} position={[fx - 0.45, 0, -0.2]} rotation={[0, Math.PI, 0]} castShadow />
+      ))}
+      <sprite position={[0, 3, -6.5]} scale={[14, 3.5, 1]}>
+        <spriteMaterial map={props.label} transparent depthWrite={false} toneMapped={false} />
+      </sprite>
+    </group>
+  );
+}
+
+// ---------- layout of melds in front of each player ----------
+
+interface Zone {
+  origin: [number, number];
+  along: [number, number];
+  wrap: [number, number];
+  length: number;
+  step: number;
+  rowStep: number;
+}
+const ZONES: Record<Side, Zone> = {
+  bottom: { origin: [-23.5, 13], along: [1, 0], wrap: [0, 1], length: 47, step: TW + 0.12, rowStep: TD + 0.9 },
+  top: { origin: [-23.5, -13], along: [1, 0], wrap: [0, -1], length: 47, step: TW + 0.12, rowStep: TD + 0.9 },
+  left: { origin: [-23, -14], along: [0, 1], wrap: [-1, 0], length: 30, step: TD + 0.12, rowStep: TW + 0.8 },
+  right: { origin: [23, -14], along: [0, 1], wrap: [1, 0], length: 30, step: TD + 0.12, rowStep: TW + 0.8 },
+};
+
+interface Placed {
+  meld: Meld;
+  tiles: { tile: Tile; x: number; z: number; standsFor?: { color: Color; value: number } }[];
+  box: { x: number; z: number; w: number; d: number };
+}
+
+function layoutMelds(melds: Meld[], side: Side): Placed[] {
+  const zone = ZONES[side];
+  const out: Placed[] = [];
+  let a = 0;
+  let row = 0;
+  for (const m of melds) {
+    const items: { tile: Tile; standsFor?: { color: Color; value: number }; at: number }[] = [];
+    let k = 0;
+    if (m.kind === 'run') {
+      m.cells.forEach((c, i) => {
+        const prev = m.cells[i - 1];
+        if (prev && c.pos !== prev.pos + 1) k += 0.5;
+        items.push({ tile: c.tile, at: k++, standsFor: c.tile.joker ? { color: m.color, value: c.pos === 14 ? 1 : c.pos } : undefined });
+      });
+    } else m.cells.forEach((c) => items.push({ tile: c.tile, at: k++, standsFor: c.tile.joker ? { color: c.color, value: m.value } : undefined }));
+    const len = k * zone.step;
+    if (a > 0 && a + len > zone.length) {
+      row++;
+      a = 0;
+    }
+    const pos = (t: number) => {
+      const along = a + t * zone.step + zone.step / 2;
+      const across = row * zone.rowStep + zone.rowStep / 2;
+      return [zone.origin[0] + zone.along[0] * along + zone.wrap[0] * across, zone.origin[1] + zone.along[1] * along + zone.wrap[1] * across] as const;
+    };
+    const tiles = items.map((it) => {
+      const [x, z] = pos(it.at);
+      return { tile: it.tile, standsFor: it.standsFor, x, z };
+    });
+    const xs = tiles.map((t) => t.x);
+    const zs = tiles.map((t) => t.z);
+    const box = {
+      x: (Math.min(...xs) + Math.max(...xs)) / 2,
+      z: (Math.min(...zs) + Math.max(...zs)) / 2,
+      w: Math.max(...xs) - Math.min(...xs) + TW + 1,
+      d: Math.max(...zs) - Math.min(...zs) + TD + 1,
+    };
+    out.push({ meld: m, tiles, box });
+    a += len + 1.6;
+  }
+  return out;
+}
+
+function MeldGroup(props: { placed: Placed; material: Material; glow: (key: string) => Glow; onClick?: () => void; onJoker?: (id: number) => void; inert: boolean }) {
+  const { placed, material } = props;
+  const key = `meld:${placed.meld.id}`;
+  const h = thickness(material);
+  return (
+    <group
+      userData={{ drop: key }}
+      onClick={
+        props.onClick
+          ? (e) => {
+              e.stopPropagation();
+              props.onClick!();
+            }
+          : undefined
+      }
+    >
+      <Halo w={placed.box.w} d={placed.box.d} position={[placed.box.x, 0.02, placed.box.z]} glow={props.glow(key)} />
+      {placed.tiles.map((t) => {
+        const jkey = `joker:${placed.meld.id}:${t.tile.id}`;
+        return (
+          <group key={t.tile.id}>
+            {t.tile.joker && <Halo w={TW + 0.8} d={TD + 0.8} position={[t.x, 0.03, t.z]} glow={props.glow(jkey)} />}
+            <TileMesh
+              tile={t.tile}
+              material={material}
+              position={[t.x, 0, t.z]}
+              standsFor={t.standsFor}
+              drop={t.tile.joker ? jkey : undefined}
+              onClick={
+                t.tile.joker && props.onJoker
+                  ? (e) => {
+                      e.stopPropagation();
+                      props.onJoker!(t.tile.id);
+                    }
+                  : undefined
+              }
+            />
+          </group>
+        );
+      })}
+      {props.inert && (
+        <mesh position={[placed.box.x, h + 0.05, placed.box.z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={2}>
+          <planeGeometry args={[placed.box.w - 0.6, placed.box.d - 0.6]} />
+          <meshBasicMaterial color="#000000" transparent opacity={0.42} depthWrite={false} />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+// ---------- centre: talon, adulap, discard stacks ----------
+
+function Talon(props: { count: number; material: Material; can: boolean; onClick: () => void }) {
+  const [hover, events] = useHover();
+  const h = thickness(props.material) + 0.02;
+  const stacks: number[] = [];
+  for (let left = props.count; left > 0; left -= 7) stacks.push(Math.min(7, left));
+  const perRow = 8;
+  const rows = Math.ceil(stacks.length / perRow);
+  const width = Math.min(stacks.length, perRow) * (TW + 0.25);
+  return (
+    <group
+      {...events}
+      userData={{ id: 'talon' }}
+      onClick={
+        props.can
+          ? (e) => {
+              e.stopPropagation();
+              props.onClick();
+            }
+          : undefined
+      }
+    >
+      <Halo w={width + 1.5} d={rows * (TD + 0.5) + 1.5} position={[0, 0.02, -2 + ((rows - 1) * (TD + 0.5)) / 2]} glow={props.can ? (hover ? 'ok' : 'can') : ''} />
+      {stacks.map((n, i) => {
+        const x = (i % perRow) * (TW + 0.25) - width / 2 + TW / 2 + 0.12;
+        const z = -2 + Math.floor(i / perRow) * (TD + 0.5);
+        return Array.from({ length: n }, (_, j) => <TileMesh key={`${i}-${j}`} material={props.material} faceDown position={[x, j * h, z]} />);
+      })}
+    </group>
+  );
+}
+
+const CORNER_POS: Record<Corner, [number, number, number]> = {
+  bl: [-17, 9, -Math.PI / 4],
+  br: [17, 9, Math.PI / 4],
+  tl: [-17, -9, Math.PI / 4],
+  tr: [17, -9, -Math.PI / 4],
+};
+
+function DiscardStack(props: { id: string; corner: Corner; top: Tile | null; count: number; material: Material; glow: Glow; drop?: string; onClick?: () => void }) {
+  const [hover, events] = useHover();
+  const [x, z, rot] = CORNER_POS[props.corner];
+  const h = thickness(props.material) + 0.02;
+  const n = Math.min(props.count, 6);
+  const glow: Glow = props.glow === 'can' && hover ? 'ok' : props.glow;
+  return (
+    <group position={[x, 0, z]} rotation={[0, rot, 0]} userData={props.drop ? { drop: props.drop, id: props.id } : { id: props.id }} {...events}>
+      <Halo w={TW + 1.6} d={TD + 1.6} position={[0, 0.02, 0]} glow={glow} />
+      {n === 0 && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+          <planeGeometry args={[TW, TD]} />
+          <meshBasicMaterial color="#ffffff" transparent opacity={0.08} depthWrite={false} />
+        </mesh>
+      )}
+      {Array.from({ length: n }, (_, j) => (
+        <TileMesh
+          key={j}
+          material={props.material}
+          tile={j === n - 1 ? (props.top ?? undefined) : undefined}
+          faceDown={j !== n - 1 || !props.top}
+          position={[Math.sin(j * 2.3) * 0.15, j * h, Math.cos(j * 1.7) * 0.15]}
+          rotationY={Math.sin(j * 3.1) * 0.05}
+          onClick={
+            j === n - 1 && props.onClick
+              ? (e) => {
+                  e.stopPropagation();
+                  props.onClick!();
+                }
+              : undefined
+          }
+        />
+      ))}
+    </group>
+  );
+}
+
+function Adulap(props: { tile: Tile | null; material: Material; can: boolean; onClick: () => void; z: number }) {
+  const [hover, events] = useHover();
+  if (!props.tile) return null;
+  return (
+    <group position={[0, 0, props.z]} userData={{ id: 'adulap' }} {...events}>
+      <Halo w={TW + 1.6} d={TD + 1.6} position={[0, 0.02, 0]} glow={props.can ? (hover ? 'ok' : 'can') : ''} />
+      <TileMesh
+        tile={props.tile}
+        material={props.material}
+        onClick={
+          props.can
+            ? (e) => {
+                e.stopPropagation();
+                props.onClick();
+              }
+            : undefined
+        }
+      />
+    </group>
+  );
+}
+
+// ---------- camera, picking, scene ----------
+
+/** Places the camera at the viewer's seat so the whole table fits, wide or tall screen. */
+function CameraRig() {
+  const { camera, size, invalidate } = useThree();
+  useEffect(() => {
+    const aspect = size.width / Math.max(1, size.height);
+    // The table is about 110 wide and 90 deep: move back on narrow screens.
+    // Wide screens: look across the table from the seat. Tall phone screens: more from above, so the
+    // melds stay readable and the far ends of the side racks may fall off the edges.
+    const dist = aspect >= 1.2 ? 72 * Math.max(1, 1.75 / aspect) : 66 * Math.max(1, 1.4 / aspect);
+    const elev = ((aspect >= 1.2 ? 56 : 72) * Math.PI) / 180;
+    const target = new THREE.Vector3(0, 0, aspect >= 1.2 ? 1.5 : 0);
+    camera.position.set(0, target.y + dist * Math.sin(elev), target.z + dist * Math.cos(elev));
+    camera.lookAt(target);
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [camera, size, invalidate]);
+  return null;
+}
+
+function Picker(props: { pickRef: MutableRefObject<((x: number, y: number) => string[]) | null> }) {
+  const { camera, scene, gl } = useThree();
+  useEffect(() => {
+    const ray = new THREE.Raycaster();
+    props.pickRef.current = (x, y) => {
+      const r = gl.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      const keys: string[] = [];
+      for (const hit of ray.intersectObjects(scene.children, true)) {
+        for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
+          const k = o.userData?.drop as string | undefined;
+          if (k && !keys.includes(k)) keys.push(k);
+        }
+      }
+      return keys;
+    };
+    // For automated browser tests: where an object (by drop key or id) is on the screen.
+    (window as unknown as { faromi3d?: unknown }).faromi3d = {
+      locate: (name: string) => {
+        let found: THREE.Object3D | null = null;
+        scene.traverse((o) => {
+          if (!found && (o.userData?.drop === name || o.userData?.id === name)) found = o;
+        });
+        if (!found) return null;
+        const box = new THREE.Box3().setFromObject(found);
+        const p = box.getCenter(new THREE.Vector3());
+        p.y = box.max.y;
+        p.project(camera);
+        const r = gl.domElement.getBoundingClientRect();
+        return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+      },
+    };
+    return () => {
+      props.pickRef.current = null;
+    };
+  }, [camera, scene, gl, props.pickRef]);
+  return null;
+}
+
+export function Scene3D(props: Scene3DProps) {
+  const { view, material } = props;
+  const n = view.playerCount;
+  const seats = Array.from({ length: n }, (_, s) => s);
+  const table = useMemo(() => tableTexture(), []);
+  const ownSide = props.sideOf(view.seat);
+  const ownZone = ZONES[ownSide];
+  return (
+    <Canvas shadows dpr={[1, 2]} frameloop="demand" camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={() => undefined}>
+      <CameraRig />
+      <Picker pickRef={props.pickRef} />
+      <color attach="background" args={['#1a1412']} />
+      <ambientLight intensity={0.75} />
+      <hemisphereLight args={['#fff6e6', '#2a1d14', 0.55]} />
+      <directionalLight
+        position={[-30, 80, 40]}
+        intensity={1.9}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-70}
+        shadow-camera-right={70}
+        shadow-camera-top={60}
+        shadow-camera-bottom={-60}
+        shadow-bias={-0.0004}
+      />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[140, 110]} />
+        <meshStandardMaterial map={table} roughness={0.85} />
+      </mesh>
+      {/* The viewer's own table area: dropping tiles here stages a new meld. */}
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, 0.01, ownZone.origin[1] + 9]}
+        userData={{ drop: 'table' }}
+      >
+        <planeGeometry args={[ownZone.length + 4, 18]} />
+        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+      </mesh>
+      <Halo w={ownZone.length + 4} d={18} position={[0, 0.015, ownZone.origin[1] + 9]} glow={props.glow('table')} />
+      {seats.map((s) => {
+        const side = props.sideOf(s);
+        const onTurn = view.phase === 'play' && view.turn.seat === s;
+        const placed = layoutMelds(
+          view.melds.filter((m) => m.owner === s),
+          side,
+        );
+        return (
+          <group key={s}>
+            {s !== view.seat && (
+              <Rack side={side} material={material} onTurn={onTurn} label={labelTexture(`${props.isBot(s) ? '🤖 ' : ''}${props.names[s]}`, props.subtitle(s), onTurn)} />
+            )}
+            {placed.map((p) => (
+              <MeldGroup
+                key={p.meld.id}
+                placed={p}
+                material={material}
+                glow={props.glow}
+                onClick={props.meldClick(p.meld)}
+                onJoker={props.onJoker ? (id) => props.onJoker!(p.meld, id) : undefined}
+                inert={props.inert(p.meld)}
+              />
+            ))}
+            <DiscardStack
+              id={`ds:${s}`}
+              corner={props.cornerOf(s)}
+              top={view.discards[s]!.top}
+              count={view.discards[s]!.count}
+              material={material}
+              drop={s === view.seat ? 'discard' : undefined}
+              glow={s === view.seat ? props.glow('discard') : props.canTakeDs(s) ? 'can' : ''}
+              onClick={props.canTakeDs(s) ? () => props.onTakeDs(s) : undefined}
+            />
+          </group>
+        );
+      })}
+      <Talon count={view.talonCount} material={material} can={props.canMainDraw} onClick={props.onTalon} />
+      <Adulap tile={view.faceUp} material={material} can={props.canTakeAdulap} onClick={props.onAdulap} z={view.talonCount > 56 ? 8 : 5} />
+    </Canvas>
+  );
+}
+
+export function SceneFallback(props: { children: ReactNode }) {
+  return <div className="scene3d-fallback">{props.children}</div>;
+}
