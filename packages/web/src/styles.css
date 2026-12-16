@@ -366,3 +366,9 @@ button.viewtoggle { font-weight: 800; min-width: 48px; }
 @media (max-width: 760px) {
   .scene3d { height: 62vh; min-height: 320px; }
 }
+/* Header buttons: new game, 2D/3D, flags, then the stuck-round button. */
+.tb-buttons .viewtoggle { order: 1; }
+.tb-buttons .flags { order: 2; }
+.tb-buttons .endround { order: 3; }
+.topbar.ingame .tb-buttons { min-width: 270px; }
+@media (max-width: 760px) { .topbar.ingame .tb-buttons { min-width: 0; } }

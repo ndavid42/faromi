@@ -32,6 +32,8 @@ const VIEW_STORE = 'faromi-view';
 /** A tile being dragged from the rack: where the pointer is, and the drop target under it. */
 interface DragState {
   ids: number[];
+  /** The discard stack the tile is dragged from (not from the rack). */
+  fromDs?: number;
   x: number;
   y: number;
   target: string | null;
@@ -152,7 +154,7 @@ export function Table(props: TableProps) {
   const pending = view.turn.pendingJoker;
   const pool: Tile[] = [...view.rack, ...(pending && myTurn ? [pending] : [])];
   const rackTiles = sortTiles(view.rack.filter((x) => !stagedIds.includes(x.id)), sortMode);
-  const tileById = (id: number) => pool.find((x) => x.id === id);
+  const tileById = (id: number) => pool.find((x) => x.id === id) ?? view.discards.map((d) => d.top).find((x) => x?.id === id) ?? undefined;
   const selectedTiles = selected.map(tileById).filter((x): x is Tile => !!x);
 
   function toggle(id: number) {
@@ -233,11 +235,45 @@ export function Table(props: TableProps) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const press = useRef<{ id: number; x: number; y: number; ids: number[] | null } | null>(null);
   const justDragged = useRef(false);
-  const dropRef = useRef<(target: string, ids: number[]) => void>(() => {});
-  const canDropRef = useRef<(target: string, ids: number[]) => boolean>(() => false);
+  const dropRef = useRef<(target: string, ids: number[], fromDs?: number) => void>(() => {});
+  const canDropRef = useRef<(target: string, ids: number[], fromDs?: number) => boolean>(() => false);
+  /** A drop waiting for a tile taken from a discard stack to arrive on the rack. */
+  const pendingDrop = useRef<{ key: string; ids: number[] } | null>(null);
 
-  function canDrop(target: string, ids: number[]): boolean {
+  /** Whether the top tile of another player's discard stack can be taken now. */
+  function canTakeFrom(s: number): boolean {
+    if (view.phase !== 'play' || !myTurn || view.turnIndex === 0 || s === seat || !view.discards[s]?.top) return false;
+    const turn = view.turn;
+    if (s === rightDs(view, seat)) return turn.mainDraw === null && !turn.tookFaceUp;
+    return !turn.oppositeDraws.includes(s);
+  }
+
+  function takeAction(s: number): Action {
+    return s === rightDs(view, seat) ? { type: 'draw', source: 'right' } : { type: 'drawOpposite', ds: s };
+  }
+
+  /** Takes a discard stack's top tile, then does with it what the drop asked (or just keeps it). */
+  async function dropFromDs(s: number, key: string, ids: number[]) {
+    // Set before taking: the new view (and the effect below) may come before act() returns.
+    pendingDrop.current = key === 'rack' ? null : { key, ids };
+    if (!(await act(takeAction(s)))) pendingDrop.current = null;
+  }
+
+  useEffect(() => {
+    const p = pendingDrop.current;
+    if (p && p.ids.every((id) => view.rack.some((x) => x.id === id))) {
+      pendingDrop.current = null;
+      dropRef.current(p.key, p.ids);
+    }
+  }, [view]);
+
+  function canDrop(target: string, ids: number[], fromDs?: number): boolean {
     if (view.phase !== 'play' || !myTurn) return false;
+    if (fromDs !== undefined) {
+      // A tile dragged from a discard stack: it is taken first, so drawing is done by then.
+      if (!canTakeFrom(fromDs)) return false;
+      if (target === 'rack' || target === 'discard') return true;
+    } else if (target === 'rack') return false;
     const turn = view.turn;
     const opening = view.turnIndex === 0;
     const drawn = turn.mainDraw !== null || turn.oppositeDraws.length > 0 || turn.tookFaceUp;
@@ -258,7 +294,8 @@ export function Table(props: TableProps) {
     return false;
   }
 
-  function onDrop(target: string, ids: number[]) {
+  function onDrop(target: string, ids: number[], fromDs?: number) {
+    if (fromDs !== undefined) return void dropFromDs(fromDs, target, ids);
     const tiles = ids.map(tileById).filter((x): x is Tile => !!x);
     const [kind, a, b] = target.split(':');
     const meld = view.melds.find((m) => m.id === Number(a));
@@ -273,16 +310,16 @@ export function Table(props: TableProps) {
   dropRef.current = onDrop;
   canDropRef.current = canDrop;
 
-  function startPress(id: number, e: React.PointerEvent) {
+  function startPress(id: number, e: { button: number; clientX: number; clientY: number }, fromDs?: number) {
     if (e.button !== 0) return;
-    const ids = selected.includes(id) ? selected.filter((x) => pool.some((p) => p.id === x)) : [id];
+    const ids = fromDs !== undefined ? [id] : selected.includes(id) ? selected.filter((x) => pool.some((p) => p.id === x)) : [id];
     press.current = { id, x: e.clientX, y: e.clientY, ids: null };
     const targetAt = (x: number, y: number) => {
       const hit = document.elementFromPoint(x, y);
-      if (hit?.closest('.scene3d canvas') && pick3d.current) return pick3d.current(x, y).find((k) => canDropRef.current(k, ids)) ?? null;
+      if (hit?.closest('.scene3d canvas') && pick3d.current) return pick3d.current(x, y).find((k) => canDropRef.current(k, ids, fromDs)) ?? null;
       const el = hit?.closest('[data-drop]');
       const key = el?.getAttribute('data-drop') ?? null;
-      return key && canDropRef.current(key, ids) ? key : null;
+      return key && canDropRef.current(key, ids, fromDs) ? key : null;
     };
     // Near the top or bottom edge the page scrolls, so a tile can reach melds off screen (phones).
     let last = { x: e.clientX, y: e.clientY };
@@ -292,7 +329,7 @@ export function Table(props: TableProps) {
       const dy = last.y < edge ? -(edge - last.y) / 3 : last.y > innerHeight - edge ? (last.y - innerHeight + edge) / 3 : 0;
       if (!dy) return;
       scrollBy(0, dy);
-      setDrag({ ids, x: last.x, y: last.y, target: targetAt(last.x, last.y) });
+      setDrag({ ids, fromDs, x: last.x, y: last.y, target: targetAt(last.x, last.y) });
     }, 30);
     const move = (ev: PointerEvent) => {
       const p = press.current;
@@ -303,7 +340,7 @@ export function Table(props: TableProps) {
         p.ids = ids;
       }
       ev.preventDefault();
-      setDrag({ ids, x: ev.clientX, y: ev.clientY, target: targetAt(ev.clientX, ev.clientY) });
+      setDrag({ ids, fromDs, x: ev.clientX, y: ev.clientY, target: targetAt(ev.clientX, ev.clientY) });
     };
     const up = (ev: PointerEvent) => {
       clearInterval(scroller);
@@ -318,7 +355,7 @@ export function Table(props: TableProps) {
       setTimeout(() => (justDragged.current = false), 0);
       setDrag(null);
       const key = targetAt(ev.clientX, ev.clientY);
-      if (key) dropRef.current(key, p.ids);
+      if (key) dropRef.current(key, p.ids, fromDs);
     };
     const cancel = () => {
       clearInterval(scroller);
@@ -335,9 +372,9 @@ export function Table(props: TableProps) {
 
   /** Classes for a drop target while a tile is dragged. */
   const dropCls = (key: string) => {
-    if (drag) return drag.target === key ? 'drop-over' : canDrop(key, drag.ids) ? 'drop-ok' : '';
+    if (drag) return drag.target === key ? 'drop-over' : canDrop(key, drag.ids, drag.fromDs) ? 'drop-ok' : '';
     // With tiles selected (no drag), melds and jokers they fit are outlined and can be clicked.
-    if (selected.length > 0 && !key.startsWith('discard') && key !== 'table' && canDrop(key, selected)) return 'drop-ok sel';
+    if (selected.length > 0 && !key.startsWith('discard') && key !== 'table' && key !== 'rack' && canDrop(key, selected)) return 'drop-ok sel';
     return '';
   };
 
@@ -504,7 +541,11 @@ export function Table(props: TableProps) {
               const top = game.discards[s]!.top;
               return !!top && canDraw && (s === right ? canMainDraw : s !== seat && !game.turn.oppositeDraws.includes(s));
             }}
-            onTakeDs={(s) => void act(s === right ? { type: 'draw', source: 'right' } : { type: 'drawOpposite', ds: s })}
+            onTakeDs={(s) => !justDragged.current && void act(takeAction(s))}
+            onDsPress={(s, e) => {
+              const top = game.discards[s]!.top;
+              if (top && canTakeFrom(s)) startPress(top.id, e, s);
+            }}
             canMainDraw={canMainDraw}
             onTalon={() => void act({ type: 'draw', source: 'talon' })}
             canTakeAdulap={canTakeAdulap}
@@ -569,7 +610,18 @@ export function Table(props: TableProps) {
                 title={title}
                 data-drop={s === seat ? 'discard' : undefined}
               >
-                <div className="stack">{top ? <TileView tile={top} onClick={canTake ? take : undefined} /> : <div className="empty" />}</div>
+                <div className="stack">
+                  {top ? (
+                    <TileView
+                      tile={top}
+                      onClick={canTake ? () => !justDragged.current && void take() : undefined}
+                      onPointerDown={canTake ? (e) => startPress(top.id, e, s) : undefined}
+                      className={drag?.fromDs === s ? 'lifted' : ''}
+                    />
+                  ) : (
+                    <div className="empty" />
+                  )}
+                </div>
               </div>
             );
           })}
@@ -614,7 +666,7 @@ export function Table(props: TableProps) {
       </section>
       )}
 
-      <section className="mine panel">
+      <section className={`mine panel ${dropCls('rack')}`} data-drop="rack">
         {mode === '3d' && (receivedEl || staged.length > 0) && (
           <div className="melds staged3d">
             {receivedEl}
@@ -669,11 +721,11 @@ export function Table(props: TableProps) {
                   {mode === '3d' ? '2D' : '3D'}
                 </button>
                 {iAgreed && !props.agreeAll ? (
-                  <button className="ghost" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
+                  <button className="ghost endround" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
                     {t('withdrawAgree')}
                   </button>
                 ) : (
-                  <button className="ghost" onClick={() => setAskEnd(true)}>
+                  <button className="ghost endround" onClick={() => setAskEnd(true)}>
                     {t('agreeEnd')}
                   </button>
                 )}

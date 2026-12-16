@@ -204,7 +204,10 @@ export function rackTexture(material: Material): THREE.Texture {
       ctx.fillRect(0, y, 512, 1);
     }
   } else grain(ctx, 512, 128, '#e4c896', '#b98b52', 21, false);
-  const t = finish(c);
+  // Extruded rack UVs are in scene units: repeat the picture every 25 units along the rack.
+  const t = finish(c, true);
+  t.repeat.set(0.12, 0.04);
+  t.rotation = Math.PI / 2;
   cache.set(key, t);
   return t;
 }

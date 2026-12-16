@@ -26,6 +26,8 @@ export interface Scene3DProps {
   subtitle: (seat: number) => string;
   canTakeDs: (seat: number) => boolean;
   onTakeDs: (seat: number) => void;
+  /** Pointer pressed on a discard stack's top tile: may start dragging it. */
+  onDsPress?: (seat: number, e: PointerEvent) => void;
   canMainDraw: boolean;
   onTalon: () => void;
   canTakeAdulap: boolean;
@@ -129,10 +131,17 @@ function TileMesh(props: {
   standsFor?: { color: Color; value: number };
   drop?: string;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
+  onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
 }) {
   const h = thickness(props.material);
   return (
-    <group position={props.position} rotation={[0, props.rotationY ?? 0, 0]} userData={props.drop ? { drop: props.drop } : {}} onClick={props.onClick}>
+    <group
+      position={props.position}
+      rotation={[0, props.rotationY ?? 0, 0]}
+      userData={props.drop ? { drop: props.drop } : {}}
+      onClick={props.onClick}
+      onPointerDown={props.onPointerDown}
+    >
       <mesh geometry={tileGeometry(h)} material={[props.faceDown ? backMaterial(props.material) : bodyMaterial(props.material), bodyMaterial(props.material)]} castShadow receiveShadow />
       {!props.faceDown && props.tile && (
         <mesh geometry={faceGeometry()} material={faceMaterial(props.material, props.tile, props.standsFor)} position={[0, h + 0.004, 0]} />
@@ -181,36 +190,43 @@ function Rack(props: { side: Side; material: Material; label: THREE.Texture; onT
   const len = props.side === 'left' || props.side === 'right' ? 38 : 44;
   const wood = props.material === 'wood';
   const plank = cached(`plank${props.material}`, () => new THREE.MeshStandardMaterial({ map: rackTexture(props.material), roughness: wood ? 0.75 : 0.5 }));
-  const foot = useMemo(() => {
+  // One sheet seen from the side as a staircase (thicker at the bottom): the lower row of tiles stands
+  // on the bottom step, the upper row on the middle step. It leans back, held by two triangular feet.
+  const { sheet, foot } = useMemo(() => {
+    const t = 0.55;
+    const step = 0.85;
     const s = new THREE.Shape();
     s.moveTo(0, 0);
-    s.lineTo(5, 0);
-    s.lineTo(0, 5);
+    s.lineTo(t + 2 * step, 0);
+    s.lineTo(t + 2 * step, 0.9);
+    s.lineTo(t + step, 0.9);
+    s.lineTo(t + step, 4.4);
+    s.lineTo(t, 4.4);
+    s.lineTo(t, 8);
+    s.lineTo(0, 8);
     s.lineTo(0, 0);
-    const g = new THREE.ExtrudeGeometry(s, { depth: 0.9, bevelEnabled: false });
-    g.rotateY(Math.PI / 2);
-    return g;
-  }, []);
+    const sheet = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false });
+    sheet.rotateY(-Math.PI / 2);
+    sheet.translate(len / 2, 0, 0);
+    const f = new THREE.Shape();
+    f.moveTo(0, 0);
+    f.lineTo(-5.2, 0);
+    f.lineTo(-1.2, 4.6);
+    f.lineTo(0, 0);
+    const foot = new THREE.ExtrudeGeometry(f, { depth: 0.8, bevelEnabled: false });
+    foot.rotateY(-Math.PI / 2);
+    foot.translate(0.4, 0, 0);
+    return { sheet, foot };
+  }, [len]);
   const footMat = cached(`foot${props.material}`, () =>
     wood ? new THREE.MeshStandardMaterial({ map: backTexture('wood'), roughness: 0.8 }) : new THREE.MeshStandardMaterial({ color: '#16181b', roughness: 0.5 }),
   );
-  const tilt = -0.32;
   return (
     <group position={[x, 0, z]} rotation={[0, SIDE_ROT[props.side], 0]}>
       <Halo w={len + 4} d={7} position={[0, 0.02, -1.2]} glow={props.onTurn ? 'can' : ''} strong />
-      <group rotation={[tilt, 0, 0]}>
-        <mesh position={[0, 3.4, 0]} material={plank} castShadow receiveShadow>
-          <boxGeometry args={[len, 6.8, 0.6]} />
-        </mesh>
-        <mesh position={[0, 0.45, 0.9]} material={plank} castShadow>
-          <boxGeometry args={[len, 0.9, 1.5]} />
-        </mesh>
-        <mesh position={[0, 3.6, 0.7]} material={plank} castShadow>
-          <boxGeometry args={[len, 0.45, 0.8]} />
-        </mesh>
-      </group>
-      {[-len / 2 + 9, len / 2 - 9].map((fx) => (
-        <mesh key={fx} geometry={foot} material={footMat} position={[fx - 0.45, 0, -0.2]} rotation={[0, Math.PI, 0]} castShadow />
+      <mesh geometry={sheet} material={plank} rotation={[-0.26, 0, 0]} castShadow receiveShadow />
+      {[-len / 2 + 7, len / 2 - 7].map((fx) => (
+        <mesh key={fx} geometry={foot} material={footMat} position={[fx, 0, 0.2]} castShadow />
       ))}
       <sprite position={[0, 3, -6.5]} scale={[14, 3.5, 1]}>
         <spriteMaterial map={props.label} transparent depthWrite={false} toneMapped={false} />
@@ -228,17 +244,20 @@ interface Zone {
   length: number;
   step: number;
   rowStep: number;
+  /** Turn of the tiles: side players' melds face them, rotated by 90°. */
+  rot: number;
 }
 const ZONES: Record<Side, Zone> = {
-  bottom: { origin: [-23.5, 13], along: [1, 0], wrap: [0, 1], length: 47, step: TW + 0.12, rowStep: TD + 0.9 },
-  top: { origin: [-23.5, -13], along: [1, 0], wrap: [0, -1], length: 47, step: TW + 0.12, rowStep: TD + 0.9 },
-  left: { origin: [-23, -14], along: [0, 1], wrap: [-1, 0], length: 30, step: TD + 0.12, rowStep: TW + 0.8 },
-  right: { origin: [23, -14], along: [0, 1], wrap: [1, 0], length: 30, step: TD + 0.12, rowStep: TW + 0.8 },
+  bottom: { origin: [-23.5, 13], along: [1, 0], wrap: [0, 1], length: 47, step: TW + 0.12, rowStep: TD + 0.9, rot: 0 },
+  top: { origin: [-23.5, -13], along: [1, 0], wrap: [0, -1], length: 47, step: TW + 0.12, rowStep: TD + 0.9, rot: 0 },
+  left: { origin: [-22, -15], along: [0, 1], wrap: [-1, 0], length: 31, step: TW + 0.12, rowStep: TD + 0.9, rot: -Math.PI / 2 },
+  right: { origin: [22, 16], along: [0, -1], wrap: [1, 0], length: 31, step: TW + 0.12, rowStep: TD + 0.9, rot: Math.PI / 2 },
 };
 
 interface Placed {
   meld: Meld;
   tiles: { tile: Tile; x: number; z: number; standsFor?: { color: Color; value: number } }[];
+  rot: number;
   box: { x: number; z: number; w: number; d: number };
 }
 
@@ -253,7 +272,7 @@ function layoutMelds(melds: Meld[], side: Side): Placed[] {
     if (m.kind === 'run') {
       m.cells.forEach((c, i) => {
         const prev = m.cells[i - 1];
-        if (prev && c.pos !== prev.pos + 1) k += 0.5;
+        if (prev && c.pos !== prev.pos + 1) k += 0.25;
         items.push({ tile: c.tile, at: k++, standsFor: c.tile.joker ? { color: m.color, value: c.pos === 14 ? 1 : c.pos } : undefined });
       });
     } else m.cells.forEach((c) => items.push({ tile: c.tile, at: k++, standsFor: c.tile.joker ? { color: c.color, value: m.value } : undefined }));
@@ -273,13 +292,14 @@ function layoutMelds(melds: Meld[], side: Side): Placed[] {
     });
     const xs = tiles.map((t) => t.x);
     const zs = tiles.map((t) => t.z);
+    const turned = zone.rot !== 0;
     const box = {
       x: (Math.min(...xs) + Math.max(...xs)) / 2,
       z: (Math.min(...zs) + Math.max(...zs)) / 2,
-      w: Math.max(...xs) - Math.min(...xs) + TW + 1,
-      d: Math.max(...zs) - Math.min(...zs) + TD + 1,
+      w: Math.max(...xs) - Math.min(...xs) + (turned ? TD : TW) + 1,
+      d: Math.max(...zs) - Math.min(...zs) + (turned ? TW : TD) + 1,
     };
-    out.push({ meld: m, tiles, box });
+    out.push({ meld: m, tiles, box, rot: zone.rot });
     a += len + 1.6;
   }
   return out;
@@ -306,11 +326,12 @@ function MeldGroup(props: { placed: Placed; material: Material; glow: (key: stri
         const jkey = `joker:${placed.meld.id}:${t.tile.id}`;
         return (
           <group key={t.tile.id}>
-            {t.tile.joker && <Halo w={TW + 0.8} d={TD + 0.8} position={[t.x, 0.03, t.z]} glow={props.glow(jkey)} />}
+            {t.tile.joker && <Halo w={TW + 0.8} d={TD + 0.8} position={[t.x, 0.03, t.z]} rotationY={placed.rot} glow={props.glow(jkey)} />}
             <TileMesh
               tile={t.tile}
               material={material}
               position={[t.x, 0, t.z]}
+              rotationY={placed.rot}
               standsFor={t.standsFor}
               drop={t.tile.joker ? jkey : undefined}
               onClick={
@@ -375,7 +396,17 @@ const CORNER_POS: Record<Corner, [number, number, number]> = {
   tr: [17, -9, -Math.PI / 4],
 };
 
-function DiscardStack(props: { id: string; corner: Corner; top: Tile | null; count: number; material: Material; glow: Glow; drop?: string; onClick?: () => void }) {
+function DiscardStack(props: {
+  id: string;
+  corner: Corner;
+  top: Tile | null;
+  count: number;
+  material: Material;
+  glow: Glow;
+  drop?: string;
+  onClick?: () => void;
+  onPress?: (e: PointerEvent) => void;
+}) {
   const [hover, events] = useHover();
   const [x, z, rot] = CORNER_POS[props.corner];
   const h = thickness(props.material) + 0.02;
@@ -403,6 +434,14 @@ function DiscardStack(props: { id: string; corner: Corner; top: Tile | null; cou
               ? (e) => {
                   e.stopPropagation();
                   props.onClick!();
+                }
+              : undefined
+          }
+          onPointerDown={
+            j === n - 1 && props.onPress
+              ? (e) => {
+                  e.stopPropagation();
+                  props.onPress!(e.nativeEvent);
                 }
               : undefined
           }
@@ -566,6 +605,7 @@ export function Scene3D(props: Scene3DProps) {
               drop={s === view.seat ? 'discard' : undefined}
               glow={s === view.seat ? props.glow('discard') : props.canTakeDs(s) ? 'can' : ''}
               onClick={props.canTakeDs(s) ? () => props.onTakeDs(s) : undefined}
+              onPress={props.canTakeDs(s) && props.onDsPress ? (e) => props.onDsPress!(s, e) : undefined}
             />
           </group>
         );
