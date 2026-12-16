@@ -171,6 +171,7 @@ const T = {
   signIn: ['Bejelentkezés', 'Sign in'],
   signOut: ['Kijelentkezés', 'Sign out'],
   leaderboard: ['Ranglista', 'Leaderboard'],
+  rules: ['Szabályok', 'Rules'],
   profile: ['Profil', 'Profile'],
   back: ['Vissza', 'Back'],
   email: ['E-mail-cím', 'Email address'],

@@ -7,6 +7,7 @@ import { type Look, LookContext, loadLook, rackOf, saveLook, useLook } from './l
 import { LocalGame, personality } from './LocalGame';
 import { OnlineSession, OnlineSetup, type OnlineStart, loadOnline, useServerAvailable } from './Online';
 import { LangFlags, SlotContext, type Slots } from './Slots';
+import { RulesPage } from './Rules';
 import { type AccountState, LeaderboardPage, ProfilePage, SignInPage, useAccount } from './Account';
 
 const STORE = 'faromi-hotseat-v1';
@@ -43,7 +44,7 @@ function save(s: Saved | null): void {
 const inviteCode = () => new URLSearchParams(location.search).get('t')?.toUpperCase() ?? '';
 
 export function App() {
-  const [lang, setLang] = useState<Lang>('hu');
+  const [lang, setLang] = useState<Lang>(() => (location.hash === '#rules' ? 'en' : 'hu'));
   const [saved, setSaved] = useState<Saved | null>(() => load());
   const [playing, setPlaying] = useState(false);
   const [online, setOnline] = useState<OnlineStart | null>(null);
@@ -53,6 +54,12 @@ export function App() {
     saveLook(l);
   };
   const [askQuit, setAskQuit] = useState(false);
+  // The rules open over everything (also mid-game); #szabalyok or #rules links straight to them.
+  const [rules, setRulesState] = useState(() => /^#(szabalyok|rules)$/.test(location.hash));
+  const setRules = (open: boolean) => {
+    setRulesState(open);
+    history.replaceState(null, '', open ? `#${lang === 'hu' ? 'szabalyok' : 'rules'}` : location.pathname + location.search);
+  };
   const serverUp = useServerAvailable();
   const acc = useAccount(serverUp);
   const [slotInfo, setSlotInfo] = useState<HTMLElement | null>(null);
@@ -124,6 +131,9 @@ export function App() {
             )}
           </>
         )}
+        <button className="ghost rulesbtn" title={t('rules')} onClick={() => setRules(true)}>
+          {inGame ? '?' : t('rules')}
+        </button>
         <div className="slot-actions" ref={setSlotActions} />
         <LangFlags lang={lang} setLang={setLang} />
         </div>
@@ -164,6 +174,7 @@ export function App() {
           />
         )
       )}
+      {rules && <RulesPage lang={lang} onClose={() => setRules(false)} setLang={setLang} />}
       </SlotContext.Provider>
       </LookContext.Provider>
     </div>
