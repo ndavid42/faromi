@@ -22,7 +22,7 @@ import {
 } from '@faromi/engine';
 import { findMelds } from './finder.js';
 
-export type BotLevel = 'easy' | 'normal';
+export type BotLevel = 'easy' | 'normal' | 'hard';
 
 export interface Personality {
   id: string;
@@ -43,6 +43,8 @@ export const PERSONALITIES: Personality[] = [
   { id: 'bence', name: 'Bence', level: 'normal', robbing: 1, collecting: 0.5, caution: 0.5 },
   { id: 'olga', name: 'Olga', level: 'normal', robbing: 0.6, collecting: 0.2, caution: 1 },
   { id: 'gizi', name: 'Gizi', level: 'normal', robbing: 0.7, collecting: 1, caution: 0.6 },
+  { id: 'zoli', name: 'Zoli', level: 'hard', robbing: 1, collecting: 0.6, caution: 1 },
+  { id: 'erzsi', name: 'Erzsi', level: 'hard', robbing: 0.9, collecting: 0.9, caution: 0.8 },
 ];
 
 const keyOf = (t: Tile) => `${t.color}${t.value}`;
@@ -59,6 +61,8 @@ interface Ctx {
   drawn: boolean;
   /** Plays (lay, extend, rob) can be made this turn. */
   canPlay: boolean;
+  /** Hard bots: copies of each tile (colour+value) the bot cannot see anywhere, 0 to 2. */
+  unseen: (color: Color, value: number) => number;
 }
 
 function context(view: PlayerView, bot: Personality): Ctx {
@@ -76,7 +80,47 @@ function context(view: PlayerView, bot: Personality): Ctx {
     canRob: first !== null && first < turn.cycle,
     drawn: turn.mainDraw !== null || turn.oppositeDraws.length > 0 || turn.tookFaceUp,
     canPlay: turn.cycle >= 2 && view.turn.seat === me,
+    unseen: unseenCounter(view),
   };
+}
+
+/**
+ * What a careful player keeps track of: every numbered tile they can see (own rack, all melds,
+ * discard tops, stolen tiles). Whatever is not seen may still come.
+ */
+function unseenCounter(view: PlayerView): (color: Color, value: number) => number {
+  const seen = new Map<string, number>();
+  const see = (t: Tile | null | undefined) => {
+    if (t && !t.joker) seen.set(keyOf(t), (seen.get(keyOf(t)) ?? 0) + 1);
+  };
+  view.rack.forEach(see);
+  for (const m of view.melds) for (const c of m.cells) see(c.tile);
+  for (const d of view.discards) see(d.top);
+  for (const st of view.stolen) for (const x of st) see(x.tile);
+  see(view.faceUp);
+  return (color, value) => {
+    const v = value === 14 ? 1 : value;
+    if (v < 1 || v > 13) return 0;
+    return Math.max(0, 2 - (seen.get(`${color}${v}`) ?? 0));
+  };
+}
+
+/**
+ * Hard bots: how many still-unseen tiles would join this one into a meld. A tile whose partners
+ * are all gone is dead weight, whatever it looks like on the rack.
+ */
+function outs(tile: Tile, ctx: Ctx): number {
+  if (tile.joker) return 50;
+  const u = ctx.unseen;
+  const v = tile.value;
+  const near = (d: number) => {
+    const w = v + d;
+    if (w === 14 || (v === 13 && d === 1)) return u(tile.color, 1);
+    return w >= 1 && w <= 13 ? u(tile.color, w) : 0;
+  };
+  let o = 3 * (near(-1) + near(1)) + 1.5 * (near(-2) + near(2));
+  if (roundRules(ctx.view.round).setsAllowed) for (const c of ctx.colors) if (c !== tile.color) o += 2 * u(c, v);
+  return o;
 }
 
 // ---------- evaluation helpers ----------
@@ -123,6 +167,7 @@ function usefulness(tile: Tile, rack: Tile[], ctx: Ctx): number {
   if (ctx.myMelds.some((m) => fitsMeld(m, tile, ctx, false))) score += 30;
   // High tiles cost more if they stay on the rack.
   score -= positionPoints(tile.value) * 0.6;
+  if (ctx.bot.level === 'hard') score += outs(tile, ctx) * 1.2 - 9;
   return score;
 }
 
@@ -130,7 +175,15 @@ function usefulness(tile: Tile, rack: Tile[], ctx: Ctx): number {
 function danger(tile: Tile, ctx: Ctx): number {
   if (tile.joker) return 100;
   let d = 0;
-  for (const m of ctx.view.melds) if (fitsMeld(m, tile, ctx, true)) d += m.owner === ctx.me ? 4 : 10;
+  // The next player draws from my discard pile, so feeding their melds is worst.
+  const next = (ctx.me + 1) % ctx.view.playerCount;
+  for (const m of ctx.view.melds) {
+    if (m.owner === ctx.me) {
+      if (fitsMeld(m, tile, ctx, true)) d += 4;
+    } else if (fitsMeld(m, tile, ctx, true) || (ctx.bot.level === 'hard' && fitsMeld(m, tile, ctx, false))) {
+      d += ctx.bot.level === 'hard' && m.owner === next ? 18 : 10;
+    }
+  }
   return d;
 }
 
@@ -200,18 +253,18 @@ function chooseDraw(ctx: Ctx): Action | null {
   }
   if (!turn.mainDraw && !turn.tookFaceUp) {
     const rightTop = view.discards[rightDs(fakeState(view), me)]!.top;
-    if (rightTop && (bot.level === 'normal' ? gain(rightTop, ctx) >= 45 : plan([...ctx.rack, rightTop], ctx, 0).used > plan(ctx.rack, ctx, 0).used)) {
+    if (rightTop && (bot.level !== 'easy' ? rightTop.joker || gain(rightTop, ctx) >= (bot.level === 'hard' ? 40 : 45) : plan([...ctx.rack, rightTop], ctx, 0).used > plan(ctx.rack, ctx, 0).used)) {
       return { type: 'draw', source: 'right' };
     }
     if (view.talonCount > 0 || view.discards.some((d) => d.count > 1)) return { type: 'draw', source: 'talon' };
     if (rightTop) return { type: 'draw', source: 'right' };
   }
-  if (bot.level === 'normal') {
+  if (bot.level !== 'easy') {
     for (const ds of oppositeDss(fakeState(view), me)) {
       if (turn.oppositeDraws.includes(ds)) continue;
       const top = view.discards[ds]!.top;
       if (!top) continue;
-      const threshold = 70 - 40 * bot.collecting;
+      const threshold = (bot.level === 'hard' ? 62 : 70) - 40 * bot.collecting;
       if (top.joker || gain(top, ctx) >= threshold) return { type: 'drawOpposite', ds };
     }
   }
@@ -247,6 +300,21 @@ function choosePlay(ctx: Ctx): Action | null {
   }
 
   // Robbery with spare tiles (never a joker unless it is the pending one).
+  if (left.length > 1 && bot.robbing > 0 && bot.level === 'hard') {
+    // Rob with the spare tile that is worth the most and least useful to keep.
+    let best: { action: Action; score: number } | null = null;
+    for (const tile of left) {
+      if (tile.joker) continue;
+      for (const m of view.melds) {
+        if (m.owner === ctx.me) continue;
+        const add = fitsMeld(m, tile, ctx, true);
+        if (!add) continue;
+        const score = positionPoints(add.pos ?? (m.kind === 'set' ? m.value : 0)) - usefulness(tile, ctx.rack, ctx) * 0.1;
+        if (!best || score > best.score) best = { action: { type: 'rob', meldId: m.id, add, take: chooseTake(m, add, ctx) }, score };
+      }
+    }
+    if (best) return best.action;
+  }
   if (left.length > 1 && bot.robbing > 0) {
     for (const tile of left) {
       if (tile.joker) continue;
@@ -328,9 +396,35 @@ function fakeState(view: PlayerView): GameState {
   return { playerCount: view.playerCount } as GameState;
 }
 
+/**
+ * The secret swap. In rounds 1, 3 and 5 only runs count, so the second copy of a tile is rarely
+ * any use: offer it, unless both copies fit two runs being built. In rounds 2, 4 and 6 a pair can
+ * become part of a set, so keep pairs. Easy bots and careful ones offer less.
+ */
+export function chooseSwap(view: PlayerView, bot: Personality): Action {
+  if (view.mySwapOffer !== null || roundRules(view.round).setsAllowed) return { type: 'offerSwap', tileIds: [] };
+  if (bot.level === 'easy' && bot.caution > 0) return { type: 'offerSwap', tileIds: [] };
+  const rack = view.rack.filter((t) => !t.joker);
+  const byKey = new Map<string, Tile[]>();
+  for (const t of rack) byKey.set(keyOf(t), [...(byKey.get(keyOf(t)) ?? []), t]);
+  const has = (color: Color, v: number) => rack.some((t) => t.color === color && (t.value === v || (v === 14 && t.value === 1)));
+  const offer: number[] = [];
+  for (const pair of byKey.values()) {
+    if (pair.length < 2) continue;
+    const t = pair[0]!;
+    // Both copies are worth keeping only if each side of the tile has run partners.
+    const below = has(t.color, t.value - 1) && has(t.color, t.value - 2);
+    const above = has(t.color, t.value + 1) && has(t.color, t.value + 2);
+    if (below && above) continue;
+    offer.push(pair[1]!.id);
+  }
+  const max = bot.caution >= 1 ? 1 : bot.level === 'easy' ? 1 : 3;
+  return { type: 'offerSwap', tileIds: offer.slice(0, max) };
+}
+
 /** The next action for a bot, from its own view only. */
 export function nextAction(view: PlayerView, bot: Personality, rng: () => number): Action {
-  if (view.phase === 'swap') return { type: 'offerSwap', tileIds: [] };
+  if (view.phase === 'swap') return chooseSwap(view, bot);
   const ctx = context(view, bot);
   if (isOpening(view)) return chooseDiscard(ctx, rng);
   const pending = usePendingJoker(ctx);

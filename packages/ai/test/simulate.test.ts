@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type GameState, applyAction, createGame, createRng } from '@faromi/engine';
-import { PERSONALITIES, type Personality, playBotTurn } from '../src/index.js';
+import { PERSONALITIES, type Personality, chooseSwap, playBotTurn } from '../src/index.js';
 
 export interface MatchStats {
   rounds: number;
@@ -84,4 +84,23 @@ describe('bot simulations', () => {
     }
     expect(normal).toBeGreaterThan(easy);
   }, 120000);
+
+  it('hard bots beat normal bots', () => {
+    let hard = 0;
+    let normal = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const bots = seed % 2 ? [by('zoli'), by('bence'), by('erzsi'), by('olga')] : [by('bence'), by('zoli'), by('olga'), by('erzsi')];
+      const st = simulateMatch(bots, 500 + seed);
+      bots.forEach((b, i) => (b.level === 'hard' ? (hard += st.totals[i]!) : (normal += st.totals[i]!)));
+    }
+    expect(hard).toBeGreaterThan(normal);
+  }, 180000);
+
+  it('bots offer spare duplicates only in run-only rounds', () => {
+    const t = (id: number, color: 'red' | 'blue', value: number) => ({ id, joker: false, color, value });
+    const view = (round: number) =>
+      ({ phase: 'swap', round, mySwapOffer: null, rack: [t(1, 'red', 5), t(2, 'red', 5), t(3, 'blue', 9), t(4, 'blue', 2)] }) as never;
+    expect(chooseSwap(view(1), by('bence'))).toEqual({ type: 'offerSwap', tileIds: [2] });
+    expect(chooseSwap(view(2), by('bence'))).toEqual({ type: 'offerSwap', tileIds: [] });
+  });
 });

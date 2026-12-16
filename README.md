@@ -20,9 +20,10 @@ that follows our house rules exactly, with online play, computer opponents and a
 - **The full rules, enforced.** A pure TypeScript rules engine checks every move: six rounds with
   a different first-meld requirement each, secret tile swaps, drawing from up to three piles,
   robbing other players' melds, joker swaps, and the bonus wins ("going rummy" in one turn).
-- **AI opponents with personalities.** Five named bots on two levels: Kata the beginner, Bence the
-  bold robber, Olga who is careful about what she discards, and more. They see only what a real
-  player would see.
+- **AI opponents with personalities.** Seven named bots on three levels: Kata the beginner, Bence the
+  bold robber, Olga who is careful about what she discards, and on Hard, Zoli, who counts every
+  tile he has seen and never feeds the next player. They see only what a real player would see,
+  and they take part in the secret tile swap too.
 - **Online multiplayer.** Create a private table, share a 4-letter code or an invite link, and fill
   empty seats with bots. The server checks every move, and players who drop out get their seat
   back when they reconnect.
@@ -38,7 +39,6 @@ that follows our house rules exactly, with online play, computer opponents and a
 - **Hungarian first, English too.** The game speaks Hungarian by default, with an English switch.
 - **Your own look.** Wood or plastic tiles, a green or black fourth colour, and a choice of
   tablecloth and rack colours, all changeable mid-game. Each player sees their own choice.
-- **Coming next:** a harder AI level.
 
 <p>
   <img src="docs/images/game.webp" alt="The same game in the flat 2D view" width="49%">
