@@ -424,7 +424,8 @@ button.viewtoggle { font-weight: 800; min-width: 48px; }
 .tb-buttons .rulesbtn { order: 1; }
 .robbedtag { background: rgba(160, 40, 40, 0.85); color: #fff4e0; border-radius: 8px; padding: 0 6px; font-size: 0.75rem; font-weight: 700; cursor: help; }
 .scene3d .overlay.center { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); }
-.tb-brand .muted { white-space: nowrap; }
+.tb-brand { min-width: 0; }
+.tb-brand .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 /* End of the match: a podium with medals. */
 .podium { display: flex; justify-content: center; align-items: flex-end; gap: 8px; margin: 10px 0 18px; }
@@ -458,3 +459,5 @@ button.viewtoggle { font-weight: 800; min-width: 48px; }
 }
 
 .newversion { display: flex; align-items: center; gap: 10px; justify-content: center; margin: 6px; padding: 6px 12px; border-radius: 8px; background: rgba(242, 194, 48, 0.18); }
+
+.celebration { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }

@@ -25,6 +25,9 @@ import { Slot } from './Slots';
 import { type Corner, type Glow, Scene3D, type Side } from './three/Scene3D';
 import { TileView } from './TileView';
 import { useFlip } from './flip';
+import { Celebration } from './Celebration';
+import { setSoundOn, soundOn } from './sound';
+import { useTableFx } from './tableFx';
 import { clothOf, rackOf, useLook } from './look';
 import { LookEditor } from './SettingsForm';
 
@@ -247,6 +250,8 @@ export function Table(props: TableProps) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const rootRef = useRef<HTMLElement>(null);
   useFlip(rootRef, `${game.round}-${mode}`);
+  const celebrate = useTableFx(view);
+  const [sound, setSound] = useState(soundOn);
   const press = useRef<{ id: number; x: number; y: number; ids: number[] | null } | null>(null);
   const justDragged = useRef(false);
   const dropRef = useRef<(target: string, ids: number[], fromDs?: number) => void>(() => {});
@@ -767,6 +772,17 @@ export function Table(props: TableProps) {
                 <button className="ghost lookbtn" title={t('look')} aria-label={t('look')} onClick={() => setLookOpen(true)}>
                   🎨
                 </button>
+                <button
+                  className="ghost soundbtn"
+                  title={sound ? t('soundOff') : t('soundOn')}
+                  aria-label={sound ? t('soundOff') : t('soundOn')}
+                  onClick={() => {
+                    setSoundOn(!sound);
+                    setSound(!sound);
+                  }}
+                >
+                  {sound ? '🔊' : '🔇'}
+                </button>
                 {game.phase !== 'play' ? null : iAgreed && !props.agreeAll ? (
                   <button className="ghost endround" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
                     {t('withdrawAgree')}
@@ -867,6 +883,7 @@ export function Table(props: TableProps) {
           </div>
         </div>
       )}
+      {celebrate && <Celebration kind={celebrate} />}
       {drag && (
         <div className="dragghost" style={{ left: drag.x, top: drag.y }}>
           {drag.ids.map(tileById).filter((x): x is Tile => !!x).map((x) => (
