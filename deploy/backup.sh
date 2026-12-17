@@ -2,7 +2,8 @@
 # Nightly backup of the game data, run by faromi-backup.timer (see deploy/README.md).
 # Takes a consistent copy of the SQLite database (accounts, ratings, match history) and the saved
 # tables, keeps the last 7 on this machine, and copies each one to BACKUP_TARGET over SSH
-# (for example pi@raspi3:faromi-backups), where copies older than 60 days are removed.
+# (for example pi@raspi3:faromi-backups), where copies older than 60 days are removed, and/or
+# to a Cloudflare R2 bucket when R2_BUCKET is set (credentials: see deploy/README.md).
 set -euo pipefail
 DATA_DIR=${DATA_DIR:-$HOME/faromi-data}
 LOCAL_DIR=${LOCAL_DIR:-$DATA_DIR/backups}
@@ -35,6 +36,10 @@ if [ -n "${BACKUP_TARGET:-}" ]; then
   scp -q -o BatchMode=yes "$file" "$BACKUP_TARGET/"
   ssh -o BatchMode=yes "$host" "find '$dir' -name 'faromi-*.tar.gz' -mtime +$KEEP_REMOTE_DAYS -delete"
   echo "Copied to $BACKUP_TARGET"
-else
-  echo "BACKUP_TARGET is not set: kept the local copy only."
+fi
+if [ -n "${R2_BUCKET:-}" ]; then
+  node "$(dirname "$0")/r2-upload.mjs" "$file"
+fi
+if [ -z "${BACKUP_TARGET:-}" ] && [ -z "${R2_BUCKET:-}" ]; then
+  echo "No BACKUP_TARGET or R2_BUCKET: kept the local copy only."
 fi

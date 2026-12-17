@@ -11,4 +11,6 @@ User=YOURUSER
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
 Environment=DATA_DIR=/home/YOURUSER/faromi-data
 Environment=BACKUP_TARGET=BACKUPTARGET
+# R2 credentials (R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET), readable only by root:
+EnvironmentFile=-/etc/faromi-backup.env
 ExecStart=/home/YOURUSER/faromi/deploy/backup.sh

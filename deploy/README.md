@@ -117,6 +117,26 @@ sudo systemctl enable --now faromi-backup.timer
 sudo systemctl start faromi-backup && journalctl -u faromi-backup -n 5
 ```
 
+Leave out step 1 and use `-e "s#BACKUPTARGET##"` in step 2 if you only want R2 (below).
+
+#### Off-site copy in Cloudflare R2
+
+1. In the Cloudflare dashboard, R2: create a bucket (e.g. `faromi-backups`). Under its Settings,
+   add an Object lifecycle rule: delete objects 60 days after upload.
+2. R2, Manage API tokens: create a token with **Object Read & Write** on that bucket only.
+   Note the Access Key ID, the Secret Access Key and your Account ID.
+3. On the Pi, put them in a file only root can read:
+
+```sh
+sudo install -m 600 /dev/null /etc/faromi-backup.env
+sudo nano /etc/faromi-backup.env
+#   R2_ACCOUNT_ID=...
+#   R2_ACCESS_KEY_ID=...
+#   R2_SECRET_ACCESS_KEY=...
+#   R2_BUCKET=faromi-backups
+sudo systemctl daemon-reload && sudo systemctl start faromi-backup && journalctl -u faromi-backup -n 5
+```
+
 To restore a backup: `sudo systemctl stop faromi`, unpack it
 (`tar -xzf faromi-<date>.tar.gz -C ~/faromi-data`, which puts back `faromi.db` and `tables.json`),
 then `sudo systemctl start faromi`.
