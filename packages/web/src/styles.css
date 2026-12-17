@@ -486,3 +486,17 @@ table.history td.muted { white-space: nowrap; }
 .rack .slot { width: var(--tw); height: var(--th); border-radius: 7px; }
 .dragging .rack .slot.drop-over { outline: 2px dashed var(--accent); outline-offset: -2px; background: rgba(255, 255, 255, 0.12); }
 .dragging .rack .tile.drop-over:not(.lifted) { box-shadow: -4px 0 0 var(--accent), 0 3px 6px rgba(0, 0, 0, 0.35); }
+
+/* Box selection on the rack. */
+.selbox { position: fixed; z-index: 60; pointer-events: none; border: 1.5px dashed #f2c14e; background: rgba(242, 193, 78, 0.14); border-radius: 4px; }
+.rack .slot { touch-action: none; }
+
+/* Melds ready to lay: dashed outline (click = back to the rack) and a round yellow ✓. */
+.meld.staged { background: none; cursor: pointer; }
+.laycheck {
+  width: 40px; height: 40px; padding: 0; border-radius: 50%; border: none; align-self: center;
+  background: var(--accent); color: #2a2116; font-size: 1.35rem; font-weight: 800; line-height: 40px; cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.laycheck:hover:not(:disabled) { transform: scale(1.08); }
+.laycheck:disabled { background: #8d8470; cursor: default; box-shadow: none; }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   type Action,
+  type Color,
+  type RoundNumber,
   type CellSpec,
   type LogEntry,
   type Meld,
@@ -236,18 +238,19 @@ export function Table(props: TableProps) {
 
   async function extend(meld: Meld, tiles: Tile[] = selectedTiles, preferLow = jokersLow) {
     if (tiles.length === 0) return setError(t('needSelect'));
-    const cells = extensionCells(meld, tiles, colors, preferLow);
+    const cells = extensionCells(meld, tiles, colors, preferLow, view.round);
     if (!cells) return setError(t('notFit'));
     if (await act({ type: 'extend', meldId: meld.id, cells })) setSelected([]);
   }
 
   /** Robbery, done for the player: the tiles taken are the ones worth the most points allowed. */
   async function startRob(meld: Meld, tiles: Tile[] = selectedTiles) {
-    if (tiles.length !== 1) return setError(t('needOne'));
-    const tile = tiles[0]!;
-    const add = robCell(meld, tile, colors, view.round);
-    if (!add) return setError(t('notFit'));
-    if (await act({ type: 'rob', meldId: meld.id, add, take: bestTake(meld, add, view.round) })) setSelected([]);
+    if (tiles.length === 0) return setError(t('needSelect'));
+    // Several tiles rob one after another, in an order where each one fits (Dave, 2026-12-17).
+    const plan = robPlan(meld, tiles, colors, view.round);
+    if (!plan) return setError(t('notFit'));
+    for (const step of plan) if (!(await act({ type: 'rob', meldId: meld.id, add: step.add, take: step.take }))) return;
+    setSelected([]);
   }
 
   async function swapJoker(meld: Meld, jokerId: number, tiles: Tile[] = selectedTiles) {
@@ -352,8 +355,8 @@ export function Table(props: TableProps) {
     if (kind === 'meld') {
       const meld = view.melds.find((m) => m.id === Number(a));
       if (!meld) return false;
-      if (meld.owner === seat) return play && addable(meld) && !!extensionCells(meld, tiles, colors);
-      return robOk && tiles.length === 1 && robbable(meld) && !!robCell(meld, tiles[0]!, colors, view.round);
+      if (meld.owner === seat) return play && addable(meld) && !!extensionCells(meld, tiles, colors, false, view.round);
+      return robOk && tiles.length > 0 && robbable(meld) && !!robPlan(meld, tiles, colors, view.round);
     }
     return false;
   }
@@ -460,6 +463,65 @@ export function Table(props: TableProps) {
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', cancel);
   }
+
+  /**
+   * Box selection: press on an empty place of the rack and draw a box over tiles (Dave, 2026-12-17).
+   * With Shift or Ctrl the boxed tiles are added to the selection.
+   */
+  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
+  const boxEnded = useRef(false);
+  function startBox(e: React.PointerEvent) {
+    if (e.button !== 0) return;
+    const base = e.shiftKey || e.ctrlKey || e.metaKey ? selected : [];
+    const x0 = e.clientX, y0 = e.clientY;
+    let moved = false;
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return;
+      moved = true;
+      ev.preventDefault();
+      const r = { left: Math.min(x0, ev.clientX), right: Math.max(x0, ev.clientX), top: Math.min(y0, ev.clientY), bottom: Math.max(y0, ev.clientY) };
+      const hit: number[] = [];
+      for (const el of document.querySelectorAll<HTMLElement>('.mine .rack [data-tile], .mine .pendingJoker [data-tile]')) {
+        const b = el.getBoundingClientRect();
+        if (b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom) hit.push(Number(el.dataset.tile));
+      }
+      setSelected([...new Set([...base, ...hit])]);
+      setBox({ x0, y0, x1: ev.clientX, y1: ev.clientY });
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      setBox(null);
+      // The click that ends the box must not drop the selection (the next press clears this).
+      boxEnded.current = moved;
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }
+
+  // A click anywhere that is not a tile, a button or a place the selection can go drops the selection.
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  useEffect(() => {
+    const onDown = () => (boxEnded.current = false);
+    const onClick = (e: MouseEvent) => {
+      if (boxEnded.current) return void (boxEnded.current = false);
+      if (justDragged.current || selectedRef.current.length === 0) return;
+      const el = e.target as Element | null;
+      if (!el?.closest || el.closest('[data-tile], button, input, select, label, a, .modal, canvas, .seg')) return;
+      const key = el.closest('[data-drop]')?.getAttribute('data-drop');
+      if (key && !key.startsWith('slot:') && key !== 'rack' && canDropRef.current(key, selectedRef.current)) return;
+      setSelected([]);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('click', onClick);
+    };
+  }, []);
 
   /** Classes for a drop target while a tile is dragged. */
   const dropCls = (key: string) => {
@@ -580,28 +642,26 @@ export function Table(props: TableProps) {
             {myTurn && !opening && game.turn.cycle === 1 && <div className="turnhint">{t('firstCycleHint')}</div>}
           </div>
   );
+  // Melds ready to lay: only a yellow dashed outline and a yellow ✓ (Dave, 2026-12-17).
+  // A click on one sends its tiles back to the rack.
+  const unstage = (i: number) => setStaged(staged.filter((_, j) => j !== i));
   const stagedEl = (
     <>
-            {staged.map((spec, i) => (
-              <div key={`s${i}`} className="meld staged">
-                <span className="tag">{t('staged')}</span>
-                {specTiles(spec, pool).map((x, j) => (
-                  <TileView key={j} tile={x} small />
-                ))}
-              </div>
-            ))}
-            {staged.length > 0 && (
-              <div className="stagedctl">
-                <button className="primary" disabled={!canPlay} onClick={() => void layStaged()} title={t('layMelds')}>
-                  ✔ {t('layMelds')}
-                </button>
-                <button className="ghost" onClick={() => setStaged([])} title={t('cancel')} aria-label={t('cancel')}>
-                  ✕
-                </button>
-              </div>
-            )}
+      {staged.map((spec, i) => (
+        <div key={`s${i}`} className="meld staged" title={t('unstage')} onClick={() => unstage(i)}>
+          {specTiles(spec, pool).map((x, j) => (
+            <TileView key={j} tile={x} small />
+          ))}
+        </div>
+      ))}
+      {staged.length > 0 && (
+        <button className="laycheck" disabled={!canPlay} onClick={() => void layStaged()} title={t('layMelds')} aria-label={t('layMelds')}>
+          ✓
+        </button>
+      )}
     </>
   );
+  const stagedMelds: Meld[] = staged.map((spec, i) => specMeld(spec, pool, seat, -1 - i));
   const receivedEl = received.length > 0 && game.turn.cycle === 1 && (
     <div className="received">
       {t('received')} {received.map((x) => <TileView key={x.id} tile={x} small />)}
@@ -646,6 +706,11 @@ export function Table(props: TableProps) {
             canTakeAdulap={canTakeAdulap}
             onAdulap={() => void act({ type: 'takeFaceUp' })}
             glow={glow3d}
+            onMiss={() => !justDragged.current && setSelected([])}
+            staged={stagedMelds}
+            canLay={canPlay}
+            onLay={() => void layStaged()}
+            onUnstage={unstage}
             meldClick={(m) =>
               selected.length > 0 && canDrop(`meld:${m.id}`, selected) ? () => void (m.owner === seat ? extend(m) : startRob(m)) : undefined
             }
@@ -767,12 +832,7 @@ export function Table(props: TableProps) {
       )}
 
       <section className={`mine panel ${dropCls('rack')}`} data-drop="rack">
-        {mode === '3d' && (receivedEl || staged.length > 0) && (
-          <div className="melds staged3d">
-            {receivedEl}
-            {stagedEl}
-          </div>
-        )}
+        {mode === '3d' && receivedEl && <div className="melds staged3d">{receivedEl}</div>}
         {pending && myTurn && (
           <div className="pendingJoker">
             <span>{t('pendingJoker')}</span>
@@ -792,6 +852,7 @@ export function Table(props: TableProps) {
             onToggle={toggle}
             fresh={myTurn ? game.turn.drawnIds : []}
             onPress={game.phase === 'play' || game.phase === 'swap' ? startPress : undefined}
+            onBox={startBox}
             lifted={drag?.ids ?? []}
             dropCls={dropCls}
             sort={
@@ -945,6 +1006,12 @@ export function Table(props: TableProps) {
         </div>
       )}
       {celebrate && <Celebration kind={celebrate} />}
+      {box && (
+        <div
+          className="selbox"
+          style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }}
+        />
+      )}
       {drag && (
         <div className="dragghost" style={{ left: drag.x, top: drag.y }}>
           {drag.ids.map(tileById).filter((x): x is Tile => !!x).map((x) => (
@@ -954,6 +1021,19 @@ export function Table(props: TableProps) {
       )}
     </main>
   );
+}
+
+/** A meld that is ready to lay, as a meld the 3D table can show. */
+function specMeld(spec: MeldSpec, pool: Tile[], owner: number, id: number): Meld {
+  const tile = (tileId: number) => pool.find((x) => x.id === tileId)!;
+  if (spec.kind === 'run') {
+    const cells = spec.cells.filter((c) => tile(c.tileId)).map((c) => ({ tile: tile(c.tileId), pos: c.pos })).sort((a, b) => a.pos - b.pos);
+    const real = cells.find((c) => !c.tile.joker);
+    return { id, owner, kind: 'run', color: real ? real.tile.color : 'red', cells, ownerPoints: 0 };
+  }
+  const cells = spec.cells.filter((c) => tile(c.tileId)).map((c) => ({ tile: tile(c.tileId), color: c.color }));
+  const real = cells.find((c) => !c.tile.joker);
+  return { id, owner, kind: 'set', value: real ? real.tile.value : 0, cells, ownerPoints: 0 };
 }
 
 function specTiles(spec: MeldSpec, pool: Tile[]): Tile[] {
@@ -996,12 +1076,13 @@ function Rack(props: {
   fresh?: number[];
   sort: React.ReactNode;
   onPress?: (id: number, e: React.PointerEvent) => void;
+  onBox?: (e: React.PointerEvent) => void;
   lifted?: number[];
 }) {
   return (
     <div className="rackwrap">
     {props.sort}
-    <div className="rack">
+    <div className="rack" onPointerDown={props.onBox ? (e) => !(e.target as Element).closest('[data-tile]') && props.onBox!(e) : undefined}>
       {props.cells.map((x, i) =>
         x ? (
           <TileView
@@ -1209,6 +1290,36 @@ function Podium(props: {
       })}
     </div>
   );
+}
+
+export interface RobStep {
+  add: CellSpec;
+  take: number[];
+}
+
+/**
+ * Robbing with several tiles: one robbery per tile, in the first order where every tile fits
+ * the meld as the earlier robberies left it. Null when no order works.
+ */
+export function robPlan(meld: Meld, tiles: Tile[], colors: Color[], round: RoundNumber): RobStep[] | null {
+  if (tiles.length === 0 || tiles.length > 5) return null;
+  const go = (m: Meld, left: Tile[]): RobStep[] | null => {
+    if (left.length === 0) return [];
+    for (const tile of left) {
+      const add = robCell(m, tile, colors, round);
+      if (!add) continue;
+      if (m.kind === 'set' && round === 2 && m.cells.length >= 4) continue;
+      const take = bestTake(m, add, round);
+      const next: Meld =
+        m.kind === 'run'
+          ? { ...m, cells: [...m.cells.filter((c) => !take.includes(c.tile.id)), { tile, pos: add.pos! }].sort((a, b) => a.pos - b.pos) }
+          : { ...m, cells: [...m.cells.filter((c) => !take.includes(c.tile.id)), { tile, color: add.color! }] };
+      const rest = go(next, left.filter((x) => x !== tile));
+      if (rest) return [{ add, take }, ...rest];
+    }
+    return null;
+  };
+  return go(meld, tiles);
 }
 
 /**

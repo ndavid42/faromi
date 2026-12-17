@@ -1,4 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef } from 'react';
+import { motionOff } from './look';
 
 /**
  * Tiles glide to their new place (FLIP). After every render each tile ([data-tile]) is
@@ -61,7 +62,7 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown):
       !last.current ||
       last.current.key !== resetKey ||
       last.current.size !== size ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      motionOff();
     last.current = { key: resetKey, size };
     const now = new Map<string, Point>();
     const ghost = new Map<string, Point>();

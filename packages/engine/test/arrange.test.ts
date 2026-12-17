@@ -47,3 +47,27 @@ describe('arrange', () => {
     expect(robCell(s, tiles('J')[0]!, ['red', 'blue', 'yellow', 'green'], 6)!.color).toBe('red');
   });
 });
+
+describe('which tiles fit a meld (Dave, 2026-12-17: melds lit up for tiles that did not fit)', () => {
+  const colors = ['red', 'blue', 'yellow', 'green'] as const;
+  const r10 = run(1, 0, 'R10 R11 R12');
+  const b12 = run(3, 0, 'B12 B13 B1');
+  const b7 = run(4, 0, 'B7 B8 B9 B10');
+  it('a run takes only its own colour, only beyond its ends', () => {
+    for (const [meld, label] of [[b7, 'G6'], [r10, 'B12'], [b12, 'B12'], [r10, 'Y9'], [b7, 'Y9']] as const) {
+      expect(extensionCells(meld, tiles(label), [...colors]), `${label} on meld ${meld.id}`).toBeNull();
+      expect(robCell(meld, tiles(label)[0]!, [...colors], 1), `rob ${label} on meld ${meld.id}`).toBeNull();
+    }
+    expect(extensionCells(b7, tiles('B6'), [...colors])).not.toBeNull();
+    expect(extensionCells(r10, tiles('R9 R13'), [...colors])).not.toBeNull();
+    expect(robCell(b7, tiles('B11')[0]!, [...colors], 1)).not.toBeNull();
+  });
+  it('a set takes only its value in a missing colour', () => {
+    const s = set(5, 0, 'R7 B7 Y7');
+    expect(extensionCells(s, tiles('G8'), [...colors])).toBeNull();
+    expect(extensionCells(s, tiles('R7'), [...colors])).toBeNull();
+    expect(extensionCells(s, tiles('G7'), [...colors])).not.toBeNull();
+    expect(robCell(s, tiles('G8')[0]!, [...colors], 2)).toBeNull();
+    expect(robCell(s, tiles('B7')[0]!, [...colors], 2)).toBeNull();
+  });
+});

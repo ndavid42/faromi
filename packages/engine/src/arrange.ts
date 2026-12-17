@@ -84,17 +84,29 @@ export function arrangeSet(tiles: Tile[], colors: Color[], round: RoundNumber): 
   };
 }
 
-/** Where tiles go when added to a meld's ends (own meld extension). */
-/** preferLow: jokers that only lengthen a run go before its first tile instead of after its last. */
-export function extensionCells(meld: Meld, tiles: Tile[], colors: Color[], preferLow = false): CellSpec[] | null {
+/**
+ * Where tiles go when added to a meld's ends (own meld extension), or null when they don't fit:
+ * a run takes tiles of its colour just beyond its ends (gaps only filled by jokers), a set takes
+ * tiles of its value in colours it lacks (in round 6 one colour may be there twice).
+ * preferLow: jokers that only lengthen a run go before its first tile instead of after its last.
+ */
+export function extensionCells(meld: Meld, tiles: Tile[], colors: Color[], preferLow = false, round?: RoundNumber): CellSpec[] | null {
   if (meld.kind === 'set') {
     const present = meld.cells.map((c) => c.color);
-    const missing = colors.filter((c) => !present.includes(c));
+    const real = tiles.filter((t) => !t.joker);
+    if (real.some((t) => t.value !== meld.value)) return null;
+    const all = [...present, ...real.map((t) => t.color)];
+    const counts = new Map<Color, number>();
+    for (const c of all) counts.set(c, (counts.get(c) ?? 0) + 1);
+    const doubles = [...counts.values()].filter((n) => n > 1);
+    const doubleOk = round === 6 ? doubles.length <= 1 && doubles.every((n) => n === 2) : doubles.length === 0;
+    if (!doubleOk) return null;
+    const missing = colors.filter((c) => !all.includes(c));
     let k = 0;
     const out: CellSpec[] = [];
     for (const t of tiles) {
       if (t.joker) {
-        const c = missing.filter((m) => !tiles.some((x) => !x.joker && x.color === m))[k++];
+        const c = missing[k++];
         if (!c) return null;
         out.push({ tileId: t.id, color: c });
       } else out.push({ tileId: t.id, color: t.color });
@@ -105,9 +117,13 @@ export function extensionCells(meld: Meld, tiles: Tile[], colors: Color[], prefe
   const max = meld.cells[meld.cells.length - 1]!.pos;
   const real = tiles.filter((t) => !t.joker);
   const jokers = tiles.filter((t) => t.joker);
-  const cells: CellSpec[] = real.map((t) => ({ tileId: t.id, pos: t.value === 1 && max >= 13 ? 14 : t.value }));
-  const above = cells.filter((c) => c.pos! > max).map((c) => c.pos!);
-  const below = cells.filter((c) => c.pos! < min).map((c) => c.pos!);
+  if (real.some((t) => t.color !== meld.color)) return null;
+  const cells: CellSpec[] = real.map((t) => ({ tileId: t.id, pos: t.value === 1 && max >= 12 ? 14 : t.value }));
+  const posList = cells.map((c) => c.pos!);
+  // Only beyond the ends, each place once.
+  if (posList.some((p) => p >= min && p <= max) || new Set(posList).size !== posList.length) return null;
+  const above = posList.filter((p) => p > max);
+  const below = posList.filter((p) => p < min);
   const free: number[] = [];
   if (above.length) for (let p = max + 1; p < Math.max(...above); p++) if (!above.includes(p)) free.push(p);
   if (below.length) for (let p = min - 1; p > Math.min(...below); p--) if (!below.includes(p)) free.push(p);
@@ -133,11 +149,17 @@ export function robCell(meld: Meld, tile: Tile, colors: Color[], round: RoundNum
       if (min > 1) return { tileId: tile.id, pos: min - 1 };
       return null;
     }
+    if (tile.color !== meld.color) return null;
     const pos = tile.value === 1 && max === 13 ? 14 : tile.value;
     return pos === min - 1 || pos === max + 1 ? { tileId: tile.id, pos } : null;
   }
-  if (!tile.joker) return { tileId: tile.id, color: tile.color };
   const present = meld.cells.map((c) => c.color);
+  if (!tile.joker) {
+    if (tile.value !== meld.value) return null;
+    // Round 6 robs a set through its doubled colour; otherwise the tile brings a missing colour.
+    if (round !== 6 && present.includes(tile.color)) return null;
+    return { tileId: tile.id, color: tile.color };
+  }
   if (round === 6) {
     const dup = duplicatedColor(meld);
     const c = colors.find((x) => x !== dup);

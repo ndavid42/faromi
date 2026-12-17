@@ -13,7 +13,10 @@ export interface Look {
   fourth: 'green' | 'black';
   cloth: Cloth;
   rack: RackKind;
+  /** Animations and celebrations: 'auto' follows the system's "reduce motion" setting. */
+  motion: Motion;
 }
+export type Motion = 'auto' | 'on' | 'off';
 export type TileDesign = 'painted' | 'ink';
 export type Cloth = 'auto' | 'walnut' | 'linen' | 'felt' | 'blue' | 'burgundy';
 export type RackKind = 'auto' | 'pine' | 'walnut' | 'black' | 'white';
@@ -36,7 +39,7 @@ export const RACK_COLOR: Record<Exclude<RackKind, 'auto'>, [string, string]> = {
   white: ['#ece8de', '#ece8de'],
 };
 
-export const DEFAULT_LOOK: Look = { material: 'wood', design: 'painted', fourth: 'green', cloth: 'auto', rack: 'auto' };
+export const DEFAULT_LOOK: Look = { material: 'wood', design: 'painted', fourth: 'green', cloth: 'auto', rack: 'auto', motion: 'auto' };
 const STORE = 'faromi-look';
 
 export function loadLook(): Look {
@@ -49,6 +52,7 @@ export function loadLook(): Look {
       fourth: raw.fourth === 'black' ? 'black' : 'green',
       cloth: raw.cloth && (raw.cloth === 'auto' || CLOTHS.includes(raw.cloth as never)) ? raw.cloth : 'auto',
       rack: raw.rack && (raw.rack === 'auto' || RACKS.includes(raw.rack as never)) ? raw.rack : 'auto',
+      motion: raw.motion === 'on' || raw.motion === 'off' ? raw.motion : 'auto',
     };
   } catch {
     return DEFAULT_LOOK;
@@ -71,3 +75,15 @@ export const shownColor = (c: Color, l: Look): Color => (c === 'green' || c === 
 
 export const LookContext = createContext<{ look: Look; setLook: (l: Look) => void }>({ look: DEFAULT_LOOK, setLook: () => undefined });
 export const useLook = () => useContext(LookContext);
+
+/** Whether animations are off: by the player's choice, or (on 'auto') by the system setting. */
+export function motionOff(): boolean {
+  const m = loadLook().motion;
+  if (m !== 'auto') return m === 'off';
+  return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** Whether the system asks for less motion (shown next to the 'auto' choice). */
+export function systemReducedMotion(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}

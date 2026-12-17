@@ -314,3 +314,44 @@ export function labelTexture(text: string, sub: string, highlight: boolean, bot:
   cache.set(key, t);
   return t;
 }
+
+/** The yellow dashed outline of a meld that is ready to lay, for a box of w x d table units. */
+export function dashedBoxTexture(w: number, d: number): THREE.Texture {
+  const key = `dash|${w.toFixed(1)}|${d.toFixed(1)}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const s = 24;
+  const [c, ctx] = canvas(Math.round(w * s), Math.round(d * s));
+  ctx.strokeStyle = '#f2c14e';
+  ctx.lineWidth = 0.22 * s;
+  ctx.setLineDash([0.7 * s, 0.45 * s]);
+  roundRect(ctx, ctx.lineWidth, ctx.lineWidth, c.width - 2 * ctx.lineWidth, c.height - 2 * ctx.lineWidth, 0.6 * s);
+  ctx.stroke();
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
+
+/** The face of the yellow "lay" button: a dark check mark on a yellow disc. */
+export function checkTexture(enabled: boolean): THREE.Texture {
+  const key = `check|${enabled}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const [c, ctx] = canvas(128, 128);
+  ctx.fillStyle = enabled ? '#f2c14e' : '#8d8470';
+  ctx.beginPath();
+  ctx.arc(64, 64, 62, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#2a2116';
+  ctx.lineWidth = 14;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(34, 66);
+  ctx.lineTo(55, 88);
+  ctx.lineTo(95, 42);
+  ctx.stroke();
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}

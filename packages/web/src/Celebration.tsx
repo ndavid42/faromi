@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { play } from './sound';
+import { motionOff } from './look';
 
 /**
  * A celebration over the whole page: confetti for a round you won, confetti and fireworks for
@@ -13,7 +14,7 @@ export function Celebration(props: { kind: 'confetti' | 'fireworks'; seconds?: n
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!canvas || motionOff()) return;
     const g = canvas.getContext('2d');
     if (!g) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);

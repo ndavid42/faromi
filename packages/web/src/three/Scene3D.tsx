@@ -2,7 +2,8 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { type MutableRefObject, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Color, Meld, PlayerView, Tile } from '@faromi/engine';
-import { type ClothKind, type Material, type RackKind, type TileDesign, backTexture, chipTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
+import { type ClothKind, type Material, type RackKind, type TileDesign, backTexture, checkTexture, chipTexture, dashedBoxTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
+import { motionOff } from '../look';
 
 /**
  * The table in 3D, seen from the player's own seat. The player's own rack stays a flat panel under
@@ -42,6 +43,14 @@ export interface Scene3DProps {
   glow: (key: string) => Glow;
   /** Click on a meld with tiles selected: add or rob. */
   meldClick: (meld: Meld) => (() => void) | undefined;
+  /** A click on the table that hit nothing clickable. */
+  onMiss?: () => void;
+  /** The viewer's melds that are ready to lay (ids -1, -2, ...), shown after their laid melds. */
+  staged?: Meld[];
+  canLay?: boolean;
+  onLay?: () => void;
+  /** A click on a staged meld sends its tiles back to the rack. */
+  onUnstage?: (index: number) => void;
   onJoker?: (meld: Meld, jokerId: number) => void;
   inert: (meld: Meld) => boolean;
   /** Filled by the scene: drop keys under a screen point, nearest first. */
@@ -154,7 +163,7 @@ function useFlight(group: MutableRefObject<THREE.Group | null>, id: number | und
     const from = known ?? (spawn ? new THREE.Vector3(...spawn) : null);
     flights.set(id, here);
     if (!flightsReady || !from || from.distanceTo(here) < 1.5) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (motionOff()) return;
     const to = g.position.clone();
     const fromLocal = g.parent ? g.parent.worldToLocal(from.clone()) : from.clone();
     anim.current = { from: fromLocal, to, t0: performance.now() };
@@ -459,6 +468,60 @@ function MeldGroup(props: { placed: Placed; material: Material; glow: (key: stri
   );
 }
 
+/** A meld ready to lay: its tiles inside a yellow dashed outline; the last one has the yellow ✓ button. */
+function StagedGroup(props: { placed: Placed; material: Material; spawn: [number, number, number]; onClick?: () => void; button?: { can: boolean; onLay?: () => void } }) {
+  const { placed, material } = props;
+  const h = thickness(material);
+  const turned = placed.rot !== 0;
+  // The button sits just past the meld's end, along the zone.
+  const bx = turned ? placed.box.x : placed.box.x + placed.box.w / 2 + 2;
+  const bz = turned ? placed.box.z + placed.box.d / 2 + 2 : placed.box.z;
+  const [hover, hoverProps] = useHover();
+  return (
+    <group>
+      <group
+        onClick={
+          props.onClick
+            ? (e) => {
+                e.stopPropagation();
+                props.onClick!();
+              }
+            : undefined
+        }
+      >
+        <mesh position={[placed.box.x, 0.025, placed.box.z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+          <planeGeometry args={[placed.box.w + 0.4, placed.box.d + 0.4]} />
+          <meshBasicMaterial map={dashedBoxTexture(placed.box.w + 0.4, placed.box.d + 0.4)} transparent depthWrite={false} toneMapped={false} />
+        </mesh>
+        {placed.tiles.map((t) => (
+          <TileMesh key={t.tile.id} tile={t.tile} material={material} position={[t.x, 0, t.z]} rotationY={placed.rot} standsFor={t.standsFor} spawn={props.spawn} />
+        ))}
+      </group>
+      {props.button && (
+        <group
+          position={[bx, 0, bz]}
+          userData={{ id: 'lay' }}
+          scale={hover && props.button.can ? 1.12 : 1}
+          {...hoverProps}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (props.button!.can) props.button!.onLay?.();
+          }}
+        >
+          <mesh position={[0, h / 2 + 0.1, 0]} castShadow>
+            <cylinderGeometry args={[1.5, 1.5, h + 0.2, 40]} />
+            <meshStandardMaterial color={props.button.can ? ACCENT : '#8d8470'} roughness={0.5} />
+          </mesh>
+          <mesh position={[0, h + 0.22, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+            <circleGeometry args={[1.5, 40]} />
+            <meshBasicMaterial map={checkTexture(props.button.can)} toneMapped={false} />
+          </mesh>
+        </group>
+      )}
+    </group>
+  );
+}
+
 // ---------- centre: talon, adulap, discard stacks ----------
 
 /** Depth of the talon's first row: a little toward the viewer from the centre. */
@@ -694,7 +757,7 @@ export function Scene3D(props: Scene3DProps) {
     return [x, 4, z];
   };
   return (
-    <Canvas shadows dpr={[1, 2]} frameloop="demand" gl={{ toneMapping: THREE.NeutralToneMapping }} camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={() => undefined}>
+    <Canvas shadows dpr={[1, 2]} frameloop="demand" gl={{ toneMapping: THREE.NeutralToneMapping }} camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={(e) => e.type === 'click' && props.onMiss?.()}>
       <CameraRig onTall={setTall} />
       <FlightsReady />
       <Picker pickRef={props.pickRef} />
@@ -729,17 +792,25 @@ export function Scene3D(props: Scene3DProps) {
       {seats.map((s) => {
         const side = props.sideOf(s);
         const onTurn = view.phase === 'play' && view.turn.seat === s;
-        const placed = layoutMelds(
-          view.melds.filter((m) => m.owner === s),
-          side,
-          tall,
-        );
+        const own = view.melds.filter((m) => m.owner === s);
+        const placed = layoutMelds(s === view.seat && props.staged ? [...own, ...props.staged] : own, side, tall);
+        const lastStaged = placed.filter((p) => p.meld.id < 0).at(-1);
         return (
           <group key={s}>
             {s !== view.seat && (
               <Rack side={side} kind={props.rack} tall={tall} onTurn={onTurn} label={labelTexture(props.names[s]!, props.subtitle(s), onTurn, props.isBot(s))} />
             )}
-            {placed.map((p) => (
+            {placed.map((p) =>
+              p.meld.id < 0 ? (
+                <StagedGroup
+                  key={p.meld.id}
+                  placed={p}
+                  material={material}
+                  spawn={spawnOf(s)}
+                  onClick={props.onUnstage ? () => props.onUnstage!(-1 - p.meld.id) : undefined}
+                  button={p === lastStaged ? { can: !!props.canLay, onLay: props.onLay } : undefined}
+                />
+              ) : (
               <MeldGroup
                 key={p.meld.id}
                 placed={p}
@@ -751,7 +822,8 @@ export function Scene3D(props: Scene3DProps) {
                 tag={p.meld.robbed ? props.robbedTag(p.meld.ownerPoints) : null}
                 spawn={spawnOf(s)}
               />
-            ))}
+              ),
+            )}
             <DiscardStack
               id={`ds:${s}`}
               corner={props.cornerOf(s)}

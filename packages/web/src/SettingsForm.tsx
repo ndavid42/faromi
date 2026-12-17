@@ -1,5 +1,5 @@
 import type { Settings } from '@faromi/engine';
-import { CLOTHS, CLOTH_COLOR, type Look, RACKS, RACK_COLOR } from './look';
+import { CLOTHS, CLOTH_COLOR, type Look, RACKS, RACK_COLOR, systemReducedMotion } from './look';
 import { type Key, type Lang, colorName, tr } from './i18n';
 
 export function SettingsEditor(props: { lang: Lang; settings: Settings; onChange: (s: Settings) => void; ranked?: boolean }) {
@@ -45,6 +45,13 @@ export function LookEditor(props: { lang: Lang; look: Look; onChange: (l: Look) 
     <>
       <Choice label={t('material')} value={look.material} options={['wood', 'plastic'] as const} show={(v) => t(v)} onPick={(material) => props.onChange({ ...look, material })} />
       <Choice label={t('tileDesign')} value={look.design} options={['painted', 'ink'] as const} show={(v) => t(`design_${v}`)} onPick={(design) => props.onChange({ ...look, design })} />
+      <Choice
+        label={t('motion')}
+        value={look.motion}
+        options={['auto', 'on', 'off'] as const}
+        show={(v) => (v === 'auto' ? `${t('motion_auto')} (${systemReducedMotion() ? t('motion_off') : t('motion_on')})` : t(`motion_${v}`))}
+        onPick={(motion) => props.onChange({ ...look, motion })}
+      />
       <Choice label={t('fourthColor')} value={look.fourth} options={['green', 'black'] as const} show={(v) => colorName(lang, v)} onPick={(fourth) => props.onChange({ ...look, fourth })} />
       <Swatches
         label={t('cloth')}
