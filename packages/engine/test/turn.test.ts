@@ -47,6 +47,20 @@ describe('drawing', () => {
     expect(after.discards[0]!.map((x) => x.value)).toEqual([3]);
     expect(after.discards[1]!.map((x) => x.value)).toEqual([2]);
   });
+
+  it('refills an empty talon at the end of the turn, so the next player never sees it empty (Dave, 2026-12-17)', () => {
+    const s = scenario({
+      racks: [tiles('R5 R7'), tiles('B5')],
+      talon: [t('Y9')],
+      discards: [tiles('R1 R2'), tiles('B1 B2')],
+    });
+    const drew = play(s, 0, { type: 'draw', source: 'talon' });
+    expect(drew.talon.length).toBe(0);
+    const after = play(drew, 0, { type: 'discard', tileId: id(drew.players[0]!.rack, 'R7') });
+    expect(after.talon.length).toBe(3); // R1, R2 and B1; the tops R7 and B2 stay
+    expect(after.discards[0]!.map((x) => x.value)).toEqual([7]);
+    expect(after.discards[1]!.map((x) => x.value)).toEqual([2]);
+  });
 });
 
 describe('laying', () => {

@@ -658,6 +658,8 @@ function discard(state: GameState, seat: number, tileId: number): void {
   if (!isOpeningTurn(state) && !hasDrawn(turn) && !state.players.some((_, s) => anyDrawPossible(state, s))) {
     return endRound(state, null);
   }
+  // The talon never waits empty: once it runs out, the DSs (except each top tile) become a new talon.
+  if (state.talon.length === 0 && state.discards.some((ds) => ds.length > 1)) refillTalon(state);
   state.turnIndex++;
   const nextSeat = (seat + 1) % state.playerCount;
   state.turn = newTurn(nextSeat, Math.floor(state.turnIndex / state.playerCount) + 1);

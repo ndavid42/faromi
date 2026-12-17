@@ -100,12 +100,15 @@ button.flag:hover { opacity: 1; }
 .rackwrap { display: flex; gap: 6px; align-items: flex-start; }
 /* A two-tier rack, like the real one: up to 11 tiles a row. */
 .rack {
-  --tw: 48px; --th: 64px; --cols: 11;
-  display: grid; grid-template-columns: repeat(var(--cols), var(--tw)); grid-auto-rows: var(--th); gap: 10px 5px; padding: 8px;
-  border-radius: 10px; min-height: calc(2 * var(--th) + 26px); align-content: start;
+  --tw: 48px; --th: 64px; --cols: 11; --gy: 10px; --pad: 8px;
+  display: grid; grid-template-columns: repeat(var(--cols), var(--tw)); grid-auto-rows: var(--th); gap: var(--gy) 5px; padding: var(--pad);
+  border-radius: 10px; min-height: calc(2 * var(--th) + var(--gy) + 2 * var(--pad)); align-content: start;
   --r1: #8a5a33; --r2: #6d4527; --rg: #3e2614;
-  background: linear-gradient(to bottom, var(--r1) 0, var(--r2) calc(var(--th) + 10px), var(--rg) calc(var(--th) + 10px),
-    var(--rg) calc(var(--th) + 16px), var(--r1) calc(var(--th) + 16px), var(--r2) 100%);
+  /* The first tier, then a groove and a tier for every further row (a third row appears with many tiles). */
+  --first: calc(var(--pad) + var(--th) + var(--gy) / 2 - 3px);
+  background:
+    linear-gradient(to bottom, var(--r1), var(--r2)) 0 0 / 100% var(--first) no-repeat,
+    linear-gradient(to bottom, var(--rg) 0, var(--rg) 6px, var(--r1) 6px, var(--r2) 100%) 0 var(--first) / 100% calc(var(--th) + var(--gy)) repeat-y;
 }
 .rack .tile { width: var(--tw); height: var(--th); }
 .rack .tile .num { font-size: calc(var(--tw) * 0.55); }
@@ -314,7 +317,7 @@ td.minus { color: #ffb0a8; font-weight: 700; }
   .rackwrap { flex-direction: column; align-items: stretch; }
   .sorticons { flex-direction: row; }
   button.icon { width: 36px; height: 32px; }
-  .rack { --cols: 8; --tw: min(48px, calc((100vw - 75px) / 8)); --th: calc(var(--tw) * 1.33); gap: 8px 4px; padding: 6px; }
+  .rack { --cols: 8; --tw: min(48px, calc((100vw - 75px) / 8)); --th: calc(var(--tw) * 1.33); --gy: 8px; --pad: 6px; gap: var(--gy) 4px; }
   .felt { padding: 6px; gap: 6px; }
   .felt .center { padding: 12px 70px; min-height: 170px; gap: 14px; }
   .pile { min-width: 56px; }
@@ -422,3 +425,34 @@ button.viewtoggle { font-weight: 800; min-width: 48px; }
 .robbedtag { background: rgba(160, 40, 40, 0.85); color: #fff4e0; border-radius: 8px; padding: 0 6px; font-size: 0.75rem; font-weight: 700; cursor: help; }
 .scene3d .overlay.center { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%); }
 .tb-brand .muted { white-space: nowrap; }
+
+/* End of the match: a podium with medals. */
+.podium { display: flex; justify-content: center; align-items: flex-end; gap: 8px; margin: 10px 0 18px; }
+.podium .step { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 140px; text-align: center; }
+.podium .who { font-weight: 700; display: flex; align-items: center; gap: 4px; }
+.podium .pts { font-size: 1.15rem; font-weight: 800; }
+.podium .block {
+  width: 100%; border-radius: 6px 6px 0 0; margin-top: 4px; display: grid; place-items: center;
+  font-size: 1.6rem; font-weight: 800; color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(to bottom, #c9a06a, #8a5a33); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, 0.2);
+}
+.podium .place1 .block { height: 110px; }
+.podium .place2 .block { height: 80px; }
+.podium .place3 .block { height: 56px; }
+.podium .place4 .block { height: 32px; font-size: 1.1rem; }
+.medal {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 1.2rem;
+  color: rgba(0, 0, 0, 0.55); border: 3px solid rgba(0, 0, 0, 0.12);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), inset 0 2px 3px rgba(255, 255, 255, 0.7);
+}
+.podium .place1 .medal { width: 58px; height: 58px; font-size: 1.5rem; animation: medalshine 2.4s ease-in-out infinite; }
+.medal.gold { background: radial-gradient(circle at 35% 30%, #fff6c4, #f2c230 45%, #b8860b); }
+.medal.silver { background: radial-gradient(circle at 35% 30%, #ffffff, #c8cdd4 45%, #8a9099); }
+.medal.bronze { background: radial-gradient(circle at 35% 30%, #ffd9b0, #c27a3e 45%, #84481d); }
+.medal.aluminium { background: repeating-linear-gradient(100deg, #eef1f4 0 3px, #d9dee3 3px 6px); color: rgba(0, 0, 0, 0.4); }
+@keyframes medalshine { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg) scale(1.06); } }
+@media (max-width: 760px) {
+  .podium { gap: 4px; }
+  .podium .step { width: 23%; font-size: 0.85rem; }
+  .podium .who { flex-direction: column; gap: 0; }
+}

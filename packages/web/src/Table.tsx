@@ -1025,6 +1025,7 @@ function Scores(props: {
         ✕
       </button>
       <h1>{over ? t('matchOver') : t('roundOver')}</h1>
+      {over ? <Podium lang={lang} names={names} isBot={props.isBot} view={game} ratings={props.ratings} /> : null}
       <p>
         {t('round', { n: game.round })}:{' '}
         {last.winner !== null ? t('won', { name: names[last.winner]!, type: winName(lang, last.winType!) }) : t('noWinner')}
@@ -1063,30 +1064,10 @@ function Scores(props: {
           })}
         </tbody>
       </table>
-      {over ? (
-        <ul className="standings">
-          {standings(game).map((r) => (
-            <li key={r.seat}>
-              {t('place', { n: r.place })}: {names[r.seat]} ({r.total})
-              {props.ratings?.[r.seat] && props.ratings[r.seat]!.before !== props.ratings[r.seat]!.after && (
-                <span className="muted small">
-                  {' '}
-                  ·{' '}
-                  {t('ratingChange', {
-                    before: props.ratings[r.seat]!.before,
-                    after: props.ratings[r.seat]!.after,
-                    diff: `${props.ratings[r.seat]!.after >= props.ratings[r.seat]!.before ? '+' : ''}${props.ratings[r.seat]!.after - props.ratings[r.seat]!.before}`,
-                  })}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : null}
       <div className="actions">
         {!over && (
           <button className="primary big" disabled={!!props.waitingFor} onClick={props.onNext}>
-            {t('nextRound')}
+            {game.round === 6 ? t('finalResults') : t('nextRound')}
           </button>
         )}
         <button className="ghost" onClick={props.onClose}>
@@ -1095,6 +1076,49 @@ function Scores(props: {
         {!over && props.waitingFor && <span className="muted">{t('waitingFor', { names: props.waitingFor.join(', ') })}</span>}
         {!over && props.deadline && <Countdown deadline={props.deadline} lang={lang} />}
       </div>
+    </div>
+  );
+}
+
+const MEDALS = ['gold', 'silver', 'bronze', 'aluminium'] as const;
+
+/** The end of the match: a podium, the winner in the middle, medals by place (ties share a medal). */
+function Podium(props: {
+  lang: Lang;
+  names: string[];
+  isBot: (seat: number) => boolean;
+  view: PlayerView;
+  ratings: RatingChange[] | null;
+}) {
+  const t = (key: Key, params?: Record<string, string | number>) => tr(props.lang, key, params);
+  const rows = standings(props.view);
+  // Second, first, third, then fourth beside them.
+  const order = [1, 0, 2, 3].filter((i) => i < rows.length).map((i) => rows[i]!);
+  return (
+    <div className="podium">
+      {order.map((r) => {
+        const medal = MEDALS[Math.min(r.place, 4) - 1]!;
+        const rc = props.ratings?.[r.seat];
+        const diff = rc ? rc.after - rc.before : 0;
+        return (
+          <div key={r.seat} className={`step place${Math.min(r.place, 4)}`}>
+            <div className={`medal ${medal}`} title={t(`medal_${medal}`)}>
+              {r.place}
+            </div>
+            <div className="who">
+              <PlayerIcon bot={props.isBot(r.seat)} />
+              {props.names[r.seat]}
+            </div>
+            <div className="pts">{r.total}</div>
+            {rc && diff !== 0 && (
+              <div className="muted small">
+                {t('ratingChange', { before: rc.before, after: rc.after, diff: `${diff > 0 ? '+' : ''}${diff}` })}
+              </div>
+            )}
+            <div className="block">{r.place}.</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
