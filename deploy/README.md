@@ -105,6 +105,24 @@ cd ~/faromi && ./deploy/update.sh
 It pulls the newest code, rebuilds, restarts the service and checks `/health`. Tables in
 progress are saved on shutdown and come back after the restart; players reconnect by themselves.
 
+### Automatic updates
+
+Once set up, the Pi checks GitHub every five minutes and deploys a new version by itself
+(the repository must be public, or the Pi needs a GitHub login). While anyone is connected to a
+table it waits, for at most three hours. Open pages then show a "new version" notice with a
+reload button. Set it up once:
+
+```sh
+cd ~/faromi && git pull
+sed "s/YOURUSER/$USER/g" deploy/faromi-autodeploy.service | sudo tee /etc/systemd/system/faromi-autodeploy.service >/dev/null
+sudo cp deploy/faromi-autodeploy.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now faromi-autodeploy.timer
+```
+
+See what it did: `journalctl -u faromi-autodeploy -n 30`. Turn it off:
+`sudo systemctl disable --now faromi-autodeploy.timer`.
+
 ## Settings
 
 Set these in the service file (`Environment=` lines), then `sudo systemctl daemon-reload && sudo systemctl restart faromi`:

@@ -1,6 +1,6 @@
 /** The game server: serves the web page and runs private tables over a WebSocket at /ws. */
 import { type JsonWebKey, randomInt } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
@@ -70,6 +70,19 @@ export class GameServer {
     this.db.close();
   }
 
+  private build: { mtime: number; build: string } | null = null;
+  /** The commit of the page being served (its faromi-build meta tag); '' when unknown. */
+  pageBuild(): string {
+    const path = this.opts.pagePath;
+    if (!path || !existsSync(path)) return '';
+    const mtime = statSync(path).mtimeMs;
+    if (this.build?.mtime !== mtime) {
+      const m = /<meta name="faromi-build" content="([^"]*)"/.exec(readFileSync(path, 'utf8').slice(0, 2000));
+      this.build = { mtime, build: m?.[1] ?? '' };
+    }
+    return this.build.build;
+  }
+
   private roomOptions() {
     return {
       botDelay: this.opts.botDelay ?? 700,
@@ -131,7 +144,10 @@ export class GameServer {
     const url = new URL(req.url ?? '/', 'http://x');
     if (url.pathname === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ ok: true, tables: this.rooms.size }));
+      // players: people connected to a table right now (the auto-deploy waits until nobody is playing).
+      let players = 0;
+      for (const r of this.rooms.values()) players += r.connectedCount();
+      res.end(JSON.stringify({ ok: true, tables: this.rooms.size, players, build: this.pageBuild() }));
       return;
     }
     if (req.method !== 'GET' || !this.opts.pagePath || !existsSync(this.opts.pagePath)) {
@@ -155,7 +171,7 @@ export class GameServer {
     const enter = (r: Room, s: number, token: string) => {
       room = r;
       seat = s;
-      conn.send({ t: 'welcome', code: r.code, seat: s, token });
+      conn.send({ t: 'welcome', code: r.code, seat: s, token, build: this.pageBuild() });
       r.attach(s, conn);
     };
 

@@ -15,6 +15,11 @@ try {
 
 // One self-contained HTML file, so the prototype can be shared as a single page.
 export default defineConfig({
-  plugins: [react(), viteSingleFile()],
+  plugins: [
+    react(),
+    viteSingleFile(),
+    // The server reads this to tell open pages when a newer version has been deployed.
+    { name: 'faromi-build', transformIndexHtml: (html: string) => html.replace('<head>', `<head><meta name="faromi-build" content="${commit}">`) },
+  ],
   define: { __APP_VERSION__: JSON.stringify(version.replace(/\.0$/, '')), __APP_COMMIT__: JSON.stringify(commit) },
 });

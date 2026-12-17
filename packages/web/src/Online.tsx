@@ -207,6 +207,8 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
   const [log, setLog] = useState<LogEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<'connecting' | 'open' | 'lost'>('connecting');
+  /** The server now serves a newer page than this one. */
+  const [outdated, setOutdated] = useState(false);
   const [copied, setCopied] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const ticketRef = useRef<Ticket | null>(null);
@@ -232,6 +234,7 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
         switch (m.t) {
           case 'welcome':
             ticketRef.current = { code: m.code, token: m.token };
+            if (m.build && __APP_COMMIT__ && m.build !== __APP_COMMIT__) setOutdated(true);
             seatRef.current = m.seat;
             saveOnline(ticketRef.current);
             setError(null);
@@ -320,7 +323,19 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
 
   const seat = seatRef.current;
   const names = lobby.seats.map((s, i) => (s.kind === 'bot' ? s.name : s.name || t('playerN', { n: i + 1 })));
-  const banner = status === 'lost' && <p className="error">{t('reconnecting')}</p>;
+  const banner = (
+    <>
+      {status === 'lost' && <p className="error">{t('reconnecting')}</p>}
+      {outdated && (
+        <p className="newversion">
+          {t('newVersion')}{' '}
+          <button className="primary" onClick={() => location.reload()}>
+            {t('reload')}
+          </button>
+        </p>
+      )}
+    </>
+  );
 
   if (!lobby.started || !view) {
     const link = `${location.origin}${location.pathname}?t=${lobby.code}`;

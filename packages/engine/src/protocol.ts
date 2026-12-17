@@ -52,7 +52,7 @@ export type ClientMsg =
   | { t: 'leave' };
 
 export type ServerMsg =
-  | { t: 'welcome'; code: string; seat: number; token: string }
+  | { t: 'welcome'; code: string; seat: number; token: string; /** The commit of the page the server serves now. */ build?: string }
   | { t: 'lobby'; lobby: LobbyInfo }
   /** waitingNext: seats still to press "next round", after a round ends. */
   /** msLeft: time left for whoever is awaited (the player on turn), or null for no clock. */

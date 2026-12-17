@@ -104,6 +104,8 @@ const T = {
   matchOver: ['A römiparti véget ért', 'Match over'],
   place: ['{n}. hely', '{n}. place'],
   finalResults: ['Végeredmény', 'Final results'],
+  newVersion: ['Elkészült a játék új változata. A frissítés után ugyanitt folytatod.', 'A new version of the game is out. After reloading you continue right here.'],
+  reload: ['Frissítés', 'Reload'],
   medal_gold: ['Aranyérem', 'Gold medal'],
   medal_silver: ['Ezüstérem', 'Silver medal'],
   medal_bronze: ['Bronzérem', 'Bronze medal'],

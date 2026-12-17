@@ -456,3 +456,5 @@ button.viewtoggle { font-weight: 800; min-width: 48px; }
   .podium .step { width: 23%; font-size: 0.85rem; }
   .podium .who { flex-direction: column; gap: 0; }
 }
+
+.newversion { display: flex; align-items: center; gap: 10px; justify-content: center; margin: 6px; padding: 6px 12px; border-radius: 8px; background: rgba(242, 194, 48, 0.18); }

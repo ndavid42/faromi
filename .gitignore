@@ -2,3 +2,5 @@ node_modules
 dist
 coverage
 release
+.deploy-restart
+.deploy-waiting-since

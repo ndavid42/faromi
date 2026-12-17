@@ -1,0 +1,15 @@
+# Checks GitHub for a newer version and deploys it (started by faromi-autodeploy.timer).
+# Install: see deploy/README.md. Replace YOURUSER with your login name.
+[Unit]
+Description=Farömi auto-deploy
+After=network-online.target faromi.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=YOURUSER
+WorkingDirectory=/home/YOURUSER/faromi
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/YOURUSER/faromi/deploy/autodeploy.sh
+# The "+" runs this one line as root, so no sudo rule is needed for the restart.
+ExecStartPost=+/bin/sh -c 'f=/home/YOURUSER/faromi/.deploy-restart; [ -f "$f" ] || exit 0; rm -f "$f"; systemctl restart faromi'
