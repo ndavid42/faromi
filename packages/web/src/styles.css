@@ -481,3 +481,8 @@ table.history td.muted { white-space: nowrap; }
 }
 .design-painted .tile > :not(.stands) { position: relative; color: var(--tilelight); text-shadow: none; }
 .design-painted .tile .stands { color: #ffffff; }
+
+/* Gaps on the rack: free places to drop a tile into. */
+.rack .slot { width: var(--tw); height: var(--th); border-radius: 7px; }
+.dragging .rack .slot.drop-over { outline: 2px dashed var(--accent); outline-offset: -2px; background: rgba(255, 255, 255, 0.12); }
+.dragging .rack .tile.drop-over:not(.lifted) { box-shadow: -4px 0 0 var(--accent), 0 3px 6px rgba(0, 0, 0, 0.35); }

@@ -69,13 +69,28 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown):
     for (const t of el.querySelectorAll<HTMLElement>('[data-tile]')) {
       if (t.closest('.dragghost, .modal')) continue;
       const id = t.dataset.tile!;
+      // A glide still running would distort the measurement: note where the tile shows now,
+      // stop the glide, measure its true place, and resume the glide if that place is unchanged.
+      const running = t.getAnimations().filter((a) => a.id === 'flip');
+      const visual = running.length ? pagePos(t) : null;
+      const saved = running.map((a) => ({ kf: (a.effect as KeyframeEffect).getKeyframes(), timing: a.effect!.getTiming(), time: a.currentTime }));
+      running.forEach((a) => a.cancel());
       const pos = pagePos(t);
       now.set(id, ghost.get(id) ?? pos);
       if (still || ghost.has(id)) continue;
-      const from = prev.current.get(id) ?? sourceOf(t);
+      const before = prev.current.get(id);
+      if (visual && before && Math.abs(before.x - pos.x) < 3 && Math.abs(before.y - pos.y) < 3) {
+        for (const sv of saved) {
+          const a = t.animate(sv.kf as Keyframe[], sv.timing as KeyframeAnimationOptions);
+          a.id = 'flip';
+          a.currentTime = sv.time;
+        }
+        continue;
+      }
+      const from = visual ?? before ?? sourceOf(t);
       if (!from) {
         if (!prev.current.has(id) && prev.current.size > 0 && t.closest('.mine')) {
-          t.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASING });
+          t.animate([{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: EASING, id: 'flip' });
         }
         continue;
       }
@@ -89,7 +104,7 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown):
           { transform: `translate(${o.x}px, ${o.y}px)`, zIndex: 30 },
           { transform: 'none', zIndex: 30 },
         ],
-        { duration: DURATION, easing: EASING },
+        { duration: DURATION, easing: EASING, id: 'flip' },
       );
     }
     prev.current = now;

@@ -28,12 +28,27 @@ import { useFlip } from './flip';
 import { Celebration } from './Celebration';
 import { setSoundOn, soundOn } from './sound';
 import { useTableFx } from './tableFx';
+import { type Slots, layoutRack, placeTiles } from './rackLayout';
 import { clothOf, rackOf, useLook } from './look';
 import { LookEditor } from './SettingsForm';
 
 export type SortMode = 'color' | 'number';
 
 const VIEW_STORE = 'faromi-view';
+const RACK_STORE = 'faromi-rack-v1';
+
+/** Columns of the rack grid: 11 like the real rack, 8 on phones (the same breakpoint as the CSS). */
+function useRackCols(): number {
+  const q = '(max-width: 760px)';
+  const [narrow, setNarrow] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return narrow ? 8 : 11;
+}
 
 /** A tile being dragged from the rack: where the pointer is, and the drop target under it. */
 interface DragState {
@@ -171,6 +186,28 @@ export function Table(props: TableProps) {
   const pending = view.turn.pendingJoker;
   const pool: Tile[] = [...view.rack, ...(pending && myTurn ? [pending] : [])];
   const rackTiles = sortTiles(view.rack.filter((x) => !stagedIds.includes(x.id)), sortMode);
+  // The player's own arrangement of the rack (drag a tile to any place), kept through a reload.
+  const rackKey = `${view.round}-${seat}`;
+  const [slots, setSlotsState] = useState<Slots>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RACK_STORE) ?? 'null') as { key: string; slots: Slots } | null;
+      return saved?.key === rackKey ? saved.slots : {};
+    } catch {
+      return {};
+    }
+  });
+  const setSlots = (s: Slots) => {
+    setSlotsState(s);
+    try {
+      localStorage.setItem(RACK_STORE, JSON.stringify({ key: rackKey, slots: s }));
+    } catch {
+      /* not remembered */
+    }
+  };
+  const rackCols = useRackCols();
+  const rackCells = layoutRack(rackTiles, slots, rackCols);
+  const rackCellsRef = useRef(rackCells);
+  rackCellsRef.current = rackCells;
   const tileById = (id: number) => pool.find((x) => x.id === id) ?? view.discards.map((d) => d.top).find((x) => x?.id === id) ?? undefined;
   const selectedTiles = selected.map(tileById).filter((x): x is Tile => !!x);
 
@@ -277,6 +314,7 @@ export function Table(props: TableProps) {
   async function dropFromDs(s: number, key: string, ids: number[]) {
     // Set before taking: the new view (and the effect below) may come before act() returns.
     pendingDrop.current = key === 'rack' ? null : { key, ids };
+    // A tile dropped on a rack place: the rack's cells change when it arrives, so place it then.
     if (!(await act(takeAction(s)))) pendingDrop.current = null;
   }
 
@@ -289,6 +327,11 @@ export function Table(props: TableProps) {
   }, [view]);
 
   function canDrop(target: string, ids: number[], fromDs?: number): boolean {
+    // Rearranging your own rack is always allowed; a tile from a discard stack is taken first.
+    if (target.startsWith('slot:')) {
+      if (fromDs !== undefined) return view.phase === 'play' && myTurn && canTakeFrom(fromDs);
+      return ids.every((id) => view.rack.some((x) => x.id === id));
+    }
     if (view.phase !== 'play' || !myTurn) return false;
     if (fromDs !== undefined) {
       // A tile dragged from a discard stack: it is taken first, so drawing is done by then.
@@ -320,6 +363,7 @@ export function Table(props: TableProps) {
     const tiles = ids.map(tileById).filter((x): x is Tile => !!x);
     const [kind, a, b] = target.split(':');
     const meld = view.melds.find((m) => m.id === Number(a));
+    if (kind === 'slot') return setSlots(placeTiles(rackCellsRef.current, ids, Number(a)));
     if (kind === 'discard') void discard(tiles);
     else if (kind === 'table') makeMeld(tiles);
     else if (kind === 'joker' && meld) void swapJoker(meld, Number(b), tiles);
@@ -419,7 +463,11 @@ export function Table(props: TableProps) {
 
   /** Classes for a drop target while a tile is dragged. */
   const dropCls = (key: string) => {
-    if (drag) return drag.target === key ? 'drop-over' : canDrop(key, drag.ids, drag.fromDs) ? 'drop-ok' : '';
+    if (drag) {
+      if (key.startsWith('slot:')) return drag.target === key ? 'drop-over' : '';
+      return drag.target === key ? 'drop-over' : canDrop(key, drag.ids, drag.fromDs) ? 'drop-ok' : '';
+    }
+    if (key.startsWith('slot:')) return '';
     // With tiles selected (no drag), melds and jokers they fit are outlined and can be clicked.
     if (selected.length > 0 && !key.startsWith('discard') && key !== 'table' && key !== 'rack' && canDrop(key, selected)) return 'drop-ok sel';
     return '';
@@ -739,13 +787,23 @@ export function Table(props: TableProps) {
         )}
         <div className="minerow">
           <Rack
-            tiles={rackTiles}
+            cells={rackCells}
             selected={selected}
             onToggle={toggle}
             fresh={myTurn ? game.turn.drawnIds : []}
-            onPress={myTurn ? startPress : undefined}
+            onPress={game.phase === 'play' || game.phase === 'swap' ? startPress : undefined}
             lifted={drag?.ids ?? []}
-            sort={<SortButtons t={t} mode={sortMode} setMode={setSortMode} />}
+            dropCls={dropCls}
+            sort={
+              <SortButtons
+                t={t}
+                mode={sortMode}
+                setMode={(m) => {
+                  setSortMode(m);
+                  setSlots({});
+                }}
+              />
+            }
           />
           <div className="controls">
             <div className="actions">
@@ -931,7 +989,8 @@ function SortButtons(props: { t: (k: Key) => string; mode: SortMode; setMode: (m
 }
 
 function Rack(props: {
-  tiles: Tile[];
+  cells: (Tile | null)[];
+  dropCls: (key: string) => string;
   selected: number[];
   onToggle: (id: number) => void;
   fresh?: number[];
@@ -943,17 +1002,22 @@ function Rack(props: {
     <div className="rackwrap">
     {props.sort}
     <div className="rack">
-      {props.tiles.map((x) => (
-        <TileView
-          key={x.id}
-          tile={x}
-          fresh={props.fresh?.includes(x.id)}
-          selected={props.selected.includes(x.id)}
-          onClick={() => props.onToggle(x.id)}
-          onPointerDown={props.onPress ? (e) => props.onPress!(x.id, e) : undefined}
-          className={props.lifted?.includes(x.id) ? 'lifted' : ''}
-        />
-      ))}
+      {props.cells.map((x, i) =>
+        x ? (
+          <TileView
+            key={x.id}
+            tile={x}
+            fresh={props.fresh?.includes(x.id)}
+            selected={props.selected.includes(x.id)}
+            onClick={() => props.onToggle(x.id)}
+            onPointerDown={props.onPress ? (e) => props.onPress!(x.id, e) : undefined}
+            drop={`slot:${i}`}
+            className={`${props.lifted?.includes(x.id) ? 'lifted' : ''} ${props.dropCls(`slot:${i}`)}`}
+          />
+        ) : (
+          <div key={`gap${i}`} className={`slot ${props.dropCls(`slot:${i}`)}`} data-drop={`slot:${i}`} />
+        ),
+      )}
     </div>
     </div>
   );

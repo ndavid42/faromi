@@ -76,8 +76,8 @@ const T = {
   ],
   pendingJoker: ['Kicserélt dzsóker: azonnal fel kell használni', 'Swapped joker: use it now'],
   dragHint: [
-    'Húzd a lapokat: a saját dobott lapjaidra (eldobás), egy sorra (hozzáadás vagy rablás), dzsókerre (csere) vagy a saját asztaladra (új sor). Kijelölt lapokat együtt is húzhatsz.',
-    'Drag tiles: onto your own discard stack (discard), onto a meld (add or rob), onto a joker (swap) or onto your own table (new meld). Selected tiles move together.',
+    'Húzd a lapokat: a saját dobott lapjaidra (eldobás), egy sorra (hozzáadás vagy rablás), dzsókerre (csere) vagy a saját asztaladra (új sor). A táblán bárhová átrendezheted őket, hézagokkal is. Kijelölt lapokat együtt is húzhatsz.',
+    'Drag tiles: onto your own discard stack (discard), onto a meld (add or rob), onto a joker (swap) or onto your own table (new meld). On your rack, drag them anywhere to arrange them, gaps included. Selected tiles move together.',
   ],
   jokerHint: ['Dzsóker cseréje: jelöld ki a valódi lapot, majd kattints a dzsókerre.', 'Joker swap: select the real tile, then click the joker.'],
   openingHint: ['Első lépés: csak egy lapot dobsz el.', 'Opening turn: just discard one tile.'],
