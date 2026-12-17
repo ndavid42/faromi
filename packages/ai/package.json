@@ -10,6 +10,6 @@
     "simulate": "vitest run test/simulate.test.ts"
   },
   "dependencies": {
-    "@faromi/engine": "0.1.0"
+    "@faromi/engine": "*"
   }
 }

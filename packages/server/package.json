@@ -11,8 +11,8 @@
     "start": "node dist/server.mjs"
   },
   "dependencies": {
-    "@faromi/ai": "0.1.0",
-    "@faromi/engine": "0.1.0",
+    "@faromi/ai": "*",
+    "@faromi/engine": "*",
     "nodemailer": "^10.6.7",
     "ws": "^8.23.2"
   },
