@@ -1,5 +1,5 @@
 /**
- * Sound effects, made on the fly with Web Audio (no sound files): wooden knocks for tiles,
+ * Sound effects, made on the fly with Web Audio (no sound files): short high ticks for tiles,
  * a chime when it is your turn, a little tune for a round and a fanfare for the match.
  * On or off is a personal choice, kept in localStorage.
  */
@@ -46,30 +46,29 @@ function noise(a: AudioContext): AudioBuffer {
   return noiseBuf;
 }
 
-/** A tile set down on wood: a short filtered noise burst with a low body. */
+/** A short, high tick, like a tile snapping onto a hard surface. */
 function knock(a: AudioContext, at: number, pitch: number, gain: number): void {
   const src = a.createBufferSource();
   src.buffer = noise(a);
-  const bp = a.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.frequency.value = 1400 * pitch;
-  bp.Q.value = 1.4;
+  const hp = a.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 3200 * pitch;
   const g = a.createGain();
   g.gain.setValueAtTime(gain, at);
-  g.gain.exponentialRampToValueAtTime(0.001, at + 0.07);
-  src.connect(bp).connect(g).connect(a.destination);
+  g.gain.exponentialRampToValueAtTime(0.001, at + 0.025);
+  src.connect(hp).connect(g).connect(a.destination);
   src.start(at);
-  src.stop(at + 0.09);
+  src.stop(at + 0.03);
   const o = a.createOscillator();
   o.type = 'sine';
-  o.frequency.setValueAtTime(190 * pitch, at);
-  o.frequency.exponentialRampToValueAtTime(90 * pitch, at + 0.08);
+  o.frequency.setValueAtTime(2600 * pitch, at);
+  o.frequency.exponentialRampToValueAtTime(1900 * pitch, at + 0.03);
   const og = a.createGain();
-  og.gain.setValueAtTime(gain * 0.9, at);
-  og.gain.exponentialRampToValueAtTime(0.001, at + 0.1);
+  og.gain.setValueAtTime(gain * 0.5, at);
+  og.gain.exponentialRampToValueAtTime(0.001, at + 0.035);
   o.connect(og).connect(a.destination);
   o.start(at);
-  o.stop(at + 0.12);
+  o.stop(at + 0.04);
 }
 
 /** A soft bell-like note. */
@@ -86,7 +85,7 @@ function note(a: AudioContext, at: number, freq: number, dur: number, gain: numb
   o.stop(at + dur + 0.02);
 }
 
-const N = (semitones: number) => 523.25 * Math.pow(2, semitones / 12); // from C5
+const N = (semitones: number) => 1046.5 * Math.pow(2, semitones / 12); // from C6: light, high notes
 
 export type Sfx = 'draw' | 'discard' | 'lay' | 'rob' | 'turn' | 'roundWin' | 'roundEnd' | 'matchWin' | 'pop';
 
@@ -96,13 +95,13 @@ export function play(sfx: Sfx): void {
   const t = a.currentTime + 0.01;
   switch (sfx) {
     case 'draw':
-      knock(a, t, 1.25, 0.25);
+      knock(a, t, 1.2, 0.22);
       break;
     case 'discard':
-      knock(a, t, 0.9, 0.45);
+      knock(a, t, 0.95, 0.35);
       break;
     case 'lay':
-      for (let i = 0; i < 3; i++) knock(a, t + i * 0.07, 1 + i * 0.04, 0.35);
+      for (let i = 0; i < 3; i++) knock(a, t + i * 0.06, 1 + i * 0.05, 0.3);
       break;
     case 'rob':
       knock(a, t, 1, 0.35);
@@ -117,10 +116,10 @@ export function play(sfx: Sfx): void {
       [0, 4, 7, 12].forEach((s, i) => note(a, t + i * 0.11, N(s), 0.5, 0.12));
       break;
     case 'roundEnd':
-      [7, 4, 0].forEach((s, i) => note(a, t + i * 0.14, N(s - 12), 0.45, 0.1));
+      [7, 4, 0].forEach((s, i) => note(a, t + i * 0.14, N(s - 12), 0.4, 0.08));
       break;
     case 'matchWin':
-      [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => note(a, t + i * 0.12 + (i > 3 ? 0.1 : 0), N(s), i === 6 ? 1.2 : 0.4, 0.12, 'square'));
+      [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => note(a, t + i * 0.12 + (i > 3 ? 0.1 : 0), N(s - 12), i === 6 ? 1.2 : 0.4, 0.07, 'square'));
       break;
     case 'pop': {
       // A distant firework: a thump and a crackle.

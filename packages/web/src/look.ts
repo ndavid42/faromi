@@ -7,11 +7,14 @@ import type { Color } from '@faromi/engine';
  */
 export interface Look {
   material: 'wood' | 'plastic';
+  /** The face: a painted colour panel with a light number (like the wooden set), or a coloured number. */
+  design: TileDesign;
   /** The 4th tile colour as shown: the green/black tiles of every game are drawn in this colour. */
   fourth: 'green' | 'black';
   cloth: Cloth;
   rack: RackKind;
 }
+export type TileDesign = 'painted' | 'ink';
 export type Cloth = 'auto' | 'walnut' | 'linen' | 'felt' | 'blue' | 'burgundy';
 export type RackKind = 'auto' | 'pine' | 'walnut' | 'black' | 'white';
 
@@ -33,7 +36,7 @@ export const RACK_COLOR: Record<Exclude<RackKind, 'auto'>, [string, string]> = {
   white: ['#ece8de', '#ece8de'],
 };
 
-export const DEFAULT_LOOK: Look = { material: 'wood', fourth: 'green', cloth: 'auto', rack: 'auto' };
+export const DEFAULT_LOOK: Look = { material: 'wood', design: 'painted', fourth: 'green', cloth: 'auto', rack: 'auto' };
 const STORE = 'faromi-look';
 
 export function loadLook(): Look {
@@ -42,6 +45,7 @@ export function loadLook(): Look {
     if (!raw) return DEFAULT_LOOK;
     return {
       material: raw.material === 'plastic' ? 'plastic' : 'wood',
+      design: raw.design === 'ink' ? 'ink' : 'painted',
       fourth: raw.fourth === 'black' ? 'black' : 'green',
       cloth: raw.cloth && (raw.cloth === 'auto' || CLOTHS.includes(raw.cloth as never)) ? raw.cloth : 'auto',
       rack: raw.rack && (raw.rack === 'auto' || RACKS.includes(raw.rack as never)) ? raw.rack : 'auto',

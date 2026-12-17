@@ -44,6 +44,7 @@ export function LookEditor(props: { lang: Lang; look: Look; onChange: (l: Look) 
   return (
     <>
       <Choice label={t('material')} value={look.material} options={['wood', 'plastic'] as const} show={(v) => t(v)} onPick={(material) => props.onChange({ ...look, material })} />
+      <Choice label={t('tileDesign')} value={look.design} options={['painted', 'ink'] as const} show={(v) => t(`design_${v}`)} onPick={(design) => props.onChange({ ...look, design })} />
       <Choice label={t('fourthColor')} value={look.fourth} options={['green', 'black'] as const} show={(v) => colorName(lang, v)} onPick={(fourth) => props.onChange({ ...look, fourth })} />
       <Swatches
         label={t('cloth')}

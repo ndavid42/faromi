@@ -470,3 +470,14 @@ button.viewtoggle { font-weight: 800; min-width: 48px; }
 table.history td.muted { white-space: nowrap; }
 .leaderpage h2 { margin-top: 18px; }
 .stats { flex-wrap: wrap; gap: 18px 32px; }
+
+/* Tile designs, the same as the 3D tiles: coloured numbers ("ink") or a painted colour panel. */
+.tile { --red: #d0102a; --blue: #1565c0; --yellow: #e89a00; --green: #2e7d32; --black: #1b1b1b; --tilelight: #fbf6e8; }
+.material-wood .tile { --tilelight: #ecd2a4; }
+.design-painted .tile { --red: #b31f2b; --blue: #1747b5; --yellow: #f0a61c; --green: #1f4a2c; --black: #222222; }
+.design-painted .tile::before {
+  content: ''; position: absolute; inset: 9%; border-radius: 4px; background: currentColor;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.design-painted .tile > :not(.stands) { position: relative; color: var(--tilelight); text-shadow: none; }
+.design-painted .tile .stands { color: #ffffff; }

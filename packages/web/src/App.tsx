@@ -76,7 +76,7 @@ export function App() {
 
   const inGame = playing || online !== null;
   return (
-    <div className={`app material-${look.material} fourth-${look.fourth} rack-${rackOf(look)}`}>
+    <div className={`app material-${look.material} design-${look.design} fourth-${look.fourth} rack-${rackOf(look)}`}>
       <LookContext.Provider value={{ look, setLook }}>
       <SlotContext.Provider value={slots}>
       <header className={`topbar ${inGame ? 'ingame' : ''}`}>

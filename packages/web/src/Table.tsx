@@ -570,6 +570,7 @@ export function Table(props: TableProps) {
           <Scene3D
             view={view}
             material={look.material}
+            design={look.design}
             cloth={clothOf(look)}
             rack={rackOf(look)}
             fourth={look.fourth}

@@ -5,6 +5,7 @@ import { CLOTH_COLOR, RACK_COLOR } from '../look';
 /** Tile faces and wood surfaces, drawn on canvases so the page needs no image files. */
 
 export type Material = 'plastic' | 'wood';
+export type TileDesign = 'painted' | 'ink';
 export type ClothKind = keyof typeof CLOTH_COLOR;
 export type RackKind = keyof typeof RACK_COLOR;
 
@@ -83,42 +84,31 @@ const W = 240;
 const H = 320;
 
 /** The face of a tile, upright (top of the canvas = far edge of the tile). */
-export function faceTexture(material: Material, tile: Tile, standsFor?: { color: Color; value: number }): THREE.Texture {
-  const key = `${material}|${tile.color}|${tile.joker ? 'J' : tile.value}|${standsFor ? `${standsFor.color}${standsFor.value}` : ''}`;
+export function faceTexture(material: Material, design: TileDesign, tile: Tile, standsFor?: { color: Color; value: number }): THREE.Texture {
+  const key = `${material}|${design}|${tile.color}|${tile.joker ? 'J' : tile.value}|${standsFor ? `${standsFor.color}${standsFor.value}` : ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const [c, ctx] = canvas(W, H);
   const font = (px: number) => `800 ${px}px "Segoe UI", Roboto, Arial, sans-serif`;
   const label = String(tile.value);
   const numPx = label.length > 1 ? 132 : 158;
+  // The tile itself: wood grain or cream plastic.
   if (material === 'plastic') {
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#fbf6e8');
     g.addColorStop(1, '#ece2c6');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
-    const ink = PLASTIC_INK[tile.color];
-    if (tile.joker) smiley(ctx, W / 2, H * 0.4, 62, ink, 12);
-    else {
-      ctx.fillStyle = ink;
-      ctx.font = font(numPx);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, W / 2, H * 0.4);
-    }
-    // The engraved circle under the number.
-    ctx.strokeStyle = 'rgba(120, 100, 60, 0.45)';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.arc(W / 2, H * 0.78, 30, 0, Math.PI * 2);
-    ctx.stroke();
   } else {
     grain(ctx, W, H, '#e2c08d', '#a8773f', 7 + tile.value * 13 + tile.color.length);
-    const paint = WOOD_PAINT[tile.color];
-    ctx.fillStyle = paint;
+  }
+  const light = material === 'plastic' ? '#fbf6e8' : '#ecd2a4';
+  let ink: string;
+  if (design === 'painted') {
+    // A painted colour panel with a border of the tile showing, the number in the tile's own colour.
+    ctx.fillStyle = WOOD_PAINT[tile.color];
     roundRect(ctx, 20, 20, W - 40, H - 40, 14);
     ctx.fill();
-    // Brush texture in the paint.
     const r = rng(tile.id + 3);
     ctx.strokeStyle = 'rgba(255,255,255,0.07)';
     for (let x = 24; x < W - 24; x += 4 + r() * 6) {
@@ -128,25 +118,28 @@ export function faceTexture(material: Material, tile: Tile, standsFor?: { color:
       ctx.lineTo(x + r() * 3, H - 24);
       ctx.stroke();
     }
-    const wood = '#ecd2a4';
-    if (tile.joker) smiley(ctx, W / 2, H * 0.4, 60, wood, 13);
-    else {
-      ctx.fillStyle = wood;
-      ctx.font = font(numPx);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, W / 2, H * 0.4);
-    }
-    ctx.fillStyle = wood;
-    ctx.beginPath();
-    ctx.arc(W / 2, H * 0.78, 13, 0, Math.PI * 2);
-    ctx.fill();
+    ink = light;
+  } else {
+    ink = PLASTIC_INK[tile.color];
   }
+  if (tile.joker) smiley(ctx, W / 2, H * 0.4, 62, ink, 12);
+  else {
+    ctx.fillStyle = ink;
+    ctx.font = font(numPx);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, W / 2, H * 0.4);
+  }
+  // The dot under the number.
+  ctx.fillStyle = ink;
+  ctx.beginPath();
+  ctx.arc(W / 2, H * 0.78, 13, 0, Math.PI * 2);
+  ctx.fill();
   if (standsFor) {
     ctx.font = font(56);
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = material === 'plastic' ? PLASTIC_INK[standsFor.color] : '#ffffff';
+    ctx.fillStyle = design === 'painted' ? '#ffffff' : PLASTIC_INK[standsFor.color];
     ctx.fillText(String(standsFor.value), W - 28, H - 26);
   }
   const t = finish(c);

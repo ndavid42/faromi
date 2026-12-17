@@ -2,7 +2,7 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { type MutableRefObject, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Color, Meld, PlayerView, Tile } from '@faromi/engine';
-import { type ClothKind, type Material, type RackKind, backTexture, chipTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
+import { type ClothKind, type Material, type RackKind, type TileDesign, backTexture, chipTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
 
 /**
  * The table in 3D, seen from the player's own seat. The player's own rack stays a flat panel under
@@ -18,6 +18,7 @@ export type Glow = '' | 'can' | 'ok' | 'over';
 export interface Scene3DProps {
   view: PlayerView;
   material: Material;
+  design: TileDesign;
   cloth: ClothKind;
   rack: RackKind;
   fourth: 'green' | 'black';
@@ -120,9 +121,10 @@ const bodyMaterial = (material: Material) =>
 const backMaterial = (material: Material) => cached(`back${material}`, () => new THREE.MeshStandardMaterial({ map: backTexture(material), roughness: material === 'plastic' ? 0.4 : 0.75 }));
 /** The colour the 4th-colour tiles are drawn in; set by Scene3D from the player's look. */
 let fourthShown: 'green' | 'black' = 'green';
+let designShown: TileDesign = 'painted';
 const shown = (c: Color): Color => (c === 'green' || c === 'black' ? fourthShown : c);
 const faceMaterial = (material: Material, tile: Tile, standsFor?: { color: Color; value: number }) => {
-  const tex = faceTexture(material, { ...tile, color: shown(tile.color) }, standsFor && { ...standsFor, color: shown(standsFor.color) });
+  const tex = faceTexture(material, designShown, { ...tile, color: shown(tile.color) }, standsFor && { ...standsFor, color: shown(standsFor.color) });
   return cached(`face${tex.uuid}`, () => new THREE.MeshStandardMaterial({ map: tex, roughness: material === 'plastic' ? 0.35 : 0.7 }));
 };
 const thickness = (material: Material) => (material === 'plastic' ? 0.75 : 0.6);
@@ -667,6 +669,7 @@ const BACKDROP: Record<ClothKind, string> = { walnut: '#1a1412', linen: '#8a8578
 export function Scene3D(props: Scene3DProps) {
   const { view, material } = props;
   fourthShown = props.fourth;
+  designShown = props.design;
   const n = view.playerCount;
   const seats = Array.from({ length: n }, (_, s) => s);
   const table = useMemo(() => tableTexture(props.cloth), [props.cloth]);
