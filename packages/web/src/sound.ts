@@ -1,8 +1,10 @@
 /**
- * Sound effects, made on the fly with Web Audio (no sound files): short high ticks for tiles,
+ * Sound effects with Web Audio: Dave's recordings of his wooden tiles (a click, a drop),
  * a chime when it is your turn, a little tune for a round and a fanfare for the match.
  * On or off is a personal choice, kept in localStorage.
  */
+import { CLICK_MP3, DROP_MP3 } from './assets/tileSounds';
+
 const KEY = 'faromi-sound';
 
 let ctx: AudioContext | null = null;
@@ -31,7 +33,10 @@ function audio(): AudioContext | null {
   if (!enabled || typeof window === 'undefined') return null;
   const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
-  ctx ??= new AC();
+  if (!ctx) {
+    ctx = new AC();
+    loadSamples(ctx);
+  }
   // Browsers start audio suspended until the first click or key press.
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
@@ -71,6 +76,33 @@ function knock(a: AudioContext, at: number, pitch: number, gain: number): void {
   o.stop(at + 0.04);
 }
 
+/** Dave's recorded tile sounds, decoded once; until they are ready (or if decoding fails) a synthesized tick stands in. */
+const samples: { click?: AudioBuffer; drop?: AudioBuffer } = {};
+function loadSamples(a: AudioContext): void {
+  const decode = (b64: string) => {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return a.decodeAudioData(bytes.buffer);
+  };
+  decode(CLICK_MP3).then((b) => (samples.click = b), () => undefined);
+  decode(DROP_MP3).then((b) => (samples.drop = b), () => undefined);
+}
+
+/** The click recording has a little quiet lead-in before the knock. */
+const CLICK_LEAD = 0.012;
+
+/** Plays a recorded sample; slight random pitch so repeated tiles don't sound identical. */
+function sample(a: AudioContext, buf: AudioBuffer, at: number, gain: number, rate = 1, offset = 0): void {
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate * (0.96 + Math.random() * 0.08);
+  const g = a.createGain();
+  g.gain.value = gain;
+  src.connect(g).connect(a.destination);
+  src.start(at, offset);
+}
+
 /** A soft bell-like note. */
 function note(a: AudioContext, at: number, freq: number, dur: number, gain: number, type: OscillatorType = 'triangle'): void {
   const o = a.createOscillator();
@@ -95,16 +127,22 @@ export function play(sfx: Sfx): void {
   const t = a.currentTime + 0.01;
   switch (sfx) {
     case 'draw':
-      knock(a, t, 1.2, 0.22);
+      if (samples.click) sample(a, samples.click, t, 0.55, 1.05, CLICK_LEAD);
+      else knock(a, t, 1.2, 0.22);
       break;
     case 'discard':
-      knock(a, t, 0.95, 0.35);
+      if (samples.drop) sample(a, samples.drop, t, 0.6);
+      else knock(a, t, 0.95, 0.35);
       break;
     case 'lay':
-      for (let i = 0; i < 3; i++) knock(a, t + i * 0.06, 1 + i * 0.05, 0.3);
+      for (let i = 0; i < 3; i++) {
+        if (samples.click) sample(a, samples.click, t + i * 0.09, 0.5, 0.97 + i * 0.03, CLICK_LEAD);
+        else knock(a, t + i * 0.06, 1 + i * 0.05, 0.3);
+      }
       break;
     case 'rob':
-      knock(a, t, 1, 0.35);
+      if (samples.click) sample(a, samples.click, t, 0.55, 1, CLICK_LEAD);
+      else knock(a, t, 1, 0.35);
       note(a, t + 0.06, N(7), 0.25, 0.08);
       note(a, t + 0.14, N(12), 0.3, 0.08);
       break;
