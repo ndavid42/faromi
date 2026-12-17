@@ -24,6 +24,7 @@ import { PlayerIcon } from './Icons';
 import { Slot } from './Slots';
 import { type Corner, type Glow, Scene3D, type Side } from './three/Scene3D';
 import { TileView } from './TileView';
+import { useFlip } from './flip';
 import { clothOf, rackOf, useLook } from './look';
 import { LookEditor } from './SettingsForm';
 
@@ -244,6 +245,8 @@ export function Table(props: TableProps) {
   // Drag and drop: press a rack tile and move it. A selected tile carries the whole selection with it.
   // Drop targets carry a data-drop key: "discard", "table" (a new meld), "meld:<id>" or "joker:<meldId>:<jokerId>".
   const [drag, setDrag] = useState<DragState | null>(null);
+  const rootRef = useRef<HTMLElement>(null);
+  useFlip(rootRef, `${game.round}-${mode}`);
   const press = useRef<{ id: number; x: number; y: number; ids: number[] | null } | null>(null);
   const justDragged = useRef(false);
   const dropRef = useRef<(target: string, ids: number[], fromDs?: number) => void>(() => {});
@@ -555,7 +558,7 @@ export function Table(props: TableProps) {
   };
 
   return (
-    <main className={`game ${drag ? 'dragging' : ''}`}>
+    <main ref={rootRef} className={`game ${drag ? 'dragging' : ''}`}>
       {header}
       {mode === '3d' ? (
         <section className="scene3d">
@@ -604,7 +607,7 @@ export function Table(props: TableProps) {
       <section className={`felt n${n}`}>
         {others.map((s) => {
           const box = (
-          <div key={s} className={`opponent side-${sideOf(s)} ${game.phase === 'play' && game.turn.seat === s ? 'onturn' : ''}`}>
+          <div key={s} data-seat={s} className={`opponent side-${sideOf(s)} ${game.phase === 'play' && game.turn.seat === s ? 'onturn' : ''}`}>
             <div className="who">
               {dot(s)}
               {icon(s)}
@@ -646,6 +649,7 @@ export function Table(props: TableProps) {
                 key={s}
                 className={`ds corner-${cornerOf(s)} ${s === seat ? `own ${dropCls('discard')}` : canTake ? 'can' : 'cannot'}`}
                 title={title}
+                data-owner={s}
                 data-drop={s === seat ? 'discard' : undefined}
               >
                 <div className="stack">
@@ -665,7 +669,7 @@ export function Table(props: TableProps) {
           })}
           <div className="piles">
           <div className={`pile talonpile ${canMainDraw ? 'can' : 'cannot'}`} title={t('drawTalon')}>
-            <button className="talon" disabled={!canMainDraw} onClick={() => act({ type: 'draw', source: 'talon' })}>
+            <button className="talon" data-talon disabled={!canMainDraw} onClick={() => act({ type: 'draw', source: 'talon' })}>
               {game.talonCount}
             </button>
             <div className="label">{t('talon')}</div>
@@ -677,7 +681,7 @@ export function Table(props: TableProps) {
           </div>
           {bannerEl}
         </div>
-        <div className={`opponent side-bottom ${myTurn ? 'onturn' : ''} ${dropCls('table')}`} data-drop="table">
+        <div className={`opponent side-bottom ${myTurn ? 'onturn' : ''} ${dropCls('table')}`} data-drop="table" data-seat={seat}>
           <div className="who">
             {icon(seat)}
             <strong className="me-label">{names[seat]}</strong>

@@ -1,5 +1,5 @@
-import { Canvas, type ThreeEvent, useThree } from '@react-three/fiber';
-import { type MutableRefObject, type ReactNode, useEffect, useMemo, useState } from 'react';
+import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
+import { type MutableRefObject, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Color, Meld, PlayerView, Tile } from '@faromi/engine';
 import { type ClothKind, type Material, type RackKind, backTexture, chipTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
@@ -127,6 +127,63 @@ const faceMaterial = (material: Material, tile: Tile, standsFor?: { color: Color
 };
 const thickness = (material: Material) => (material === 'plastic' ? 0.75 : 0.6);
 
+// ---------- flying tiles ----------
+
+/**
+ * Where every tile was last seen (world space), so a tile that moves glides from there:
+ * a meld that shifts, a discard, a robbed tile. A tile nobody could see (an opponent's lay or
+ * discard) comes from its spawn point, the owner's rack. Nothing flies on the first frame of a round.
+ */
+const flights = new Map<number, THREE.Vector3>();
+let flightsReady = false;
+let flightsRound = -1;
+const FLY_MS = 480;
+
+function useFlight(group: MutableRefObject<THREE.Group | null>, id: number | undefined, position: [number, number, number] | undefined, spawn?: [number, number, number]) {
+  const { invalidate } = useThree();
+  const anim = useRef<{ from: THREE.Vector3; to: THREE.Vector3; t0: number } | null>(null);
+  const [px, py, pz] = position ?? [0, 0, 0];
+  useLayoutEffect(() => {
+    const g = group.current;
+    if (!g || id === undefined) return;
+    g.updateWorldMatrix(true, false);
+    const here = g.getWorldPosition(new THREE.Vector3());
+    const known = flights.get(id);
+    const from = known ?? (spawn ? new THREE.Vector3(...spawn) : null);
+    flights.set(id, here);
+    if (!flightsReady || !from || from.distanceTo(here) < 1.5) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = g.position.clone();
+    const fromLocal = g.parent ? g.parent.worldToLocal(from.clone()) : from.clone();
+    anim.current = { from: fromLocal, to, t0: performance.now() };
+    g.position.copy(fromLocal);
+    invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, px, py, pz]);
+  useFrame(() => {
+    const a = anim.current;
+    const g = group.current;
+    if (!a || !g) return;
+    const t = Math.min(1, (performance.now() - a.t0) / FLY_MS);
+    const e = 1 - Math.pow(1 - t, 3);
+    g.position.lerpVectors(a.from, a.to, e);
+    g.position.y += Math.sin(Math.PI * t) * Math.min(6, a.from.distanceTo(a.to) * 0.25);
+    if (t >= 1) {
+      g.position.copy(a.to);
+      anim.current = null;
+    }
+    invalidate();
+  });
+}
+
+/** Inside the canvas: after each commit, tiles may fly (the first commit of a round only records them). */
+function FlightsReady() {
+  useEffect(() => {
+    flightsReady = true;
+  });
+  return null;
+}
+
 // ---------- pieces ----------
 
 /** One tile lying on the table, face up (or down). Its top is at y = thickness. */
@@ -140,10 +197,15 @@ function TileMesh(props: {
   drop?: string;
   onClick?: (e: ThreeEvent<MouseEvent>) => void;
   onPointerDown?: (e: ThreeEvent<PointerEvent>) => void;
+  /** World point a newly seen tile flies in from. */
+  spawn?: [number, number, number];
 }) {
   const h = thickness(props.material);
+  const ref = useRef<THREE.Group>(null);
+  useFlight(ref, props.faceDown ? undefined : props.tile?.id, props.position, props.spawn);
   return (
     <group
+      ref={ref}
       position={props.position}
       rotation={[0, props.rotationY ?? 0, 0]}
       userData={props.drop ? { drop: props.drop, tile: props.tile?.id } : { tile: props.tile?.id }}
@@ -338,7 +400,7 @@ function layoutMelds(melds: Meld[], side: Side, tall = false): Placed[] {
   return out;
 }
 
-function MeldGroup(props: { placed: Placed; material: Material; glow: (key: string) => Glow; onClick?: () => void; onJoker?: (id: number) => void; inert: boolean; tag?: string | null }) {
+function MeldGroup(props: { placed: Placed; material: Material; glow: (key: string) => Glow; onClick?: () => void; onJoker?: (id: number) => void; inert: boolean; tag?: string | null; spawn?: [number, number, number] }) {
   const { placed, material } = props;
   const key = `meld:${placed.meld.id}`;
   const h = thickness(material);
@@ -366,6 +428,7 @@ function MeldGroup(props: { placed: Placed; material: Material; glow: (key: stri
               position={[t.x, 0, t.z]}
               rotationY={placed.rot}
               standsFor={t.standsFor}
+              spawn={props.spawn}
               drop={t.tile.joker ? jkey : undefined}
               onClick={
                 t.tile.joker && props.onJoker
@@ -455,9 +518,17 @@ function DiscardStack(props: {
   drop?: string;
   onClick?: () => void;
   onPress?: (e: PointerEvent) => void;
+  /** The owner's rack: a new discard flies in from there. */
+  spawn?: [number, number, number];
 }) {
   const [hover, events] = useHover();
   const [x, z, rot] = CORNER_POS[props.corner];
+  // Only a discard (the stack grew) flies in; a tile uncovered by a take stays put.
+  const lastCount = useRef(props.count);
+  const grew = props.count > lastCount.current;
+  useEffect(() => {
+    lastCount.current = props.count;
+  });
   const h = thickness(props.material) + 0.02;
   const n = Math.min(props.count, 6);
   const glow: Glow = props.glow === 'can' && hover ? 'ok' : props.glow;
@@ -476,6 +547,7 @@ function DiscardStack(props: {
           material={props.material}
           tile={j === n - 1 ? (props.top ?? undefined) : undefined}
           faceDown={j !== n - 1 || !props.top}
+          spawn={j === n - 1 && grew ? props.spawn : undefined}
           position={[Math.sin(j * 2.3) * 0.15, j * h, Math.cos(j * 1.7) * 0.15]}
           rotationY={Math.sin(j * 3.1) * 0.05}
           onClick={
@@ -601,9 +673,27 @@ export function Scene3D(props: Scene3DProps) {
   const ownSide = props.sideOf(view.seat);
   const ownZone = ZONES[ownSide];
   const [tall, setTall] = useState(false);
+  if (flightsRound !== view.round) {
+    flights.clear();
+    flightsReady = false;
+    flightsRound = view.round;
+  }
+  useEffect(
+    () => () => {
+      flights.clear();
+      flightsReady = false;
+      flightsRound = -1;
+    },
+    [],
+  );
+  const spawnOf = (s: number): [number, number, number] => {
+    const [x, z] = RACK_POS[props.sideOf(s)];
+    return [x, 4, z];
+  };
   return (
     <Canvas shadows dpr={[1, 2]} frameloop="demand" gl={{ toneMapping: THREE.NeutralToneMapping }} camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={() => undefined}>
       <CameraRig onTall={setTall} />
+      <FlightsReady />
       <Picker pickRef={props.pickRef} />
       <color attach="background" args={[BACKDROP[props.cloth]]} />
       <ambientLight intensity={0.85} />
@@ -656,6 +746,7 @@ export function Scene3D(props: Scene3DProps) {
                 onJoker={props.onJoker ? (id) => props.onJoker!(p.meld, id) : undefined}
                 inert={props.inert(p.meld)}
                 tag={p.meld.robbed ? props.robbedTag(p.meld.ownerPoints) : null}
+                spawn={spawnOf(s)}
               />
             ))}
             <DiscardStack
@@ -668,6 +759,7 @@ export function Scene3D(props: Scene3DProps) {
               glow={s === view.seat ? props.glow('discard') : props.canTakeDs(s) ? 'can' : ''}
               onClick={props.canTakeDs(s) ? () => props.onTakeDs(s) : undefined}
               onPress={props.canTakeDs(s) && props.onDsPress ? (e) => props.onDsPress!(s, e) : undefined}
+              spawn={spawnOf(s)}
             />
           </group>
         );
