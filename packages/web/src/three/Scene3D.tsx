@@ -193,7 +193,7 @@ const SIDE_ROT: Record<Side, number> = { bottom: 0, top: Math.PI, left: -Math.PI
 const RACK_POS: Record<Side, [number, number]> = { bottom: [0, 36], top: [0, -30], left: [-47, 0], right: [47, 0] };
 
 /** A rack seen from the table: plank leaning away from its owner, two triangular feet, a ledge. */
-function Rack(props: { side: Side; kind: RackKind; label: THREE.Texture; onTurn: boolean }) {
+function Rack(props: { side: Side; kind: RackKind; label: THREE.Texture; onTurn: boolean; tall: boolean }) {
   const [x, z] = RACK_POS[props.side];
   const len = props.side === 'left' || props.side === 'right' ? 38 : 44;
   const wood = props.kind === 'pine' || props.kind === 'walnut';
@@ -231,17 +231,28 @@ function Rack(props: { side: Side; kind: RackKind; label: THREE.Texture; onTurn:
       ? new THREE.MeshStandardMaterial({ map: backTexture('wood'), roughness: 0.8 })
       : new THREE.MeshStandardMaterial({ color: props.kind === 'walnut' ? '#6b4528' : props.kind === 'white' ? '#dcd8ce' : '#16181b', roughness: wood ? 0.8 : 0.5 }),
   );
+  const sideOffScreen = (props.side === 'left' || props.side === 'right') && props.tall;
   return (
+    <>
     <group position={[x, 0, z]} rotation={[0, SIDE_ROT[props.side], 0]}>
       <Halo w={len + 4} d={7} position={[0, 0.02, -1.2]} glow={props.onTurn ? 'can' : ''} strong />
       <mesh geometry={sheet} material={plank} rotation={[-0.26, 0, 0]} castShadow receiveShadow />
       {[-len / 2 + 7, len / 2 - 7].map((fx) => (
         <mesh key={fx} geometry={foot} material={footMat} position={[fx, 0, 0.2]} castShadow />
       ))}
-      <sprite position={[0, 3, -6.5]} scale={[14, 3.5, 1]}>
+      {!sideOffScreen && (
+        <sprite position={[0, 3, -6.5]} scale={[14, 3.5, 1]}>
+          <spriteMaterial map={props.label} transparent depthWrite={false} toneMapped={false} />
+        </sprite>
+      )}
+    </group>
+    {sideOffScreen && (
+      // Tall phone screens cut off the side racks: the name goes in the free corner above the melds.
+      <sprite position={[props.side === 'left' ? -28 : 28, 3, -31]} scale={[13, 3.25, 1]}>
         <spriteMaterial map={props.label} transparent depthWrite={false} toneMapped={false} />
       </sprite>
-    </group>
+    )}
+    </>
   );
 }
 
@@ -274,8 +285,17 @@ interface Placed {
   box: { x: number; z: number; w: number; d: number };
 }
 
-function layoutMelds(melds: Meld[], side: Side): Placed[] {
-  const zone = ZONES[side];
+/**
+ * Tall phone screens have little room across but plenty up and down: the side players' melds run
+ * the whole depth of the table (past the top and bottom zones, which stay within |x| <= 20).
+ */
+const TALL_SIDE: Partial<Record<Side, Partial<Zone>>> = {
+  left: { origin: [-21, -27], length: 54 },
+  right: { origin: [21, 27], length: 54 },
+};
+
+function layoutMelds(melds: Meld[], side: Side, tall = false): Placed[] {
+  const zone = tall && TALL_SIDE[side] ? { ...ZONES[side], ...TALL_SIDE[side] } : ZONES[side];
   const out: Placed[] = [];
   let a = 0;
   let row = 0;
@@ -505,14 +525,17 @@ function Adulap(props: { tile: Tile | null; material: Material; can: boolean; on
 // ---------- camera, picking, scene ----------
 
 /** Places the camera at the viewer's seat so the whole table fits, wide or tall screen. */
-function CameraRig() {
+function CameraRig(props: { onTall: (tall: boolean) => void }) {
   const { camera, size, invalidate } = useThree();
   useEffect(() => {
     const aspect = size.width / Math.max(1, size.height);
+    props.onTall(aspect < 1.2);
     // The table is about 110 wide and 90 deep: move back on narrow screens.
     // Wide screens: look across the table from the seat. Tall phone screens: more from above, so the
     // melds stay readable and the far ends of the side racks may fall off the edges.
-    const dist = aspect >= 1.2 ? 72 * Math.max(1, 1.75 / aspect) : 66 * Math.max(1, 1.4 / aspect);
+    // On tall screens the side players' melds (out to |x| = 34) must still fit across.
+    const halfFov = ((36 / 2) * Math.PI) / 180;
+    const dist = aspect >= 1.2 ? 72 * Math.max(1, 1.75 / aspect) : Math.max(66 * Math.max(1, 1.4 / aspect), 41 / (Math.tan(halfFov) * aspect));
     const elev = ((aspect >= 1.2 ? 56 : 72) * Math.PI) / 180;
     const target = new THREE.Vector3(0, 0, aspect >= 1.2 ? 1.5 : 0);
     camera.position.set(0, target.y + dist * Math.sin(elev), target.z + dist * Math.cos(elev));
@@ -577,9 +600,10 @@ export function Scene3D(props: Scene3DProps) {
   const table = useMemo(() => tableTexture(props.cloth), [props.cloth]);
   const ownSide = props.sideOf(view.seat);
   const ownZone = ZONES[ownSide];
+  const [tall, setTall] = useState(false);
   return (
     <Canvas shadows dpr={[1, 2]} frameloop="demand" gl={{ toneMapping: THREE.NeutralToneMapping }} camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={() => undefined}>
-      <CameraRig />
+      <CameraRig onTall={setTall} />
       <Picker pickRef={props.pickRef} />
       <color attach="background" args={[BACKDROP[props.cloth]]} />
       <ambientLight intensity={0.85} />
@@ -615,11 +639,12 @@ export function Scene3D(props: Scene3DProps) {
         const placed = layoutMelds(
           view.melds.filter((m) => m.owner === s),
           side,
+          tall,
         );
         return (
           <group key={s}>
             {s !== view.seat && (
-              <Rack side={side} kind={props.rack} onTurn={onTurn} label={labelTexture(props.names[s]!, props.subtitle(s), onTurn, props.isBot(s))} />
+              <Rack side={side} kind={props.rack} tall={tall} onTurn={onTurn} label={labelTexture(props.names[s]!, props.subtitle(s), onTurn, props.isBot(s))} />
             )}
             {placed.map((p) => (
               <MeldGroup
