@@ -109,6 +109,7 @@ const T = {
   finalResults: ['Végeredmény', 'Final results'],
   newVersion: ['Elkészült a játék új változata. A frissítés után ugyanitt folytatod.', 'A new version of the game is out. After reloading you continue right here.'],
   reload: ['Frissítés', 'Reload'],
+  logReshuffle: ['Elfogyott a talon: a dobott lapokat (a felsők kivételével) megkeverve új talonba raktuk.', 'The talon ran out: the discarded tiles (except the top ones) were shuffled into a new talon.'],
   soundOn: ['Hang bekapcsolása', 'Sound on'],
   soundOff: ['Hang kikapcsolása', 'Sound off'],
   medal_gold: ['Aranyérem', 'Gold medal'],

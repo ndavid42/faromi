@@ -119,7 +119,7 @@ function note(a: AudioContext, at: number, freq: number, dur: number, gain: numb
 
 const N = (semitones: number) => 1046.5 * Math.pow(2, semitones / 12); // from C6: light, high notes
 
-export type Sfx = 'draw' | 'discard' | 'lay' | 'rob' | 'turn' | 'roundWin' | 'roundEnd' | 'matchWin' | 'pop';
+export type Sfx = 'draw' | 'discard' | 'lay' | 'rob' | 'turn' | 'roundWin' | 'roundEnd' | 'matchWin' | 'pop' | 'shuffle';
 
 export function play(sfx: Sfx): void {
   const a = audio();
@@ -158,6 +158,14 @@ export function play(sfx: Sfx): void {
       break;
     case 'matchWin':
       [0, 4, 7, 12, 7, 12, 16].forEach((s, i) => note(a, t + i * 0.12 + (i > 3 ? 0.1 : 0), N(s - 12), i === 6 ? 1.2 : 0.4, 0.07, 'square'));
+      break;
+    case 'shuffle':
+      // Tiles being mixed: a quick patter of clicks.
+      for (let i = 0; i < 9; i++) {
+        const at = t + 0.3 + i * 0.05 + Math.random() * 0.03;
+        if (samples.click) sample(a, samples.click, at, 0.25 + Math.random() * 0.2, 0.9 + Math.random() * 0.25, CLICK_LEAD);
+        else knock(a, at, 0.9 + Math.random() * 0.3, 0.15);
+      }
       break;
     case 'pop': {
       // A distant firework: a thump and a crackle.

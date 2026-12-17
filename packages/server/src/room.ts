@@ -13,7 +13,7 @@ import {
   type Settings,
   applyAction,
   createGame,
-  describeAction,
+  describeMove,
   viewFor,
 } from '@faromi/engine';
 import { PERSONALITIES, type Personality, nextAction, playBotTurn } from '@faromi/ai';
@@ -417,8 +417,8 @@ export class Room {
     const entries: (LogEntry | null)[] = [];
     let g = before;
     for (const a of actions) {
-      entries.push(describeAction(g, seat, a));
       const step = applyAction(g, seat, a);
+      entries.push(...describeMove(g, seat, a, step.ok ? step.state : null));
       if (step.ok) g = step.state;
     }
     this.broadcastLog(entries);

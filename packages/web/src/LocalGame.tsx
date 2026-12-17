@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { type Action, type GameState, type LogEntry, applyAction, describeAction, viewFor } from '@faromi/engine';
+import { type Action, type GameState, type LogEntry, applyAction, describeMove, viewFor } from '@faromi/engine';
 import { PERSONALITIES, type Personality, nextAction, playBotTurn } from '@faromi/ai';
 import { type Key, type Lang, tr } from './i18n';
 import { Table } from './Table';
@@ -69,7 +69,7 @@ export function LocalGame(props: { lang: Lang; names: string[]; bots: (string | 
       const action = nextAction(viewFor(game, s), bot, Math.random);
       const r = botSteps.current.n < 40 ? applyAction(game, s, action) : ({ ok: false } as const);
       if (r.ok) {
-        addLog([describeAction(game, s, action)]);
+        addLog(describeMove(game, s, action, r.state));
         props.onChange(r.state);
         return;
       }
@@ -77,8 +77,8 @@ export function LocalGame(props: { lang: Lang; names: string[]; bots: (string | 
       const lines: (LogEntry | null)[] = [];
       let g = game;
       for (const a of res.actions) {
-        lines.push(describeAction(g, s, a));
         const step = applyAction(g, s, a);
+        lines.push(...describeMove(g, s, a, step.ok ? step.state : null));
         if (step.ok) g = step.state;
       }
       addLog(lines);
@@ -92,7 +92,7 @@ export function LocalGame(props: { lang: Lang; names: string[]; bots: (string | 
     const g = gameRef.current;
     const r = applyAction(g, seat, action);
     if (!r.ok) return r.error;
-    addLog([describeAction(g, seat, action)]);
+    addLog(describeMove(g, seat, action, r.state));
     gameRef.current = r.state;
     props.onChange(r.state);
     return null;

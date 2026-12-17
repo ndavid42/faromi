@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Meld, RunMeld, SetMeld } from '../src/index.js';
+import { describeMove } from '../src/index.js';
 import { id, play, refused, run, scenario, set, t, tiles } from './helpers.js';
 
 const runSpec = (rack: ReturnType<typeof tiles>, labels: string, start: number) => ({
@@ -58,6 +59,8 @@ describe('drawing', () => {
     expect(drew.talon.length).toBe(0);
     const after = play(drew, 0, { type: 'discard', tileId: id(drew.players[0]!.rack, 'R7') });
     expect(after.talon.length).toBe(3); // R1, R2 and B1; the tops R7 and B2 stay
+    const action = { type: 'discard' as const, tileId: id(drew.players[0]!.rack, 'R7') };
+    expect(describeMove(drew, 0, action, after).map((e) => e.kind)).toEqual(['discard', 'reshuffle']);
     expect(after.discards[0]!.map((x) => x.value)).toEqual([7]);
     expect(after.discards[1]!.map((x) => x.value)).toEqual([2]);
   });

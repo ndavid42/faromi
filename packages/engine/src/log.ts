@@ -10,7 +10,9 @@ export type LogEntry =
   | { kind: 'extend'; seat: number }
   | { kind: 'rob'; seat: number; owner: number }
   | { kind: 'swapJoker'; seat: number }
-  | { kind: 'discard'; seat: number; tile: Tile };
+  | { kind: 'discard'; seat: number; tile: Tile }
+  /** The empty talon was rebuilt from the discard stacks (their top tiles stay). */
+  | { kind: 'reshuffle'; seat: number };
 
 /** Describes an action, given the state just before it was applied. */
 export function describeAction(before: GameState, seat: number, action: Action): LogEntry | null {
@@ -43,4 +45,13 @@ export function describeAction(before: GameState, seat: number, action: Action):
     default:
       return null;
   }
+}
+
+/** The log lines for one applied action: what the player did, and a talon reshuffle it caused. */
+export function describeMove(before: GameState, seat: number, action: Action, after: GameState | null): LogEntry[] {
+  const out: LogEntry[] = [];
+  const e = describeAction(before, seat, action);
+  if (e) out.push(e);
+  if (after && after.round === before.round && after.talon.length > before.talon.length) out.push({ kind: 'reshuffle', seat });
+  return out;
 }

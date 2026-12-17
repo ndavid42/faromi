@@ -33,6 +33,7 @@ export function useTableFx(view: PlayerView): 'confetti' | 'fireworks' | null {
     else if (tilesOnTable(view) > tilesOnTable(p)) play('lay');
     else if (dsCount(view) > dsCount(p)) play('discard');
     else if (view.rack.length > p.rack.length || view.talonCount < p.talonCount || dsCount(view) < dsCount(p)) play('draw');
+    if (view.talonCount > p.talonCount) play('shuffle');
     const mine = view.turn.seat === view.seat;
     if (mine && p.turn.seat !== view.seat) setTimeout(() => play('turn'), 220);
   }, [view]);

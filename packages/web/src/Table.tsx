@@ -74,6 +74,8 @@ export function logLine(lang: Lang, names: string[], e: LogEntry, fourth: 'green
       return t('logSwap', { name });
     case 'discard':
       return t('logDiscard', { name, tile: tileName(e.tile) });
+    case 'reshuffle':
+      return t('logReshuffle');
   }
 }
 
