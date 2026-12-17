@@ -1,0 +1,14 @@
+# Backs up the Farömi database (started nightly by faromi-backup.timer).
+# Install: see deploy/README.md. Replace YOURUSER and BACKUPTARGET.
+[Unit]
+Description=Farömi backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=YOURUSER
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+Environment=DATA_DIR=/home/YOURUSER/faromi-data
+Environment=BACKUP_TARGET=BACKUPTARGET
+ExecStart=/home/YOURUSER/faromi/deploy/backup.sh

@@ -93,8 +93,33 @@ create a project, set up the OAuth consent screen (External, app name "Farömi")
 GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
 ```
 
-Accounts, ratings and match history are stored in `~/faromi-data/faromi.db` (SQLite). To back it
-up, copy that file (for example nightly to the Pi 3).
+Accounts, ratings and match history are stored in `~/faromi-data/faromi.db` (SQLite).
+
+### Nightly backup
+
+`deploy/backup.sh` takes a consistent copy of the database (safe while the server runs) plus the
+saved tables, keeps the last 7 in `~/faromi-data/backups`, and copies each one over SSH to another
+machine, which keeps 60 days. To set it up for a second Pi (here `pi@raspi3`, change it to yours):
+
+```sh
+# 1. Let this Pi log in to the other one without a password (once):
+[ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
+ssh-copy-id pi@raspi3
+
+# 2. Install the timer (it runs at 3:30 every night):
+cd ~/faromi && git pull
+sed -e "s/YOURUSER/$USER/g" -e "s#BACKUPTARGET#pi@raspi3:faromi-backups#" deploy/faromi-backup.service | sudo tee /etc/systemd/system/faromi-backup.service >/dev/null
+sudo cp deploy/faromi-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now faromi-backup.timer
+
+# 3. Run it once now and check it worked:
+sudo systemctl start faromi-backup && journalctl -u faromi-backup -n 5
+```
+
+To restore a backup: `sudo systemctl stop faromi`, unpack it
+(`tar -xzf faromi-<date>.tar.gz -C ~/faromi-data`, which puts back `faromi.db` and `tables.json`),
+then `sudo systemctl start faromi`.
 
 ## Updating
 

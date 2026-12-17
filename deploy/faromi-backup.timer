@@ -1,0 +1,11 @@
+# Runs the Farömi backup every night at 3:30 (or at the next boot, if the Pi was off then).
+[Unit]
+Description=Nightly Farömi backup
+
+[Timer]
+OnCalendar=*-*-* 03:30
+Persistent=true
+RandomizedDelaySec=10min
+
+[Install]
+WantedBy=timers.target
