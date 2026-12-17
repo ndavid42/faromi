@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Uploads one file to a Cloudflare R2 bucket (S3-compatible API, AWS Signature V4), with no
 // dependencies. Used by backup.sh. Settings come from the environment:
-//   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PREFIX (optional folder)
+//   R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET, R2_PREFIX (optional folder),
+//   R2_JURISDICTION (optional: eu or fedramp, for a bucket created with that location restriction)
 // Usage: node r2-upload.mjs <file> [object-name]
 import { createHash, createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -39,7 +40,8 @@ async function main() {
     if (!env[k]) throw new Error(`${k} is not set`);
   }
   const body = readFileSync(file);
-  const host = `${env.R2_ACCOUNT_ID}.r2.cloudflarestorage.com`;
+  const jurisdiction = (env.R2_JURISDICTION ?? '').trim().toLowerCase();
+  const host = `${env.R2_ACCOUNT_ID.trim()}${jurisdiction ? `.${jurisdiction}` : ''}.r2.cloudflarestorage.com`;
   const key = [env.R2_PREFIX, name ?? basename(file)].filter(Boolean).join('/');
   const path = `/${env.R2_BUCKET}/${key.split('/').map(encodeURIComponent).join('/')}`;
   const amzDate = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -56,7 +58,18 @@ async function main() {
     amzDate,
   });
   const res = await fetch(`https://${host}${path}`, { method: 'PUT', headers, body });
-  if (!res.ok) throw new Error(`R2 upload failed: ${res.status} ${await res.text()}`);
+  if (!res.ok) {
+    const text = await res.text();
+    const hint =
+      res.status === 403 && /AccessDenied/.test(text)
+        ? ' (the keys are valid, but this token may not write to this bucket: check that the token has Object Read & Write on the bucket, the bucket name, and, for an EU bucket, R2_JURISDICTION=eu)'
+        : /SignatureDoesNotMatch/.test(text)
+          ? ' (the secret access key does not match the access key ID)'
+          : /InvalidAccessKeyId/.test(text)
+            ? ' (unknown access key ID)'
+            : '';
+    throw new Error(`R2 upload failed: ${res.status} ${text}${hint}`);
+  }
   console.log(`Uploaded to R2: ${env.R2_BUCKET}/${key}`);
 }
 

@@ -134,6 +134,7 @@ sudo nano /etc/faromi-backup.env
 #   R2_ACCESS_KEY_ID=...
 #   R2_SECRET_ACCESS_KEY=...
 #   R2_BUCKET=faromi-backups
+#   R2_JURISDICTION=eu     (only if the bucket was created with the EU location restriction)
 sudo systemctl daemon-reload && sudo systemctl start faromi-backup && journalctl -u faromi-backup -n 5
 ```
 
