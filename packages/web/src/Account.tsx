@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import type { AccountInfo, LeaderRow, MatchSummary } from '@faromi/engine';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { AccountInfo, LeaderRow, MatchSummary, PlayerStats } from '@faromi/engine';
+import { localHistory, localTable } from './localHistory';
 import { type Key, type Lang, tr, translateError } from './i18n';
 
 const TOKEN_STORE = 'faromi-session-v1';
@@ -217,14 +218,16 @@ export function ProfilePage(props: { lang: Lang; acc: AccountState; onDone: () =
   const { lang, acc } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   const [history, setHistory] = useState<MatchSummary[] | null>(null);
+  const [stats, setStats] = useState<PlayerStats | null>(null);
   const [name, setName] = useState(acc.account?.name ?? '');
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!acc.token) return;
-    api<{ account: AccountInfo; history: MatchSummary[] }>('me', { token: acc.token }).then(
+    api<{ account: AccountInfo; history: MatchSummary[]; stats?: PlayerStats }>('me', { token: acc.token }).then(
       (d) => {
         acc.setAccount(d.account);
         setHistory(d.history);
+        setStats(d.stats ?? null);
       },
       (e: Error) => setError(e.message),
     );
@@ -247,6 +250,24 @@ export function ProfilePage(props: { lang: Lang; acc: AccountState; onDone: () =
           <span className="big">{a.ratedGames}</span>
           <span className="muted">{t('ratedGames')}</span>
         </div>
+        {stats && (
+          <>
+            <div>
+              <span className="big">{stats.wins}</span>
+              <span className="muted">{t('winsOf', { n: stats.matches })}</span>
+            </div>
+            <div>
+              <span className="big">{stats.podiums}</span>
+              <span className="muted">{t('podiumsCol')}</span>
+            </div>
+            {stats.bestTotal !== null && (
+              <div>
+                <span className="big">{stats.bestTotal}</span>
+                <span className="muted">{t('bestCol')}</span>
+              </div>
+            )}
+          </>
+        )}
       </div>
       <form
         className="renamerow"
@@ -273,12 +294,13 @@ export function ProfilePage(props: { lang: Lang; acc: AccountState; onDone: () =
                     <span className="tag">{m.ranked ? t('ranked') : t('casual')}</span>
                   </td>
                   <td>
+                    <div className="placings">
                     {m.players.map((p, i) => (
                       <span key={i} className={p.me ? 'me' : ''}>
-                        {i > 0 && ' · '}
-                        {p.place}. {p.bot ? `${p.name} (${t('bot')})` : p.name} {p.total}
+                        <Place place={p.place} /> {p.bot ? `${p.name} (${t('bot')})` : p.name} <span className="muted">{p.total}</span>
                       </span>
                     ))}
+                    </div>
                   </td>
                   <td className={diff === null ? '' : diff >= 0 ? 'plus' : 'minus'}>{diff === null ? '' : `${diff >= 0 ? '+' : ''}${diff}`}</td>
                 </tr>
@@ -304,38 +326,124 @@ export function ProfilePage(props: { lang: Lang; acc: AccountState; onDone: () =
   );
 }
 
-export function LeaderboardPage(props: { lang: Lang; me: AccountInfo | null; onDone: () => void }) {
+const MEDAL = ['gold', 'silver', 'bronze', 'aluminium'] as const;
+
+/** A small medal for places 1 to 4 (ties share it), a plain number after that. */
+export function Place(props: { place: number }) {
+  return props.place <= 4 ? <span className={`medal sm ${MEDAL[props.place - 1]}`}>{props.place}</span> : <span className="placenum">{props.place}.</span>;
+}
+
+export function LeaderboardPage(props: { lang: Lang; me: AccountInfo | null; serverUp: boolean; onDone: () => void }) {
   const t = (key: Key, params?: Record<string, string | number>) => tr(props.lang, key, params);
   const [rows, setRows] = useState<LeaderRow[] | null>(null);
+  const [bots, setBots] = useState<Record<string, number> | null>(null);
+  const local = useMemo(() => localHistory(), []);
+  const localRows = useMemo(() => localTable(local), [local]);
   useEffect(() => {
-    api<{ rows: LeaderRow[] }>('leaderboard').then((d) => setRows(d.rows), () => setRows([]));
-  }, []);
+    if (!props.serverUp) return;
+    api<{ rows: LeaderRow[]; bots?: Record<string, number> }>('leaderboard').then(
+      (d) => {
+        setRows(d.rows);
+        setBots(d.bots ?? null);
+      },
+      () => setRows([]),
+    );
+  }, [props.serverUp]);
+  const date = (ms: number) => new Date(ms).toLocaleDateString(props.lang === 'hu' ? 'hu-HU' : 'en-GB', { month: 'short', day: 'numeric' });
+  // Shared places on equal ratings.
+  const placeOf = (i: number) => (rows ? rows.findIndex((r) => r.rating === rows[i]!.rating) + 1 : i + 1);
   return (
-    <main className="setup narrow">
+    <main className="setup narrow leaderpage">
       <h1>{t('leaderboard')}</h1>
-      {rows && (
-        <table className="history leaders">
-          <thead>
-            <tr>
-              <th>{t('rank')}</th>
-              <th>{t('playerCol')}</th>
-              <th>{t('rating')}</th>
-              <th>{t('ratedGames')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className={props.me?.name === r.name ? 'me' : ''}>
-                <td>{i + 1}.</td>
-                <td>{r.name}</td>
-                <td>
-                  <strong>{r.rating}</strong>
-                </td>
-                <td>{r.ratedGames}</td>
+      {props.serverUp && (
+        <>
+          <h2>{t('onlineBoard')}</h2>
+          {rows && rows.length === 0 && <p className="muted">{t('noRanked')}</p>}
+          {rows && rows.length > 0 && (
+            <table className="history leaders">
+              <thead>
+                <tr>
+                  <th>{t('rank')}</th>
+                  <th>{t('playerCol')}</th>
+                  <th>{t('rating')}</th>
+                  <th>{t('winsCol')}</th>
+                  <th>{t('matchesCol')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={r.id} className={props.me?.id === r.id ? 'me' : ''}>
+                    <td>
+                      <Place place={placeOf(i)} />
+                    </td>
+                    <td>{r.name}</td>
+                    <td>
+                      <strong>{r.rating}</strong>
+                    </td>
+                    <td>{r.wins}</td>
+                    <td>{r.matches}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {bots && (
+            <p className="muted small">
+              {t('botRatings', { list: (['easy', 'normal', 'hard'] as const).filter((k) => bots[k]).map((k) => `${t(k)} ${bots[k]}`).join(' · ') })}
+            </p>
+          )}
+        </>
+      )}
+      <h2>{t('thisDevice')}</h2>
+      {local.length === 0 ? (
+        <p className="muted">{t('noLocal')}</p>
+      ) : (
+        <>
+          <table className="history leaders">
+            <thead>
+              <tr>
+                <th>{t('playerCol')}</th>
+                <th>{t('winsCol')}</th>
+                <th>{t('podiumsCol')}</th>
+                <th>{t('matchesCol')}</th>
+                <th>{t('bestCol')}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {localRows.map((r) => (
+                <tr key={r.name}>
+                  <td>{r.name}</td>
+                  <td>
+                    <strong>{r.wins}</strong>
+                  </td>
+                  <td>{r.podiums}</td>
+                  <td>{r.matches}</td>
+                  <td>{r.best}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <h3>{t('recentMatches')}</h3>
+          <table className="history">
+            <tbody>
+              {local.slice(0, 15).map((m, i) => (
+                <tr key={i}>
+                  <td className="muted">{date(m.ended)}</td>
+                  <td>
+                    <div className="placings">
+                    {m.players.map((p, k) => (
+                      <span key={k}>
+                        <Place place={p.place} /> {p.name}
+                        {p.bot ? ` (${t('bot')})` : ''} <span className="muted">{p.total}</span>
+                      </span>
+                    ))}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
       <button onClick={props.onDone}>{t('back')}</button>
     </main>

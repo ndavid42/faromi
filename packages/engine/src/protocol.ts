@@ -82,7 +82,20 @@ export interface MatchSummary {
 }
 
 export interface LeaderRow {
+  id: number;
   name: string;
   rating: number;
   ratedGames: number;
+  /** All finished matches at online tables, ranked or not, and the ones won (1st place, ties too). */
+  matches: number;
+  wins: number;
+}
+
+/** A signed-in player's record over all online matches. */
+export interface PlayerStats {
+  matches: number;
+  wins: number;
+  /** Finished 1st, 2nd or 3rd. */
+  podiums: number;
+  bestTotal: number | null;
 }

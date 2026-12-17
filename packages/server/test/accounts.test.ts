@@ -70,7 +70,8 @@ describe('database', () => {
     });
     expect(db.account(db.userById(u.id)!)).toMatchObject({ rating: 1520, ratedGames: 1 });
     expect(db.history(u.id)[0]!.players[0]).toMatchObject({ me: true, ratingAfter: 1520 });
-    expect(db.leaderboard()).toEqual([{ name: 'X', rating: 1520, ratedGames: 1 }]);
+    expect(db.leaderboard()).toEqual([{ id: u.id, name: 'X', rating: 1520, ratedGames: 1, matches: 1, wins: 1 }]);
+    expect(db.stats(u.id)).toEqual({ matches: 1, wins: 1, podiums: 1, bestTotal: 300 });
     db.deleteSession(token);
     expect(db.userBySession(token)).toBeUndefined();
     db.close();

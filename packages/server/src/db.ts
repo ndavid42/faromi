@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { AccountInfo, LeaderRow, MatchSummary } from '@faromi/engine';
+import type { AccountInfo, LeaderRow, MatchSummary, PlayerStats } from '@faromi/engine';
 import { START_RATING } from './elo.js';
 
 export interface UserRow {
@@ -221,11 +221,23 @@ export class Db {
 
   leaderboard(limit = 50): LeaderRow[] {
     return (
-      this.db.prepare('SELECT name, rating, rated_games FROM users WHERE rated_games > 0 ORDER BY rating DESC LIMIT ?').all(limit) as {
-        name: string;
-        rating: number;
-        rated_games: number;
-      }[]
-    ).map((r) => ({ name: r.name, rating: Math.round(r.rating), ratedGames: r.rated_games }));
+      this.db
+        .prepare(
+          `SELECT u.id, u.name, u.rating, u.rated_games, COUNT(p.match_id) AS matches, COALESCE(SUM(p.place = 1), 0) AS wins
+           FROM users u LEFT JOIN match_players p ON p.user_id = u.id
+           WHERE u.rated_games > 0 GROUP BY u.id ORDER BY u.rating DESC LIMIT ?`,
+        )
+        .all(limit) as { id: number; name: string; rating: number; rated_games: number; matches: number; wins: number }[]
+    ).map((r) => ({ id: r.id, name: r.name, rating: Math.round(r.rating), ratedGames: r.rated_games, matches: Number(r.matches), wins: Number(r.wins) }));
+  }
+
+  stats(userId: number): PlayerStats {
+    const r = this.db
+      .prepare(
+        `SELECT COUNT(*) AS matches, COALESCE(SUM(place = 1), 0) AS wins, COALESCE(SUM(place <= 3), 0) AS podiums, MAX(total) AS best
+         FROM match_players WHERE user_id = ?`,
+      )
+      .get(userId) as { matches: number; wins: number; podiums: number; best: number | null };
+    return { matches: Number(r.matches), wins: Number(r.wins), podiums: Number(r.podiums), bestTotal: r.best === null ? null : Number(r.best) };
   }
 }

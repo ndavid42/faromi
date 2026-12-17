@@ -5,6 +5,7 @@ import { type Key, type Lang, tr } from './i18n';
 import { LookEditor, SettingsEditor } from './SettingsForm';
 import { type Look, LookContext, loadLook, rackOf, saveLook, useLook } from './look';
 import { LocalGame, personality } from './LocalGame';
+import { recordLocalMatch } from './localHistory';
 import { OnlineSession, OnlineSetup, type OnlineStart, loadOnline, useServerAvailable } from './Online';
 import { LangFlags, SlotContext, type Slots } from './Slots';
 import { RulesPage } from './Rules';
@@ -118,11 +119,13 @@ export function App() {
             <button onClick={() => setAskQuit(false)}>{t('cancel')}</button>
           </span>
         )}
+        {!inGame && (
+          <button className="ghost" onClick={() => setPage('leaders')}>
+            {t('leaderboard')}
+          </button>
+        )}
         {serverUp && !inGame && (
           <>
-            <button className="ghost" onClick={() => setPage('leaders')}>
-              {t('leaderboard')}
-            </button>
             {acc.account ? (
               <button className="ghost account" onClick={() => setPage('profile')}>
                 {acc.account.name} · {acc.account.rating}
@@ -148,7 +151,7 @@ export function App() {
       ) : !inGame && page === 'profile' && acc.account ? (
         <ProfilePage lang={lang} acc={acc} onDone={() => setPage('home')} />
       ) : !inGame && page === 'leaders' ? (
-        <LeaderboardPage lang={lang} me={acc.account} onDone={() => setPage('home')} />
+        <LeaderboardPage lang={lang} me={acc.account} serverUp={!!serverUp} onDone={() => setPage('home')} />
       ) : online ? (
         <OnlineSession lang={lang} start={online} token={acc.token} onExit={() => setOnline(null)} />
       ) : playing && saved ? (
@@ -157,7 +160,10 @@ export function App() {
           names={saved.names}
           bots={saved.bots ?? saved.names.map(() => null)}
           game={saved.game}
-          onChange={(game) => setSaved((cur) => (cur ? { ...cur, game } : cur))}
+          onChange={(game) => {
+            if (game.phase === 'matchOver' && saved.game.phase !== 'matchOver') recordLocalMatch(saved.names, saved.bots ?? saved.names.map(() => null), game);
+            setSaved((cur) => (cur ? { ...cur, game } : cur));
+          }}
         />
       ) : (
         !inGame && (

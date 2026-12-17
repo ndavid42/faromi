@@ -4,15 +4,16 @@
  *   POST /api/auth/email    { email }               sends a 6-digit code
  *   POST /api/auth/verify   { email, code, name? }  -> { token, account }
  *   POST /api/auth/google   { credential }          -> { token, account }
- *   GET  /api/me            -> { account, history }   (Authorization: Bearer <token>)
+ *   GET  /api/me            -> { account, history, stats }   (Authorization: Bearer <token>)
  *   POST /api/me            { name }                -> { account }
  *   POST /api/logout
- *   GET  /api/leaderboard   -> { rows }
+ *   GET  /api/leaderboard   -> { rows, bots }  (bots: the fixed rating of each bot level)
  */
 import { type JsonWebKey, createPublicKey, createVerify } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Db, UserRow } from './db.js';
 import { cleanName } from './room.js';
+import { BOT_RATINGS } from './elo.js';
 
 export interface MailSender {
   send(to: string, subject: string, text: string): Promise<void>;
@@ -145,7 +146,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, opts:
       case 'GET /api/me': {
         const user = db.userBySession(tokenOf(req));
         if (!user) return json(res, 401, { error: 'Not signed in.' }), true;
-        return json(res, 200, { account: db.account(user), history: db.history(user.id) }), true;
+        return json(res, 200, { account: db.account(user), history: db.history(user.id), stats: db.stats(user.id) }), true;
       }
 
       case 'POST /api/me': {
@@ -163,7 +164,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, opts:
       }
 
       case 'GET /api/leaderboard':
-        return json(res, 200, { rows: db.leaderboard() }), true;
+        return json(res, 200, { rows: db.leaderboard(), bots: BOT_RATINGS }), true;
 
       default:
         return json(res, 404, { error: 'Not found.' }), true;

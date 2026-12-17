@@ -35,7 +35,11 @@ that follows our house rules exactly, with online play, computer opponents and a
 - **Drag and drop.** Drag tiles from your rack, or straight from a discard pile, onto melds, jokers,
   your own table or your discard pile. Only the places a tile fits light up. Robbing is automatic:
   you always get the most points the added tile allows.
-- **Hot-seat play** on one device, with one-tap sorting and an undo for the current turn.
+- **Hot-seat play** on one device, with one-tap sorting and an undo for the current turn. The
+  device keeps its own scoreboard of the matches played on it.
+- **It feels like a table.** Tiles glide from the talon, from other players' racks and between
+  melds, in 2D and 3D. Wooden clicks and chimes (made with Web Audio, with a mute button),
+  confetti for a won round, and a podium with medals and fireworks at the end of the match.
 - **Hungarian first, English too.** The game speaks Hungarian by default, with an English switch.
 - **Your own look.** Wood or plastic tiles, a green or black fourth colour, and a choice of
   tablecloth and rack colours, all changeable mid-game. Each player sees their own choice.
