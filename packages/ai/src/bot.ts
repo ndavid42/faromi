@@ -356,15 +356,16 @@ function chooseTake(meld: Meld, add: CellSpec, ctx: Ctx): number[] {
   return cell ? [cell.tile.id] : [];
 }
 
-/** Uses a joker taken by a joker swap: add it to my run, or lay it in a new meld. */
+/** Uses a joker taken by a joker swap (it is on the rack): add it to my meld, or lay it in a new meld. */
 function usePendingJoker(ctx: Ctx): Action | null {
-  const joker = ctx.view.turn.pendingJoker;
+  const swapped = ctx.view.turn.swappedJokers ?? [];
+  const joker = ctx.rack.find((t) => swapped.includes(t.id));
   if (!joker) return null;
   for (const m of ctx.myMelds) {
     const cell = fitsMeld(m, joker, ctx, false);
     if (cell) return { type: 'extend', meldId: m.id, cells: [cell] };
   }
-  const p = findMelds([...ctx.rack, joker], { round: ctx.view.round, colors: ctx.colors, firstMeld: !ctx.laid, keep: 1 });
+  const p = findMelds(ctx.rack, { round: ctx.view.round, colors: ctx.colors, firstMeld: !ctx.laid, keep: 1 });
   if (p.melds.some((m) => m.cells.some((c) => c.tileId === joker.id))) return { type: 'lay', melds: p.melds };
   return { type: 'resetTurn' };
 }

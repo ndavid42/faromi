@@ -219,19 +219,36 @@ describe('robbery', () => {
 });
 
 describe('joker swap', () => {
-  it('must use the joker at once, and never puts it on the rack', () => {
+  it('puts the joker on the rack; it must be laid before the discard (Dave, 2026-12-17)', () => {
     const rack = tiles('B4 R7 R8 B11');
     const meld = run(1, 1, 'B3 J B5');
     const s = play(scenario({ racks: [rack, tiles('B5')], melds: [meld], firstMeldCycle: [2, 2] }), 0, { type: 'draw', source: 'talon' });
     const joker = meld.cells[1]!.tile.id;
     const swapped = play(s, 0, { type: 'swapJoker', meldId: 1, jokerId: joker, tileId: id(rack, 'B4') });
-    expect(swapped.players[0]!.rack.some((x) => x.joker)).toBe(false);
-    expect(refused(swapped, 0, { type: 'discard', tileId: id(rack, 'B11') })).toMatch(/joker/);
+    expect(swapped.players[0]!.rack.some((x) => x.id === joker)).toBe(true);
+    expect(swapped.turn.swappedJokers).toEqual([joker]);
+    expect(refused(swapped, 0, { type: 'discard', tileId: id(rack, 'B11') })).toMatch(/swapped joker/);
+    expect(refused(swapped, 0, { type: 'discard', tileId: joker })).toMatch(/swapped joker/);
     const used = play(swapped, 0, {
       type: 'lay',
       melds: [{ kind: 'run', cells: [{ tileId: id(rack, 'R7'), pos: 7 }, { tileId: id(rack, 'R8'), pos: 8 }, { tileId: joker, pos: 9 }] }],
     });
-    expect(used.turn.pendingJoker).toBeNull();
+    expect(play(used, 0, { type: 'discard', tileId: id(rack, 'B11') }).turn.seat).toBe(1);
+  });
+
+  it('allows other moves between the swap and laying the joker', () => {
+    const rack = tiles('B4 R7 R8 B11');
+    const meld = run(1, 1, 'B3 J B5');
+    const s = scenario({ racks: [rack, tiles('B5')], melds: [meld], firstMeldCycle: [2, 2] });
+    const joker = meld.cells[1]!.tile.id;
+    const swapped = play(s, 0, { type: 'swapJoker', meldId: 1, jokerId: joker, tileId: id(rack, 'B4') });
+    const drawn = play(swapped, 0, { type: 'draw', source: 'talon' });
+    const used = play(drawn, 0, {
+      type: 'lay',
+      melds: [{ kind: 'run', cells: [{ tileId: joker, pos: 6 }, { tileId: id(rack, 'R7'), pos: 7 }, { tileId: id(rack, 'R8'), pos: 8 }] }],
+    });
+    expect(used.turn.swappedJokers).toEqual([joker]);
+    expect(used.players[0]!.rack.some((x) => x.id === joker)).toBe(false);
   });
 
   it('needs the exact tile the joker stands for', () => {
@@ -251,7 +268,7 @@ describe('joker in a set (Dave, 2026-12-16)', () => {
     expect(refused(s, 0, { type: 'swapJoker', meldId: 1, jokerId: joker, tileId: id(rack, 'Y5') })).toMatch(/already in the set/);
     const swapped = play(s, 0, { type: 'swapJoker', meldId: 1, jokerId: joker, tileId: id(rack, 'B5') });
     expect((swapped.melds[0] as SetMeld).cells.map((c) => c.color).sort()).toEqual(['blue', 'green', 'yellow']);
-    expect(swapped.turn.pendingJoker?.id).toBe(joker);
+    expect(swapped.turn.swappedJokers).toEqual([joker]);
   });
 });
 
@@ -271,7 +288,7 @@ describe('Dave\'s answers (2026-12-15)', () => {
     const s = play(scenario({ round: 6, racks: [rack, tiles('B5')], melds: [meld], firstMeldCycle: [2, 2] }), 0, { type: 'draw', source: 'talon' });
     expect(refused(s, 0, { type: 'rob', meldId: 1, add: { tileId: id(rack, 'G3'), color: 'green' }, take: [] })).toMatch(/swap a joker/);
     const swapped = play(s, 0, { type: 'swapJoker', meldId: 1, jokerId: meld.cells[3]!.tile.id, tileId: id(rack, 'B3') });
-    expect(swapped.turn.pendingJoker?.joker).toBe(true);
+    expect(swapped.turn.swappedJokers).toEqual([meld.cells[3]!.tile.id]);
   });
 
   it('ends a stuck round when every player agrees, with no winner', () => {
@@ -414,5 +431,16 @@ describe('drawing after laying (Dave, 2026-12-15)', () => {
     );
     expect(after.players[0]!.rack).toHaveLength(6);
     expect(after.discards[1]).toHaveLength(0);
+  });
+});
+
+describe('quick game (Dave, 2026-12-17)', () => {
+  it('plays just the chosen round, then the match is over', async () => {
+    const { createGame } = await import('../src/game.js');
+    const g = createGame({ playerCount: 3, seed: 7, settings: { onlyRound: 4 } });
+    expect(g.round).toBe(4);
+    const over = { ...structuredClone(g), phase: 'roundOver' as const };
+    const next = play(over, 0, { type: 'nextRound' });
+    expect(next.phase).toBe('matchOver');
   });
 });

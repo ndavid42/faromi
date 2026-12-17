@@ -21,6 +21,8 @@ export interface Settings {
   material: 'wood' | 'plastic';
   /** Points lost for each joker left on the rack at round end. */
   jokerPenalty: 5 | 50;
+  /** Quick game: just this one round (its first-meld requirement) instead of all six. */
+  onlyRound?: 1 | 2 | 3 | 4 | 5 | 6;
 }
 
 export const DEFAULT_SETTINGS: Settings = {

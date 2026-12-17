@@ -185,8 +185,9 @@ export function Table(props: TableProps) {
   }
 
   const stagedIds = staged.flatMap((m) => m.cells.map((c) => c.tileId));
-  const pending = view.turn.pendingJoker;
-  const pool: Tile[] = [...view.rack, ...(pending && myTurn ? [pending] : [])];
+  // Jokers taken by a swap this turn are on the rack and must be laid before the discard.
+  const swappedOnRack = myTurn ? view.rack.filter((x) => (view.turn.swappedJokers ?? []).includes(x.id)) : [];
+  const pool: Tile[] = view.rack;
   const rackTiles = sortTiles(view.rack.filter((x) => !stagedIds.includes(x.id)), sortMode);
   // The player's own arrangement of the rack (drag a tile to any place), kept through a reload.
   const rackKey = `${view.round}-${seat}`;
@@ -348,10 +349,13 @@ export function Table(props: TableProps) {
     const first = view.firstMeldCycle[seat];
     const robOk = play && first !== null && first !== undefined && first < turn.cycle;
     const [kind, a] = target.split(':');
-    if (kind === 'discard') return (opening || drawn) && ids.length === 1;
+    if (kind === 'discard') return (opening || drawn) && ids.length === 1 && swappedOnRack.length === 0;
     const tiles = ids.map(tileById).filter((x): x is Tile => !!x);
     if (kind === 'table') return play && typeof meldOf(tiles) !== 'string';
-    if (kind === 'joker') return robOk && tiles.length === 1 && !tiles[0]!.joker;
+    if (kind === 'joker') {
+      const meld = view.melds.find((m) => m.id === Number(a));
+      return robOk && tiles.length === 1 && !!meld && jokerFits(meld, Number(target.split(':')[2]), tiles[0]!, view.round);
+    }
     if (kind === 'meld') {
       const meld = view.melds.find((m) => m.id === Number(a));
       if (!meld) return false;
@@ -481,7 +485,7 @@ export function Table(props: TableProps) {
       ev.preventDefault();
       const r = { left: Math.min(x0, ev.clientX), right: Math.max(x0, ev.clientX), top: Math.min(y0, ev.clientY), bottom: Math.max(y0, ev.clientY) };
       const hit: number[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>('.mine .rack [data-tile], .mine .pendingJoker [data-tile]')) {
+      for (const el of document.querySelectorAll<HTMLElement>('.mine .rack [data-tile]')) {
         const b = el.getBoundingClientRect();
         if (b.right > r.left && b.left < r.right && b.bottom > r.top && b.top < r.bottom) hit.push(Number(el.dataset.tile));
       }
@@ -579,6 +583,20 @@ export function Table(props: TableProps) {
   const right = rightDs(game, seat);
   const opening = game.turnIndex === 0;
   const received = view.mySwapReceived.map((id) => view.rack.find((x) => x.id === id)).filter((x): x is Tile => !!x);
+  // The tiles got in the swap: a short note right when the swap is done, not later in the cycle.
+  const [showReceived, setShowReceived] = useState(false);
+  const receivedShownFor = useRef<number | null>(null);
+  const hasReceived = received.length > 0 && game.phase === 'play' && game.turn.cycle === 1;
+  useEffect(() => {
+    if (!hasReceived || receivedShownFor.current === view.round) return;
+    receivedShownFor.current = view.round;
+    setShowReceived(true);
+    const id = setTimeout(() => setShowReceived(false), 5000);
+    return () => {
+      clearTimeout(id);
+      setShowReceived(false);
+    };
+  }, [hasReceived, view.round]);
   const others = Array.from({ length: n - 1 }, (_, k) => (seat + 1 + k) % n);
   const meldsOf = (s: number) => game.melds.filter((m) => m.owner === s);
   const turn = game.turn;
@@ -662,8 +680,8 @@ export function Table(props: TableProps) {
     </>
   );
   const stagedMelds: Meld[] = staged.map((spec, i) => specMeld(spec, pool, seat, -1 - i));
-  const receivedEl = received.length > 0 && game.turn.cycle === 1 && (
-    <div className="received">
+  const receivedEl = hasReceived && showReceived && (
+    <div className="received toast">
       {t('received')} {received.map((x) => <TileView key={x.id} tile={x} small />)}
     </div>
   );
@@ -810,7 +828,6 @@ export function Table(props: TableProps) {
             {myTurn && <span className="tag turn">{t('onTurn')}</span>}
             {stolenPts(seat) > 0 && <span className="muted">{t('stolen', { n: stolenPts(seat) })}</span>}
           </div>
-          {receivedEl}
           <div className="melds">
             {meldsOf(seat).map((m) => (
               <MeldView
@@ -832,19 +849,8 @@ export function Table(props: TableProps) {
       )}
 
       <section className={`mine panel ${dropCls('rack')}`} data-drop="rack">
-        {mode === '3d' && receivedEl && <div className="melds staged3d">{receivedEl}</div>}
-        {pending && myTurn && (
-          <div className="pendingJoker">
-            <span>{t('pendingJoker')}</span>
-            <TileView
-              tile={pending}
-              selected={selected.includes(pending.id)}
-              onClick={() => toggle(pending.id)}
-              onPointerDown={(e) => startPress(pending.id, e)}
-              className={drag?.ids.includes(pending.id) ? 'lifted' : ''}
-            />
-          </div>
-        )}
+        {receivedEl}
+        {swappedOnRack.length > 0 && <div className="pendingJoker">{t('swappedJokerHint')}</div>}
         <div className="minerow">
           <Rack
             cells={rackCells}
@@ -1023,6 +1029,21 @@ export function Table(props: TableProps) {
   );
 }
 
+/** Whether a tile is the one a meld's joker stands for, so it can be swapped in (Dave, 2026-12-17). */
+export function jokerFits(meld: Meld, jokerId: number, tile: Tile, round: number): boolean {
+  if (tile.joker) return false;
+  if (meld.kind === 'run') {
+    const cell = meld.cells.find((c) => c.tile.id === jokerId && c.tile.joker);
+    return !!cell && tile.color === meld.color && tile.value === (cell.pos === 14 ? 1 : cell.pos);
+  }
+  const cell = meld.cells.find((c) => c.tile.id === jokerId && c.tile.joker);
+  if (!cell || tile.value !== meld.value) return false;
+  if (tile.color === cell.color) return true;
+  // A set's joker stands for any missing colour (Dave, 2026-12-16).
+  const present = meld.cells.filter((c) => c !== cell && !c.tile.joker).map((c) => c.tile.color);
+  return round === 6 && meld.cells.length === 5 ? present.filter((c) => c === tile.color).length < 2 : !present.includes(tile.color);
+}
+
 /** A meld that is ready to lay, as a meld the 3D table can show. */
 function specMeld(spec: MeldSpec, pool: Tile[], owner: number, id: number): Meld {
   const tile = (tileId: number) => pool.find((x) => x.id === tileId)!;
@@ -1133,7 +1154,7 @@ function MeldView(props: {
           tile={c.tile}
           small
           standsFor={c.tile.joker ? { color: meld.color, value: c.pos === 14 ? 1 : c.pos } : undefined}
-          onClick={c.tile.joker && props.onJoker ? (e) => (e?.stopPropagation(), props.onJoker!(c.tile.id)) : undefined}
+          onClick={c.tile.joker && props.onJoker && jokerCls(c.tile.id).includes('drop-ok') ? (e) => (e?.stopPropagation(), props.onJoker!(c.tile.id)) : undefined}
           drop={c.tile.joker ? jokerDrop(c.tile.id) : undefined}
           className={c.tile.joker ? jokerCls(c.tile.id) : ''}
         />,
@@ -1147,7 +1168,7 @@ function MeldView(props: {
           tile={c.tile}
           small
           standsFor={c.tile.joker ? { color: c.color, value: meld.value } : undefined}
-          onClick={c.tile.joker && props.onJoker ? (e) => (e?.stopPropagation(), props.onJoker!(c.tile.id)) : undefined}
+          onClick={c.tile.joker && props.onJoker && jokerCls(c.tile.id).includes('drop-ok') ? (e) => (e?.stopPropagation(), props.onJoker!(c.tile.id)) : undefined}
           drop={c.tile.joker ? jokerDrop(c.tile.id) : undefined}
           className={c.tile.joker ? jokerCls(c.tile.id) : ''}
         />,
@@ -1236,7 +1257,7 @@ function Scores(props: {
       <div className="actions">
         {!over && (
           <button className="primary big" disabled={!!props.waitingFor} onClick={props.onNext}>
-            {game.round === 6 ? t('finalResults') : t('nextRound')}
+            {game.round === 6 || game.settings.onlyRound ? t('finalResults') : t('nextRound')}
           </button>
         )}
         <button className="ghost" onClick={props.onClose}>

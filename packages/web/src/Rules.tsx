@@ -242,8 +242,8 @@ export function RulesPage(props: { lang: Lang; onClose: () => void; setLang: (l:
             <li>
               <b>{L('Dzsóker csere:', 'Joker swap:')}</b>{' '}
               {L(
-                'bármelyik sorból kiveheted a dzsókert, ha a helyére teszed az igazi lapot, de a dzsókert rögtön fel kell használnod (új sorban, rablásban vagy a saját sorod végén).',
-                'you may take a joker out of any meld by putting the real tile in its place, but you must use the joker straight away (in a new meld, a robbery or at the end of your own meld).',
+                'bármelyik sorból kiveheted a dzsókert, ha a helyére teszed az igazi lapot, a dzsóker a tábládra kerül, és még ebben a lépésben le kell raknod (új sorban, rablásban vagy a saját sorod végén), mielőtt eldobsz.',
+                'you may take a joker out of any meld by putting the real tile in its place, the joker goes to your rack, and you must lay it in the same turn (in a new meld, a robbery or at the end of your own meld) before you discard.',
               )}
             </li>
           </ul>

@@ -24,3 +24,14 @@ describe('robbing with several tiles (Dave, 2026-12-17)', () => {
     expect(robPlan(meld, [tile(6, 'green', 6), tile(8, 'green', 8)], [...colors], 1)).toBeNull();
   });
 });
+
+import { jokerFits } from '../src/Table';
+describe('which tile a joker takes (Dave, 2026-12-17)', () => {
+  it('R10-J-R12-R13-R1: only R11 lights the joker', () => {
+    const j = { id: 50, joker: true, color: 'red', value: 0 } as Tile;
+    const m = { id: 1, owner: 1, kind: 'run', color: 'red', ownerPoints: 0,
+      cells: [{ tile: tile(1, 'red', 10), pos: 10 }, { tile: j, pos: 11 }, { tile: tile(2, 'red', 12), pos: 12 }, { tile: tile(3, 'red', 13), pos: 13 }, { tile: tile(4, 'red', 1), pos: 14 }] } as Meld;
+    expect(jokerFits(m, 50, tile(9, 'red', 11), 1)).toBe(true);
+    for (const t of [tile(9, 'blue', 11), tile(9, 'red', 9), tile(9, 'red', 1), tile(9, 'green', 6)]) expect(jokerFits(m, 50, t, 1)).toBe(false);
+  });
+});

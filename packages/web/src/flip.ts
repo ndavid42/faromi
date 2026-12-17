@@ -22,7 +22,13 @@ function pagePos(el: Element): Point {
 function sourceOf(tile: HTMLElement): Point | null {
   if (tile.closest('.mine')) {
     const talon = document.querySelector('[data-talon]');
-    return talon ? pagePos(talon) : null;
+    if (talon) return pagePos(talon);
+    // 3D: the rack is a page panel under the table; the tile comes from where it lay on the
+    // table (a discard stack), otherwise from the talon.
+    const three = (window as unknown as { faromi3d?: { where: (id: number) => Point | null; locate: (k: string) => Point | null } }).faromi3d;
+    if (!three || !document.querySelector('.scene3d canvas')) return null;
+    const p = three.where(Number(tile.dataset.tile)) ?? three.locate('talon');
+    return p ? { x: p.x + window.scrollX, y: p.y + window.scrollY } : null;
   }
   const owner = (tile.closest<HTMLElement>('[data-owner]') ?? tile.closest<HTMLElement>('[data-seat]'))?.dataset.owner ??
     tile.closest<HTMLElement>('[data-seat]')?.dataset.seat;

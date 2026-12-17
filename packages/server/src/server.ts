@@ -217,7 +217,7 @@ export class GameServer {
             return p ? { kind: 'bot', name: p.name, bot: p.id } : { kind: 'open', name: '' };
           });
           const settings = sanitizeSettings(msg.settings);
-          const r = new Room(this.newCode(), seats, ranked ? { ...settings, ...RANKED_RULES } : settings, this.roomOptions());
+          const r = new Room(this.newCode(), seats, ranked ? { ...settings, ...RANKED_RULES, onlyRound: undefined } : settings, this.roomOptions());
           if (ranked) {
             r.ranked = true;
             r.turnSeconds = this.opts.rankedTurnSeconds ?? 120;
@@ -324,6 +324,7 @@ function sanitizeSettings(s: Partial<Settings> | undefined): Settings {
     fourthColor: s?.fourthColor === 'black' ? 'black' : 'green',
     material: s?.material === 'wood' ? 'wood' : DEFAULT_SETTINGS.material,
     jokerPenalty: s?.jokerPenalty === 50 ? 50 : 5,
+    ...(s?.onlyRound && [1, 2, 3, 4, 5, 6].includes(s.onlyRound) ? { onlyRound: s.onlyRound } : {}),
   };
 }
 

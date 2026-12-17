@@ -1,12 +1,33 @@
 import type { Settings } from '@faromi/engine';
 import { CLOTHS, CLOTH_COLOR, type Look, RACKS, RACK_COLOR, systemReducedMotion } from './look';
-import { type Key, type Lang, colorName, tr } from './i18n';
+import { type Key, type Lang, colorName, requirement, tr } from './i18n';
 
 export function SettingsEditor(props: { lang: Lang; settings: Settings; onChange: (s: Settings) => void; ranked?: boolean }) {
   const { lang, settings } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   return (
     <>
+        {!props.ranked && (
+          <Choice
+            label={t('gameLength')}
+            value={settings.onlyRound ? 'quick' : 'full'}
+            options={['full', 'quick'] as const}
+            show={(v) => t(v === 'full' ? 'fullMatch' : 'quickGame')}
+            onPick={(v) => props.onChange({ ...settings, onlyRound: v === 'quick' ? (settings.onlyRound ?? 1) : undefined })}
+          />
+        )}
+        {!props.ranked && settings.onlyRound && (
+          <>
+            <Choice
+              label={t('quickRound')}
+              value={settings.onlyRound}
+              options={[1, 2, 3, 4, 5, 6] as const}
+              show={(r) => ['', '3', '3 + 3', '4', '4 + 4', '5', '5 + 5'][r]!}
+              onPick={(onlyRound) => props.onChange({ ...settings, onlyRound })}
+            />
+            <p className="muted small quickreq">{requirement(lang, settings.onlyRound)}</p>
+          </>
+        )}
         {!props.ranked && <Choice label={t('jokers')} value={settings.jokers} options={[2, 4]} show={(v) => String(v)} onPick={(jokers) => props.onChange({ ...settings, jokers })} />}
         {!props.ranked && (
         <Choice

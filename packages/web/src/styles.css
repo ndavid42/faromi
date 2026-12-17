@@ -500,3 +500,15 @@ table.history td.muted { white-space: nowrap; }
 }
 .laycheck:hover:not(:disabled) { transform: scale(1.08); }
 .laycheck:disabled { background: #8d8470; cursor: default; box-shadow: none; }
+
+/* The tiles got in the swap: a short note over the rack, so nothing below it jumps. */
+section.mine { position: relative; }
+.received.toast {
+  position: absolute; z-index: 30; left: 50%; top: -12px; transform: translate(-50%, -100%); margin: 0;
+  background: rgba(20, 24, 22, 0.92); color: #fff4e0; padding: 6px 12px; border-radius: 10px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4); white-space: nowrap; pointer-events: none;
+  animation: toastIn 0.25s ease-out;
+}
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, -80%); } }
+.pendingJoker { color: var(--accent); font-weight: 600; }
+.quickreq { margin: -4px 0 6px; }

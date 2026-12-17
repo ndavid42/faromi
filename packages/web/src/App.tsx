@@ -94,30 +94,10 @@ export function App() {
         <div className="slot-top" ref={setSlotTop} />
         <div className="tb-right">
         <div className="tb-buttons">
-        {online && (
-          <button className="ghost" onClick={() => setOnline(null)}>
-            {t('menu')}
-          </button>
-        )}
-        {playing && !askQuit && (
+        {inGame && (
           <button className="ghost" onClick={() => setAskQuit(true)}>
             {t('menu')}
           </button>
-        )}
-        {askQuit && (
-          <span className="confirm">
-            {t('quitConfirm')}
-            <button
-              onClick={() => {
-                setAskQuit(false);
-                setPlaying(false);
-                setSaved(null);
-              }}
-            >
-              {t('yes')}
-            </button>
-            <button onClick={() => setAskQuit(false)}>{t('cancel')}</button>
-          </span>
         )}
         {!inGame && (
           <button className="ghost" onClick={() => setPage('leaders')}>
@@ -184,6 +164,32 @@ export function App() {
         )
       )}
       {rules && <RulesPage lang={lang} onClose={() => setRules(false)} setLang={setLang} />}
+      {askQuit && inGame && (
+        <div className="modal" onClick={(e) => e.target === e.currentTarget && setAskQuit(false)}>
+          <div className="panel">
+            <h2>{t('menu')}</h2>
+            <p>{online ? t('leaveConfirm') : t('quitConfirm')}</p>
+            <div className="actions">
+              <button
+                className="primary"
+                onClick={() => {
+                  setAskQuit(false);
+                  if (online) setOnline(null);
+                  else {
+                    setPlaying(false);
+                    setSaved(null);
+                  }
+                }}
+              >
+                {t('yes')}
+              </button>
+              <button className="ghost" onClick={() => setAskQuit(false)}>
+                {t('cancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       </SlotContext.Provider>
       </LookContext.Provider>
     </div>

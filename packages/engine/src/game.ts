@@ -49,8 +49,13 @@ export interface TurnState {
   tookFaceUp: boolean;
   /** Ids of the tiles drawn this turn (so the player can spot them on the rack). */
   drawnIds: number[];
-  /** A joker taken by a joker swap that must be used in the next action. */
-  pendingJoker: Tile | null;
+  /**
+   * Jokers taken by joker swaps this turn. They go to the rack and must be laid (in a new meld or
+   * added to one) before the discard (Dave, 2026-12-17; it used to be "at once").
+   */
+  swappedJokers: number[];
+  /** Old saves only: a swapped joker kept off the rack. Moved to the rack when such a game goes on. */
+  pendingJoker?: Tile | null;
   /** State to go back to with resetTurn: taken before the first lay, rob, swap or face-up draw. */
   snapshot: TurnSnapshot | null;
 }
@@ -152,7 +157,7 @@ export function createGame(options: NewGameOptions): GameState {
     roundResults: [],
     totals: Array(playerCount).fill(0),
   } as unknown as GameState;
-  startRound(state, 1, dealer);
+  startRound(state, settings.onlyRound ?? 1, dealer);
   return state;
 }
 
@@ -183,7 +188,7 @@ function startRound(state: GameState, round: RoundNumber, dealer: number): void 
 }
 
 function newTurn(seat: number, cycle: number): TurnState {
-  return { seat, cycle, mainDraw: null, oppositeDraws: [], drawnIds: [], tookFaceUp: false, pendingJoker: null, snapshot: null };
+  return { seat, cycle, mainDraw: null, oppositeDraws: [], drawnIds: [], tookFaceUp: false, swappedJokers: [], snapshot: null };
 }
 
 /** Seat whose DS lies on this seat's right (the previous player's discards). */
@@ -224,7 +229,8 @@ function fail(message: string): never {
 
 /** Every turn ends with a discard, so lays and robberies must leave at least one tile on the rack. */
 function checkTileLeftToDiscard(state: GameState, seat: number): void {
-  if (state.players[seat]!.rack.length > 0) return;
+  const swapped = state.turn.swappedJokers ?? [];
+  if (state.players[seat]!.rack.some((t) => !swapped.includes(t.id))) return;
   // A tile can still be drawn to discard.
   const turn = state.turn;
   const mainOpen =
@@ -244,8 +250,12 @@ function referee(state: GameState, seat: number, action: Action): void {
   if (state.phase !== 'play') fail('That is not possible right now.');
   if (state.turn.seat !== seat) fail('It is not your turn.');
   const turn = state.turn;
-  if (turn.pendingJoker && !['lay', 'extend', 'rob', 'resetTurn'].includes(action.type)) {
-    fail('Use the swapped joker first.');
+  // Games saved before swapped jokers went to the rack.
+  if (!turn.swappedJokers) turn.swappedJokers = [];
+  if (turn.pendingJoker) {
+    state.players[seat]!.rack.push(turn.pendingJoker);
+    turn.swappedJokers.push(turn.pendingJoker.id);
+    turn.pendingJoker = null;
   }
   switch (action.type) {
     case 'draw':
@@ -383,18 +393,13 @@ function resetTurn(state: GameState): void {
   state.faceUp = snap.faceUp;
   state.nextMeldId = snap.nextMeldId;
   state.turn.snapshot = null;
-  state.turn.pendingJoker = null;
+  state.turn.swappedJokers = [];
   if (state.turn.tookFaceUp && snap.faceUp) state.turn.drawnIds = state.turn.drawnIds.filter((id) => id !== snap.faceUp!.id);
   state.turn.tookFaceUp = false;
 }
 
-/** Removes a tile from the rack, or uses the pending swapped joker. */
+/** Removes a tile from the rack. */
 function takeTile(state: GameState, seat: number, tileId: number): Tile {
-  const pending = state.turn.pendingJoker;
-  if (pending && pending.id === tileId) {
-    state.turn.pendingJoker = null;
-    return pending;
-  }
   return takeFromRack(state.players[seat]!, tileId);
 }
 
@@ -404,11 +409,6 @@ function takeFromRack(player: PlayerState, tileId: number): Tile {
   return player.rack.splice(i, 1)[0]!;
 }
 
-function checkPendingJokerUsed(state: GameState, ids: number[]): void {
-  const pending = state.turn.pendingJoker;
-  if (pending && !ids.includes(pending.id)) fail('Use the swapped joker first.');
-}
-
 function lay(state: GameState, seat: number, specs: MeldSpec[]): void {
   checkCanPlay(state);
   if (specs.length === 0) fail('Lay at least one meld.');
@@ -416,7 +416,6 @@ function lay(state: GameState, seat: number, specs: MeldSpec[]): void {
   const player = state.players[seat]!;
   const ids = specs.flatMap((s) => s.cells.map((c) => c.tileId));
   if (new Set(ids).size !== ids.length) fail('A tile is used twice.');
-  checkPendingJokerUsed(state, ids);
   if (player.firstMeldCycle === null) {
     if (!specs.some((s) => s.kind === 'run')) fail(`Your first meld in round ${state.round} needs a run.`);
     if (rules.firstMeldNeedsSet && !specs.some((s) => s.kind === 'set')) {
@@ -432,8 +431,6 @@ function lay(state: GameState, seat: number, specs: MeldSpec[]): void {
 }
 
 function lookupTile(state: GameState, seat: number, tileId: number): Tile {
-  const pending = state.turn.pendingJoker;
-  if (pending && pending.id === tileId) return pending;
   const tile = state.players[seat]!.rack.find((t) => t.id === tileId);
   if (!tile) fail('That tile is not on your rack.');
   return tile;
@@ -485,7 +482,6 @@ function extend(state: GameState, seat: number, meldId: number, specs: CellSpec[
   if (specs.length === 0) fail('Add at least one tile.');
   const ids = specs.map((s) => s.tileId);
   if (new Set(ids).size !== ids.length) fail('A tile is used twice.');
-  checkPendingJokerUsed(state, ids);
   startPlays(state);
   if (meld.kind === 'run') {
     const { min, max } = runEnds(meld);
@@ -528,7 +524,6 @@ function rob(state: GameState, seat: number, meldId: number, add: CellSpec, take
   checkCanRob(state, seat, 'rob');
   const meld = findMeld(state, meldId);
   if (meld.owner === seat) fail('You cannot rob your own meld.');
-  checkPendingJokerUsed(state, [add.tileId]);
   if (new Set(take).size !== take.length) fail('A tile is taken twice.');
   const tile = lookupTile(state, seat, add.tileId);
   startPlays(state);
@@ -596,11 +591,10 @@ function checkCanRob(state: GameState, seat: number, what: string): void {
   if (first === null || first >= state.turn.cycle) fail(`You can ${what} from the cycle after your first meld.`);
 }
 
-/** Takes a joker from any meld by putting the real tile in its place; the joker must be used at once. */
+/** Takes a joker from any meld by putting the real tile in its place; the joker goes to the rack and must be laid this turn. */
 function swapJoker(state: GameState, seat: number, meldId: number, jokerId: number, tileId: number): void {
   checkCanPlay(state);
   checkCanRob(state, seat, 'swap a joker');
-  if (state.turn.pendingJoker) fail('Use the swapped joker first.');
   const meld = findMeld(state, meldId);
   const tile = lookupTile(state, seat, tileId);
   if (tile.joker) fail('Put the real tile in the joker’s place.');
@@ -610,7 +604,7 @@ function swapJoker(state: GameState, seat: number, meldId: number, jokerId: numb
     if (!cell) fail('No such joker in that meld.');
     if (tile.color !== meld.color || tile.value !== valueAtPos(cell.pos)) fail('That tile is not the one the joker stands for.');
     takeTile(state, seat, tileId);
-    state.turn.pendingJoker = cell.tile;
+    takeSwappedJoker(state, seat, cell.tile);
     cell.tile = tile;
   } else {
     const cell = meld.cells.find((c) => c.tile.id === jokerId && c.tile.joker);
@@ -631,9 +625,14 @@ function swapJoker(state: GameState, seat: number, meldId: number, jokerId: numb
       cell.color = tile.color;
     }
     takeTile(state, seat, tileId);
-    state.turn.pendingJoker = cell.tile;
+    takeSwappedJoker(state, seat, cell.tile);
     cell.tile = tile;
   }
+}
+
+function takeSwappedJoker(state: GameState, seat: number, joker: Tile): void {
+  state.players[seat]!.rack.push(joker);
+  state.turn.swappedJokers.push(joker.id);
 }
 
 // ---------- discard, winning, scoring ----------
@@ -652,6 +651,7 @@ function discard(state: GameState, seat: number, tileId: number): void {
   }
   const player = state.players[seat]!;
   if (turn.tookFaceUp && player.rack.length !== 1) fail('With the face-up tile you must go out this turn.');
+  if ((turn.swappedJokers ?? []).some((id) => player.rack.some((t) => t.id === id))) fail('Lay the swapped joker before you discard.');
   const tile = takeFromRack(player, tileId);
   state.discards[seat]!.push(tile);
   if (player.rack.length === 0) return endRound(state, seat);
@@ -703,7 +703,7 @@ function agreeToEnd(state: GameState, seat: number, agree: boolean): void {
 
 function nextRound(state: GameState): void {
   if (state.phase !== 'roundOver') fail('The round is not over yet.');
-  if (state.round === 6) {
+  if (state.round === 6 || state.settings.onlyRound) {
     state.phase = 'matchOver';
     return;
   }

@@ -718,6 +718,14 @@ function Picker(props: { pickRef: MutableRefObject<((x: number, y: number) => st
         const r = gl.domElement.getBoundingClientRect();
         return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
       },
+      /** Where a tile was last seen on the 3D table (screen point), so a tile taken to the rack flies from there. */
+      where: (id: number) => {
+        const w = flights.get(id);
+        if (!w) return null;
+        const p = w.clone().project(camera);
+        const r = gl.domElement.getBoundingClientRect();
+        return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+      },
     };
     return () => {
       props.pickRef.current = null;
