@@ -51,6 +51,8 @@ export interface Scene3DProps {
   onLay?: () => void;
   /** A click on a staged meld sends its tiles back to the rack. */
   onUnstage?: (index: number) => void;
+  /** A click on a staged run's end joker moves it to the other end; false when it can't. */
+  onFlipStaged?: (index: number, tileId: number) => boolean;
   onJoker?: (meld: Meld, jokerId: number) => void;
   inert: (meld: Meld) => boolean;
   /** Filled by the scene: drop keys under a screen point, nearest first. */
@@ -469,7 +471,7 @@ function MeldGroup(props: { placed: Placed; material: Material; glow: (key: stri
 }
 
 /** A meld ready to lay: its tiles inside a yellow dashed outline; the last one has the yellow ✓ button. */
-function StagedGroup(props: { placed: Placed; material: Material; spawn: [number, number, number]; onClick?: () => void; button?: { can: boolean; onLay?: () => void } }) {
+function StagedGroup(props: { placed: Placed; material: Material; spawn: [number, number, number]; onClick?: (tileId: number | null) => void; button?: { can: boolean; onLay?: () => void } }) {
   const { placed, material } = props;
   const h = thickness(material);
   const turned = placed.rot !== 0;
@@ -484,7 +486,9 @@ function StagedGroup(props: { placed: Placed; material: Material; spawn: [number
           props.onClick
             ? (e) => {
                 e.stopPropagation();
-                props.onClick!();
+                let id: number | null = null;
+                for (let o: THREE.Object3D | null = e.object; o && id === null; o = o.parent) id = (o.userData?.tile as number | undefined) ?? null;
+                props.onClick!(id);
               }
             : undefined
         }
@@ -815,7 +819,15 @@ export function Scene3D(props: Scene3DProps) {
                   placed={p}
                   material={material}
                   spawn={spawnOf(s)}
-                  onClick={props.onUnstage ? () => props.onUnstage!(-1 - p.meld.id) : undefined}
+                  onClick={
+                    props.onUnstage
+                      ? (id) => {
+                          const i = -1 - p.meld.id;
+                          if (id !== null && props.onFlipStaged?.(i, id)) return;
+                          props.onUnstage!(i);
+                        }
+                      : undefined
+                  }
                   button={p === lastStaged ? { can: !!props.canLay, onLay: props.onLay } : undefined}
                 />
               ) : (

@@ -319,7 +319,7 @@ td.minus { color: #ffb0a8; font-weight: 700; }
   .minerow { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .minerow .rackwrap, .controls { grid-column: 1; }
   .rackwrap { flex-direction: column; align-items: stretch; }
-  .sorticons { flex-direction: row; }
+  .sorticons { flex-direction: row; order: 2; }
   button.icon { width: 36px; height: 32px; }
   .rack { --cols: 8; --tw: min(48px, calc((100vw - 75px) / 8)); --th: calc(var(--tw) * 1.33); --gy: 8px; --pad: 6px; gap: var(--gy) 4px; }
   .felt { padding: 6px; gap: 6px; }
@@ -388,7 +388,7 @@ td.minus { color: #ffb0a8; font-weight: 700; }
 .staged3d { justify-content: center; align-items: center; margin-bottom: 8px; }
 button.viewtoggle { font-weight: 800; min-width: 48px; }
 @media (max-width: 760px) {
-  .scene3d { height: 62vh; min-height: 320px; }
+  .scene3d { height: min(62vh, 104vw); min-height: 320px; }
 }
 /* Header buttons: new game, 2D/3D, flags, then the stuck-round button. */
 .tb-buttons .viewtoggle { order: 1; }
@@ -614,3 +614,23 @@ button.flag.langtoggle:hover { border-color: var(--accent); }
   .topbar:not(.ingame) .tb-buttons { justify-content: flex-start; }
   .topbar:not(.ingame) .tb-brand .muted { font-size: 0.8rem; }
 }
+/* Phones in a game: the six header buttons in two rows of three, top right, beside the round info. */
+@media (max-width: 760px) {
+  .topbar.ingame { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'left buttons' 'scores scores' 'top top'; align-items: start; gap: 4px 8px; }
+  .topbar.ingame .tb-left { grid-area: left; }
+  .topbar.ingame .tb-right { display: contents; }
+  .topbar.ingame .tb-buttons { grid-area: buttons; display: grid; grid-template-columns: repeat(3, auto); justify-content: end; gap: 5px; min-width: 0; max-width: none; }
+  .topbar.ingame .tb-buttons > button { padding: 5px 8px; min-width: 0; }
+  .topbar.ingame .tb-buttons button.viewtoggle { min-width: 0; }
+  .topbar.ingame .tb-buttons .endround { grid-column: 1 / -1; white-space: normal; font-size: 0.8rem; line-height: 1.15; }
+  .topbar.ingame button.flag.langtoggle svg { width: 30px; height: 20px; }
+  .topbar.ingame .slot-scores { grid-area: scores; }
+  .topbar.ingame .slot-top { grid-area: top; }
+  .topbar.ingame .slot-info { margin-top: 2px; }
+}
+@media (max-width: 760px) { .topbar.ingame .tb-brand { flex-wrap: wrap; column-gap: 8px; } }
+/* A staged run's end joker: a click moves it to the other end (Dave, 2026-12-18). */
+.meld.staged .flipjoker { position: relative; display: inline-flex; cursor: pointer; }
+.meld.staged .flipjoker::after { content: '⇄'; position: absolute; top: -9px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); color: #241a05; font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+/* Selecting a rack tile: a quick lift (the FLIP glide ignores it). */
+.rack .tile { transition: transform 0.12s ease-out, box-shadow 0.12s ease-out; }

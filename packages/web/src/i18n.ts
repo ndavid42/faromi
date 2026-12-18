@@ -62,7 +62,7 @@ const T = {
   sortColor: ['Szín szerint', 'By colour'],
   sortNumber: ['Szám szerint', 'By number'],
   makeMeld: ['Sor összeállítása', 'Make a meld'],
-  jokersLow: ['Dzsóker alulra', 'Jokers at the low end'],
+  flipJoker: ['Dzsóker a sor másik végére', 'Move the joker to the other end'],
   layMelds: ['Lerakás', 'Lay down'],
   cancel: ['Mégse', 'Cancel'],
   ok: ['Rendben', 'OK'],

@@ -39,6 +39,25 @@ export type SortMode = 'color' | 'number';
 const VIEW_STORE = 'faromi-view';
 const RACK_STORE = 'faromi-rack-v1';
 
+/** Swap notes already shown, by round and tiles: kept across table remounts and page reloads. */
+const NOTES_STORE = 'faromi-swap-notes';
+const receivedNotes = {
+  has(key: string): boolean {
+    try {
+      return (JSON.parse(sessionStorage.getItem(NOTES_STORE) ?? '[]') as string[]).includes(key);
+    } catch {
+      return false;
+    }
+  },
+  add(key: string): void {
+    try {
+      const all = JSON.parse(sessionStorage.getItem(NOTES_STORE) ?? '[]') as string[];
+      sessionStorage.setItem(NOTES_STORE, JSON.stringify([...all, key].slice(-20)));
+    } catch {
+      /* private mode: the note may show again, nothing worse */
+    }
+  },
+};
 /** Columns of the rack grid: 11 like the real rack, 8 on phones (the same breakpoint as the CSS). */
 function useRackCols(): number {
   const q = '(max-width: 760px)';
@@ -145,7 +164,6 @@ export function Table(props: TableProps) {
   const [selected, setSelected] = useState<number[]>([]);
   const [staged, setStaged] = useState<MeldSpec[]>([]);
   const [sortMode, setSortMode] = useState<SortMode>('color');
-  const [jokersLow, setJokersLow] = useState(false);
   /** Where the last drag was let go, while its drop is handled. */
   const lastPoint = useRef<{ x: number; y: number } | null>(null);
   const grabIndex = useRef(0);
@@ -227,7 +245,7 @@ export function Table(props: TableProps) {
   /** The meld these tiles make in this round, or the error to show. */
   function meldOf(tiles: Tile[]): MeldSpec | string {
     if (tiles.length === 0) return t('needSelect');
-    const spec = arrangeRun(tiles, jokersLow) ?? (rules.setsAllowed ? arrangeSet(tiles, colors, view.round) : null);
+    const spec = arrangeRun(tiles) ?? (rules.setsAllowed ? arrangeSet(tiles, colors, view.round) : null);
     if (!spec) return t('notMeld');
     if (spec.kind === 'run' && spec.cells.length < rules.minRun) return translateError(lang, `A run needs at least ${rules.minRun} tiles in this round.`);
     if (spec.kind === 'set' && spec.cells.length < rules.minSet) return translateError(lang, `A set needs ${rules.minSet} tiles in this round.`);
@@ -242,7 +260,7 @@ export function Table(props: TableProps) {
     setError(null);
   }
 
-  async function extend(meld: Meld, tiles: Tile[] = selectedTiles, preferLow = jokersLow) {
+  async function extend(meld: Meld, tiles: Tile[] = selectedTiles, preferLow = false) {
     if (tiles.length === 0) return setError(t('needSelect'));
     const cells = extensionCells(meld, tiles, colors, preferLow, view.round);
     if (!cells) return setError(t('notFit'));
@@ -393,11 +411,11 @@ export function Table(props: TableProps) {
 
   /**
    * A joker dropped on a run goes to the end it was dropped near: on the left half it goes before
-   * the first tile (Dave, 2026-12-17). Elsewhere the "jokers low" box decides.
+   * the first tile (Dave, 2026-12-17). Elsewhere it goes after the last.
    */
   function lowEndUnder(meld: Meld): boolean {
     const pt = lastPoint.current;
-    if (meld.kind !== 'run' || !pt) return jokersLow;
+    if (meld.kind !== 'run' || !pt) return false;
     let id: number | null = null;
     const hit = document.elementFromPoint(pt.x, pt.y);
     if (hit?.closest('.scene3d canvas') && pick3d.current) {
@@ -406,12 +424,12 @@ export function Table(props: TableProps) {
     } else {
       // 2D: meld tiles don't take pointer events, so go by which half of the meld's tiles it is over.
       const cells = document.querySelector(`[data-drop="meld:${meld.id}"] .cells`);
-      if (!cells) return jokersLow;
+      if (!cells) return false;
       const r = cells.getBoundingClientRect();
       return pt.x < r.left + r.width / 2;
     }
     const cell = meld.cells.find((c) => c.tile.id === id);
-    if (!cell) return jokersLow;
+    if (!cell) return false;
     return cell.pos <= (meld.cells[0]!.pos + meld.cells[meld.cells.length - 1]!.pos) / 2;
   }
   canDropRef.current = canDrop;
@@ -611,18 +629,17 @@ export function Table(props: TableProps) {
   const received = view.mySwapReceived.map((id) => view.rack.find((x) => x.id === id)).filter((x): x is Tile => !!x);
   // The tiles got in the swap: a short note right when the swap is done, not later in the cycle.
   const [showReceived, setShowReceived] = useState(false);
-  const receivedShownFor = useRef<number | null>(null);
   const hasReceived = received.length > 0 && game.phase === 'play' && game.turn.cycle === 1;
+  // Remembered outside the component: the table can be mounted again during the cycle, and the note
+  // must not come back then (it did for the 3rd and 4th player while the others made their first moves).
+  const receivedKey = `${game.totals.join(',')}:${view.round}:${view.mySwapReceived.join(',')}`;
   useEffect(() => {
-    if (!hasReceived || receivedShownFor.current === view.round) return;
-    receivedShownFor.current = view.round;
+    if (!hasReceived || receivedNotes.has(receivedKey)) return;
+    receivedNotes.add(receivedKey);
     setShowReceived(true);
     const id = setTimeout(() => setShowReceived(false), 5000);
-    return () => {
-      clearTimeout(id);
-      setShowReceived(false);
-    };
-  }, [hasReceived, view.round]);
+    return () => clearTimeout(id);
+  }, [hasReceived, receivedKey]);
   const others = Array.from({ length: n - 1 }, (_, k) => (seat + 1 + k) % n);
   const meldsOf = (s: number) => game.melds.filter((m) => m.owner === s);
   const turn = game.turn;
@@ -689,13 +706,34 @@ export function Table(props: TableProps) {
   // Melds ready to lay: only a yellow dashed outline and a yellow ✓ (Dave, 2026-12-17).
   // A click on one sends its tiles back to the rack.
   const unstage = (i: number) => setStaged(staged.filter((_, j) => j !== i));
+  /** Moves a staged run's end joker to its other end; false when it can't move (then a click unstages). */
+  const flipStaged = (i: number, tileId: number): boolean => {
+    const spec = staged[i] && flipStagedJoker(staged[i], tileId, pool);
+    if (!spec) return false;
+    setStaged(staged.map((x, j) => (j === i ? spec : x)));
+    return true;
+  };
   const stagedEl = (
     <>
       {staged.map((spec, i) => (
         <div key={`s${i}`} className="meld staged" title={t('unstage')} onClick={() => unstage(i)}>
-          {specTiles(spec, pool).map((x, j) => (
-            <TileView key={j} tile={x} small />
-          ))}
+          {specTiles(spec, pool).map((x, j) =>
+            flipStagedJoker(spec, x.id, pool) ? (
+              <span
+                key={j}
+                className="flipjoker"
+                title={t('flipJoker')}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  flipStaged(i, x.id);
+                }}
+              >
+                <TileView tile={x} small />
+              </span>
+            ) : (
+              <TileView key={j} tile={x} small />
+            ),
+          )}
         </div>
       ))}
       {staged.length > 0 && (
@@ -755,6 +793,7 @@ export function Table(props: TableProps) {
             canLay={canPlay}
             onLay={() => void layStaged()}
             onUnstage={unstage}
+            onFlipStaged={flipStaged}
             meldClick={(m) =>
               selected.length > 0 && canDrop(`meld:${m.id}`, selected) ? () => void (m.owner === seat ? extend(m) : startRob(m)) : undefined
             }
@@ -900,9 +939,6 @@ export function Table(props: TableProps) {
           />
           <div className="controls">
             <div className="actions">
-              <label className="check">
-                <input type="checkbox" checked={jokersLow} onChange={(e) => setJokersLow(e.target.checked)} /> {t('jokersLow')}
-              </label>
               {myTurn && view.canUndo && (
                 <button
                   onClick={() => {
@@ -1083,6 +1119,26 @@ export function jokerFits(meld: Meld, jokerId: number, tile: Tile, round: number
 }
 
 /** A meld that is ready to lay, as a meld the 3D table can show. */
+/**
+ * A staged run's joker at one end moves to the other end (Dave, 2026-12-18), so the player can pick
+ * which tile it stands for before laying. Null when that joker can't move.
+ */
+export function flipStagedJoker(spec: MeldSpec, tileId: number, pool: Tile[]): MeldSpec | null {
+  if (spec.kind !== 'run' || spec.cells.length < 2) return null;
+  if (!pool.find((x) => x.id === tileId)?.joker) return null;
+  const cells = [...spec.cells].sort((a, b) => a.pos - b.pos);
+  const first = cells[0]!;
+  const last = cells[cells.length - 1]!;
+  let pos: number;
+  if (first.tileId === tileId) pos = last.pos + 1;
+  else if (last.tileId === tileId) pos = first.pos - 1;
+  else return null;
+  // Positions run 1..14: 14 is the 1 after 13; nothing comes before 1 (13-1-2 is not a run).
+  if (pos < 1 || pos > 14) return null;
+  const moved = cells.map((c) => (c.tileId === tileId ? { tileId, pos } : c)).sort((a, b) => a.pos - b.pos);
+  return { kind: 'run', cells: moved };
+}
+
 function specMeld(spec: MeldSpec, pool: Tile[], owner: number, id: number): Meld {
   const tile = (tileId: number) => pool.find((x) => x.id === tileId)!;
   if (spec.kind === 'run') {

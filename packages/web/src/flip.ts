@@ -18,6 +18,19 @@ function pagePos(el: Element): Point {
   return { x: r.left + r.width / 2 + window.scrollX, y: r.top + r.height / 2 + window.scrollY };
 }
 
+/**
+ * Where the tile sits in the layout, without its own CSS transform: a selected tile is lifted by a
+ * few pixels in CSS, and that lift must not count as a move to glide (it made selection look slow
+ * and then jump: Dave, 2026-12-18). The lift has its own short CSS transition.
+ */
+function layoutPos(el: HTMLElement): Point {
+  const p = pagePos(el);
+  const tf = getComputedStyle(el).transform;
+  if (!tf || tf === 'none') return p;
+  const m = new DOMMatrix(tf);
+  return { x: p.x - m.e, y: p.y - m.f };
+}
+
 /** Where a tile that was hidden before came from. */
 function sourceOf(tile: HTMLElement): Point | null {
   if (tile.closest('.mine')) {
@@ -82,7 +95,7 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown):
       const visual = running.length ? pagePos(t) : null;
       const saved = running.map((a) => ({ kf: (a.effect as KeyframeEffect).getKeyframes(), timing: a.effect!.getTiming(), time: a.currentTime }));
       running.forEach((a) => a.cancel());
-      const pos = pagePos(t);
+      const pos = layoutPos(t);
       now.set(id, ghost.get(id) ?? pos);
       if (still || ghost.has(id)) continue;
       const before = prev.current.get(id);
