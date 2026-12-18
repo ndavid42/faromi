@@ -51,6 +51,10 @@ function shape(ctx: CanvasRenderingContext2D, kind: Shape, cx: number, cy: numbe
 }
 
 const cache = new Map<string, THREE.Texture>();
+/** Forgets every drawn texture (after the graphics context was lost and the scene is rebuilt). */
+export function clearTextures(): void {
+  cache.clear();
+}
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');

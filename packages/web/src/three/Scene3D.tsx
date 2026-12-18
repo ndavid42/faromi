@@ -1,8 +1,9 @@
 import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber';
 import { type MutableRefObject, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { reportError } from '../errors';
 import type { Color, Meld, PlayerView, Tile } from '@faromi/engine';
-import { type ClothKind, type Material, type RackKind, type TileDesign, type TileStyle, backTexture, checkTexture, chipTexture, dashedBoxTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
+import { type ClothKind, type Material, type RackKind, type TileDesign, type TileStyle, backTexture, checkTexture, clearTextures, chipTexture, dashedBoxTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
 import { motionOff } from '../look';
 
 /**
@@ -780,7 +781,39 @@ function Picker(props: { pickRef: MutableRefObject<((x: number, y: number) => st
 /** The page around the table, a little darker than the cloth. */
 const BACKDROP: Record<ClothKind, string> = { walnut: '#1a1412', linen: '#8a8578', felt: '#1f4a30', blue: '#1d3350', burgundy: '#4a1820' };
 
+/**
+ * Phones may drop the graphics context (low memory, a long time in the background). The table then
+ * showed black or dark (Dave, 2026-12-18), so the whole scene is built again on a fresh context.
+ */
+function watchContext(gl: THREE.WebGLRenderer, rebuild: () => void) {
+  const el = gl.domElement;
+  let done = false;
+  const again = () => {
+    if (done) return;
+    done = true;
+    matCache.clear();
+    geoCache.clear();
+    clearTextures();
+    rebuild();
+  };
+  el.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    reportError(new Error('WebGL context lost'), '3d');
+    // Some phones never send "restored": rebuild when the page is looked at again.
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        document.removeEventListener('visibilitychange', onVisible);
+        setTimeout(again, 300);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    if (document.visibilityState === 'visible') setTimeout(again, 1500);
+  });
+  el.addEventListener('webglcontextrestored', again);
+}
+
 export function Scene3D(props: Scene3DProps) {
+  const [gen, setGen] = useState(0);
   const { view, material } = props;
   fourthShown = props.fourth;
   designShown = props.design;
@@ -809,7 +842,10 @@ export function Scene3D(props: Scene3DProps) {
     return [x, 4, z];
   };
   return (
-    <Canvas shadows dpr={[1, 2]} frameloop="demand" gl={{ toneMapping: THREE.NeutralToneMapping }} camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={(e) => e.type === 'click' && props.onMiss?.()}>
+    <Canvas
+      key={gen}
+      onCreated={({ gl }) => watchContext(gl, () => setGen((g) => g + 1))}
+      shadows dpr={[1, 2]} frameloop="demand" gl={{ toneMapping: THREE.NeutralToneMapping }} camera={{ fov: 36, near: 1, far: 600, position: [0, 74, 50] }} onPointerMissed={(e) => e.type === 'click' && props.onMiss?.()}>
       <CameraRig onTall={setTall} />
       <FlightsReady />
       <Picker pickRef={props.pickRef} />
