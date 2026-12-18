@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { Lang } from './i18n';
 import { LangFlags } from './Slots';
 import { TileView } from './TileView';
+import { JOKER_ANIM, ROB_ANIM, RulesAnim, TURN_ANIM } from './RulesAnim';
 
 /**
  * The rules for people who have never played Farömi: short sections, each with tiles to look at.
@@ -152,6 +153,7 @@ export function RulesPage(props: { lang: Lang; onClose: () => void; setLang: (l:
 
         <section id="r-turn">
           <h2>{L('Egy lépés', 'Your turn')}</h2>
+          <RulesAnim lang={props.lang} spec={TURN_ANIM} />
           <ol>
             <li>
               <b>{L('Húzás: legalább 1, legfeljebb 3 lap.', 'Draw: at least 1 tile, at most 3.')}</b>
@@ -223,6 +225,7 @@ export function RulesPage(props: { lang: Lang; onClose: () => void; setLang: (l:
               'This is what makes Farömi special. From the cycle after your first meld, you may add one of your tiles to another player’s meld and take out tiles worth the same points. Tile values: 1 to 9 = 5 points, 10 to 13 = 10 points.',
             )}
           </p>
+          <RulesAnim lang={props.lang} spec={ROB_ANIM} />
           <ul>
             <li>{L('Számsorhoz csak a végére rakhatsz, és csak középső lapot vehetsz ki (dzsókert soha).', 'In a run you add at an end and may only take middle tiles (never a joker).')}</li>
             <li>
@@ -245,6 +248,7 @@ export function RulesPage(props: { lang: Lang; onClose: () => void; setLang: (l:
                 'bármelyik sorból kiveheted a dzsókert, ha a helyére teszed az igazi lapot, a dzsóker a tábládra kerül, és még ebben a lépésben le kell raknod (új sorban, rablásban vagy a saját sorod végén), mielőtt eldobsz.',
                 'you may take a joker out of any meld by putting the real tile in its place, the joker goes to your rack, and you must lay it in the same turn (in a new meld, a robbery or at the end of your own meld) before you discard.',
               )}
+              <RulesAnim lang={props.lang} spec={JOKER_ANIM} />
             </li>
           </ul>
         </section>

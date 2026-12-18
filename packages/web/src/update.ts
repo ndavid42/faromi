@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 
 /**
  * Keeps every open page on the version the server serves (Dave, 2026-12-18): when a new build is
- * deployed, the page reloads itself after a short countdown. Games carry on after the reload
+ * deployed, the page reloads itself after a short countdown, but not during a game: there it only
+ * shows a notice with a reload button. Games carry on after the reload
  * (hot-seat games are saved in the browser, online tables reconnect).
  */
 const listeners = new Set<(build: string) => void>();
@@ -28,7 +29,7 @@ function mayReload(build: string): boolean {
 }
 
 /** The seconds left before the reload (null: up to date), and whether it can reload by itself. */
-export function useNewVersion(serverUp: boolean | null): { seconds: number | null; manual: boolean } {
+export function useNewVersion(serverUp: boolean | null, inGame = false): { seconds: number | null; manual: boolean } {
   const [build, setBuild] = useState<string | null>(pending);
   const [seconds, setSeconds] = useState<number | null>(null);
   const [manual, setManual] = useState(false);
@@ -56,6 +57,12 @@ export function useNewVersion(serverUp: boolean | null): { seconds: number | nul
   }, [serverUp]);
   useEffect(() => {
     if (!build) return;
+    // In a game the page never reloads by itself: only a notice with a reload button (Dave, 2026-12-18).
+    if (inGame) {
+      setSeconds(null);
+      return setManual(true);
+    }
+    setManual(false);
     if (!mayReload(build)) return setManual(true);
     if (document.visibilityState === 'hidden') return void location.reload();
     let left = 10;
@@ -69,6 +76,6 @@ export function useNewVersion(serverUp: boolean | null): { seconds: number | nul
       }
     }, 1000);
     return () => clearInterval(id);
-  }, [build]);
+  }, [build, inGame]);
   return { seconds, manual };
 }

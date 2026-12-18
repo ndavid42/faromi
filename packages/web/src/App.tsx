@@ -10,6 +10,7 @@ import { recordLocalMatch } from './localHistory';
 import { OnlineSession, type OnlineStart, useServerAvailable } from './Online';
 import { LangFlags, SlotContext, type Slots } from './Slots';
 import { RulesPage } from './Rules';
+import { PrivacyPage } from './Privacy';
 import { type AccountState, LeaderboardPage, ProfilePage, SignInPage, useAccount } from './Account';
 
 const STORE = 'faromi-hotseat-v1';
@@ -45,8 +46,42 @@ function save(s: Saved | null): void {
 
 const inviteCode = () => new URLSearchParams(location.search).get('t')?.toUpperCase() ?? '';
 
+const LANG_STORE = 'faromi-lang';
+
+/**
+ * The language: the player's own choice if they made one, else a #szabalyok/#rules link, else the
+ * browser's languages (Dave, 2026-12-18): Hungarian if the browser asks for it before English,
+ * English for everyone else.
+ */
+function initialLang(): Lang {
+  try {
+    const saved = localStorage.getItem(LANG_STORE);
+    if (saved === 'hu' || saved === 'en') return saved;
+  } catch {
+    /* no storage */
+  }
+  if (location.hash === '#rules') return 'en';
+  if (location.hash === '#szabalyok' || location.hash === '#adatvedelem') return 'hu';
+  if (location.hash === '#privacy') return 'en';
+  const langs = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const l of langs) {
+    const code = (l ?? '').toLowerCase();
+    if (code.startsWith('hu')) return 'hu';
+    if (code.startsWith('en')) return 'en';
+  }
+  return 'en';
+}
+
 export function App() {
-  const [lang, setLang] = useState<Lang>(() => (location.hash === '#rules' ? 'en' : 'hu'));
+  const [lang, setLangState] = useState<Lang>(initialLang);
+  const setLang = (l: Lang) => {
+    setLangState(l);
+    try {
+      localStorage.setItem(LANG_STORE, l);
+    } catch {
+      /* not remembered */
+    }
+  };
   // The page language and title follow the language toggle (for screen readers and the tab title).
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -63,12 +98,16 @@ export function App() {
   const [askQuit, setAskQuit] = useState(false);
   // The rules open over everything (also mid-game); #szabalyok or #rules links straight to them.
   const [rules, setRulesState] = useState(() => /^#(szabalyok|rules)$/.test(location.hash));
+  const [privacy, setPrivacyState] = useState(() => /^#(adatvedelem|privacy)$/.test(location.hash));
+  const setPrivacy = (open: boolean) => {
+    setPrivacyState(open);
+    history.replaceState(null, '', open ? `#${lang === 'hu' ? 'adatvedelem' : 'privacy'}` : location.pathname + location.search);
+  };
   const setRules = (open: boolean) => {
     setRulesState(open);
     history.replaceState(null, '', open ? `#${lang === 'hu' ? 'szabalyok' : 'rules'}` : location.pathname + location.search);
   };
   const serverUp = useServerAvailable();
-  const newVersion = useNewVersion(serverUp);
   const acc = useAccount(serverUp);
   const [slotInfo, setSlotInfo] = useState<HTMLElement | null>(null);
   const [slotLog, setSlotLog] = useState<HTMLElement | null>(null);
@@ -82,6 +121,8 @@ export function App() {
   useEffect(() => save(saved), [saved]);
 
   const inGame = playing || online !== null;
+  const newVersion = useNewVersion(serverUp, inGame);
+  const [versionHidden, setVersionHidden] = useState(false);
   return (
     <div className={`app material-${look.material} design-${look.design} fourth-${look.fourth} rack-${rackOf(look)} palette-${look.palette} ${look.shapes ? 'shapes' : ''}`}>
       <LookContext.Provider value={{ look, setLook }}>
@@ -176,12 +217,33 @@ export function App() {
         )
       )}
       {rules && <RulesPage lang={lang} onClose={() => setRules(false)} setLang={setLang} />}
-      {(newVersion.seconds !== null || newVersion.manual) && (
+      {privacy && <PrivacyPage lang={lang} onClose={() => setPrivacy(false)} setLang={setLang} />}
+      {!inGame && (
+        <footer className="sitefoot">
+          <button className="linkish" onClick={() => setPrivacy(true)}>
+            {t('privacy')}
+          </button>
+          <span>·</span>
+          <button className="linkish" onClick={() => setRules(true)}>
+            {t('rules')}
+          </button>
+          <span>·</span>
+          <a href="https://github.com/ndavid42/faromi" target="_blank" rel="noreferrer">
+            GitHub
+          </a>
+        </footer>
+      )}
+      {(newVersion.seconds !== null || (newVersion.manual && !versionHidden)) && (
         <p className="newversion floating">
-          {newVersion.manual ? t('newVersion') : t('reloadIn', { n: newVersion.seconds ?? 0 })}{' '}
+          {newVersion.manual ? t(inGame ? 'newVersionGame' : 'newVersion') : t('reloadIn', { n: newVersion.seconds ?? 0 })}{' '}
           <button className="primary" onClick={() => location.reload()}>
             {t('reload')}
           </button>
+          {newVersion.manual && (
+            <button className="ghost" onClick={() => setVersionHidden(true)} aria-label={t('later')}>
+              {t('later')}
+            </button>
+          )}
         </p>
       )}
       {askQuit && inGame && (

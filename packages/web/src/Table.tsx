@@ -33,6 +33,7 @@ import { useTableFx } from './tableFx';
 import { type Slots, layoutRack, placeTiles } from './rackLayout';
 import { clothOf, rackOf, useLook } from './look';
 import { LookEditor } from './SettingsForm';
+import { type TipId, TipBar } from './Tips';
 
 export type SortMode = 'color' | 'number';
 
@@ -666,6 +667,17 @@ export function Table(props: TableProps) {
 
   const lastResult = view.roundResults[view.roundResults.length - 1];
   const swapping = view.phase === 'swap';
+  // First-game tips that fit the moment, most useful first.
+  const tipFits: TipId[] = [];
+  if (swapping && view.mySwapOffer === null) tipFits.push('swap');
+  if (myTurn && opening) tipFits.push('opening');
+  if (canDraw && !drawn) tipFits.push('draw');
+  if (myTurn && !opening && turn.cycle === 1) tipFits.push('firstCycle');
+  if (canPlay && drawn && (myFirst === null || myFirst === undefined)) tipFits.push('lay');
+  if (canRob && game.melds.some((m) => m.owner !== seat)) tipFits.push('rob');
+  if (canRob && game.melds.some((m) => m.cells.some((c) => c.tile.joker))) tipFits.push('joker');
+  if (canDiscard && !opening && drawn) tipFits.push('discard');
+  if (game.phase === 'play' && !myTurn) tipFits.push('arrange');
   const waitingSwap = names.filter((_, i) => !view.swapAnswered[i]);
   const bannerEl = swapping ? (
     <div className="turnbanner swapbox">
@@ -927,6 +939,7 @@ export function Table(props: TableProps) {
       <section className={`mine panel ${dropCls('rack')}`} data-drop="rack">
         {receivedEl}
         {swappedOnRack.length > 0 && <div className="pendingJoker">{t('swappedJokerHint')}</div>}
+        <TipBar lang={lang} fits={tipFits} />
         <div className="minerow">
           <Rack
             cells={rackCells}

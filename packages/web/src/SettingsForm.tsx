@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { setTipsOn, tipsOn } from './Tips';
 import { PALETTE_NAMES } from './palette';
 import type { Settings } from '@faromi/engine';
 import { CLOTHS, CLOTH_COLOR, type Look, RACKS, RACK_COLOR, systemReducedMotion } from './look';
@@ -74,6 +76,7 @@ export function LookEditor(props: { lang: Lang; look: Look; onChange: (l: Look) 
         show={(v) => (v === 'auto' ? `${t('motion_auto')} (${systemReducedMotion() ? t('motion_off') : t('motion_on')})` : t(`motion_${v}`))}
         onPick={(motion) => props.onChange({ ...look, motion })}
       />
+      <TipsChoice lang={lang} />
       <Choice label={t('palette')} value={look.palette} options={PALETTE_NAMES} show={(v) => t(`palette_${v}`)} onPick={(palette) => props.onChange({ ...look, palette })} />
       <Choice
         label={t('shapes')}
@@ -100,6 +103,24 @@ export function LookEditor(props: { lang: Lang; look: Look; onChange: (l: Look) 
         onPick={(rack) => props.onChange({ ...look, rack: rack as Look['rack'] })}
       />
     </>
+  );
+}
+
+/** First-game tips on/off; turning them on shows every tip again. */
+function TipsChoice(props: { lang: Lang }) {
+  const [on, setOn] = useState(tipsOn);
+  const t = (key: Key) => tr(props.lang, key);
+  return (
+    <Choice
+      label={t('tips')}
+      value={on ? 'on' : 'off'}
+      options={['on', 'off'] as const}
+      show={(v) => t(v === 'on' ? 'motion_on' : 'motion_off')}
+      onPick={(v) => {
+        setTipsOn(v === 'on');
+        setOn(v === 'on');
+      }}
+    />
   );
 }
 

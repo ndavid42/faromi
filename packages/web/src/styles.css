@@ -674,3 +674,36 @@ button.flag.langtoggle:hover { border-color: var(--accent); }
 .shapes .tile.c-yellow .dot { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .shapes .tile.c-green .dot, .shapes.fourth-green .tile.c-black .dot { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .shapes .tile.c-black .dot, .shapes.fourth-black .tile.c-green .dot { border-radius: 0; clip-path: polygon(33% 0, 67% 0, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0 67%, 0 33%, 33% 33%); }
+/* Start page footer: privacy, rules, source. */
+.sitefoot { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 28px 0 8px; font-size: 0.85rem; color: rgba(255, 255, 255, 0.6); }
+.sitefoot a, button.linkish { color: rgba(255, 255, 255, 0.7); background: none; border: none; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.sitefoot a:hover, button.linkish:hover { color: var(--accent); }
+.privacy h2 { margin: 20px 0 6px; font-size: 1.15rem; color: var(--accent); }
+.privacy a { color: var(--accent); }
+/* First-game tips: one at a time, above the rack. */
+.tipbar { display: flex; align-items: center; gap: 10px; margin: 0 auto 8px; max-width: 760px; padding: 8px 12px; border-radius: 12px; background: rgba(242, 193, 78, 0.14); border: 1px solid rgba(242, 193, 78, 0.45); font-size: 0.92rem; line-height: 1.35; }
+.tipbar .tipicon { font-size: 1.2rem; }
+.tipbar .tiptext { flex: 1; }
+.tipbar .tipbtns { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.tipbar .tipbtns button.ghost { padding: 4px 12px; }
+.tipbar button.linkish { font-size: 0.78rem; white-space: nowrap; }
+@media (max-width: 760px) { .tipbar { font-size: 0.84rem; padding: 6px 8px; gap: 6px; } }
+/* Rulebook animations. */
+.ranim { margin: 12px 0 16px; display: flex; flex-direction: column; gap: 8px; max-width: 100%; }
+.ranimstage { position: relative; flex: none; }
+.ranimarea { position: absolute; border: 1px dashed rgba(255, 255, 255, 0.25); border-radius: 8px; }
+.ranimarea.pile { border-style: solid; background: rgba(0, 0, 0, 0.15); }
+.ranimarea > span { position: absolute; top: -9px; left: 8px; font-size: 0.7rem; padding: 0 4px; background: var(--felt-dark, #173d2a); color: rgba(255, 255, 255, 0.7); white-space: nowrap; }
+.ranimtile { position: absolute; left: 0; top: 0; transition: transform 0.7s cubic-bezier(0.2, 0.75, 0.25, 1), opacity 0.4s; }
+.ranimtile .tile:disabled { opacity: 1; cursor: default; }
+.ranimtile.hl .tile { box-shadow: 0 0 0 2px var(--accent), 0 3px 8px rgba(0, 0, 0, 0.4); }
+.ranimtile.gone { opacity: 0; }
+.tile.small.back { display: block; background: repeating-linear-gradient(45deg, #2c4f86, #2c4f86 4px, #24426f 4px, #24426f 8px); box-shadow: 0 2px 0 #1b2f52; }
+.ranim figcaption { display: flex; align-items: center; gap: 10px; min-height: 2.6em; }
+.ranimsteps { display: flex; gap: 5px; align-items: center; flex: none; }
+.ranimsteps button { width: 10px; height: 10px; border-radius: 50%; padding: 0; border: none; background: rgba(255, 255, 255, 0.3); cursor: pointer; }
+.ranimsteps button.on { background: var(--accent); }
+.ranimsteps button.ranimplay { width: auto; height: auto; border-radius: 6px; background: rgba(255, 255, 255, 0.12); color: var(--ink); padding: 2px 8px; font-size: 0.75rem; margin-left: 4px; }
+.ranimcap { font-size: 0.95rem; }
+@media (prefers-reduced-motion: reduce) { .ranimtile { transition: none; } }
+@media (max-width: 600px) { .newversion.floating { width: calc(100vw - 16px); box-sizing: border-box; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } }
