@@ -382,7 +382,9 @@ function zoneOf(side: Side, tall: boolean): Zone {
 
 function layoutMelds(melds: Meld[], side: Side, tall = false): Placed[] {
   const zone = zoneOf(side, tall);
-  const out: Placed[] = [];
+  // First pass: which row each meld goes in and where along the row it starts.
+  const plan: { m: Meld; items: { tile: Tile; standsFor?: { color: Color; value: number }; at: number }[]; row: number; start: number; len: number }[] = [];
+  const rowLen: number[] = [];
   let a = 0;
   let row = 0;
   for (const m of melds) {
@@ -400,12 +402,20 @@ function layoutMelds(melds: Meld[], side: Side, tall = false): Placed[] {
       row++;
       a = 0;
     }
+    plan.push({ m, items, row, start: a, len });
+    rowLen[row] = a + len;
+    a += len + 1.6;
+  }
+  // Second pass: every row is centred in the zone (Dave, 2026-12-18).
+  const out: Placed[] = [];
+  for (const p of plan) {
+    const shift = Math.max(0, (zone.length - rowLen[p.row]!) / 2);
     const pos = (t: number) => {
-      const along = a + t * zone.step + zone.step / 2;
-      const across = row * zone.rowStep + zone.rowStep / 2;
+      const along = shift + p.start + t * zone.step + zone.step / 2;
+      const across = p.row * zone.rowStep + zone.rowStep / 2;
       return [zone.origin[0] + zone.along[0] * along + zone.wrap[0] * across, zone.origin[1] + zone.along[1] * along + zone.wrap[1] * across] as const;
     };
-    const tiles = items.map((it) => {
+    const tiles = p.items.map((it) => {
       const [x, z] = pos(it.at);
       return { tile: it.tile, standsFor: it.standsFor, x, z };
     });
@@ -418,8 +428,7 @@ function layoutMelds(melds: Meld[], side: Side, tall = false): Placed[] {
       w: Math.max(...xs) - Math.min(...xs) + (turned ? TD : TW) + 1,
       d: Math.max(...zs) - Math.min(...zs) + (turned ? TW : TD) + 1,
     };
-    out.push({ meld: m, tiles, box, rot: zone.rot });
-    a += len + 1.6;
+    out.push({ meld: p.m, tiles, box, rot: zone.rot });
   }
   return out;
 }
