@@ -156,7 +156,6 @@ const T = {
   quickRound: ['Feltétel', 'Requirement'],
   leaveConfirm: ['Kilépsz erről az asztalról?', 'Leave this table?'],
   quitConfirm: ['Biztosan új játékot kezdesz? A mostani elveszik.', 'Start a new game? This one will be lost.'],
-  prototype: ['Prototípus', 'Prototype'],
   human: ['Ember', 'Human'],
   viewToggle: ['Váltás 2D és 3D nézet között', 'Switch between 2D and 3D view'],
   bot: ['gép', 'bot'],

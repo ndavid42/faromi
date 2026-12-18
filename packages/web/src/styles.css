@@ -639,3 +639,24 @@ button.flag.langtoggle:hover { border-color: var(--accent); }
   .topbar.ingame .slot-scores:has(.headbanner) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .headbanner .turnbanner { margin: 0; padding: 6px 14px; }
 }
+/* Phones: the turn banner keeps one height whoever is on turn, so the page doesn't jump. */
+@media (max-width: 760px) {
+  .headbanner .turnbanner { min-height: 46px; display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; }
+  .headbanner .turnbanner .turnhint { display: none; }
+  .headbanner .turnbanner .turnname { font-size: 1.1rem; }
+  .headbanner { min-width: 0; }
+}
+/* Phones: the score table fits the screen (Hungarian headings are long). */
+@media (max-width: 600px) {
+  .scores table { font-size: 0.85rem; table-layout: auto; }
+  .scores table th, .scores table td { padding: 5px 3px; }
+  .scores table thead th { font-size: 0.72rem; line-height: 1.1; white-space: normal; }
+  .scores table tbody th { font-size: 0.85rem; }
+  .scores { overflow-x: auto; }
+}
+@media (max-width: 600px) {
+  .modal .panel.scores { width: calc(100vw - 16px); max-width: none; box-sizing: border-box; padding: 14px 10px; }
+  .scores h1 { font-size: 1.6rem; padding-right: 40px; }
+  .podium { gap: 4px; }
+  .podium .step { width: auto; flex: 1 1 0; min-width: 0; }
+}

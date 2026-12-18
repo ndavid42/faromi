@@ -86,7 +86,7 @@ export function App() {
           <div className="tb-brand">
             <strong className="brand">Farömi</strong>
             <span className="muted" title={__APP_COMMIT__ ? `commit ${__APP_COMMIT__}` : undefined}>
-              {inGame ? '' : `${t('prototype')} `}v{__APP_VERSION__}
+              v{__APP_VERSION__}
               {__APP_COMMIT__ && <span className="small"> · {__APP_COMMIT__}</span>}
             </span>
           </div>
