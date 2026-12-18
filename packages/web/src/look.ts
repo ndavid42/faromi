@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { Color } from '@faromi/engine';
+import { PALETTE_NAMES, type Palette } from './palette';
 
 /**
  * How the table looks to this player. Personal and stored in the browser, so it can be changed at
@@ -15,6 +16,10 @@ export interface Look {
   rack: RackKind;
   /** Animations and celebrations: 'auto' follows the system's "reduce motion" setting. */
   motion: Motion;
+  /** Tile colours: classic, colour-blind friendly or high contrast. */
+  palette: Palette;
+  /** A small shape per colour under the number, so colours can be told apart without colour. */
+  shapes: boolean;
 }
 export type Motion = 'auto' | 'on' | 'off';
 export type TileDesign = 'painted' | 'ink';
@@ -39,7 +44,7 @@ export const RACK_COLOR: Record<Exclude<RackKind, 'auto'>, [string, string]> = {
   white: ['#ece8de', '#ece8de'],
 };
 
-export const DEFAULT_LOOK: Look = { material: 'wood', design: 'painted', fourth: 'green', cloth: 'auto', rack: 'auto', motion: 'auto' };
+export const DEFAULT_LOOK: Look = { material: 'wood', design: 'painted', fourth: 'green', cloth: 'auto', rack: 'auto', motion: 'auto', palette: 'classic', shapes: false };
 const STORE = 'faromi-look';
 
 export function loadLook(): Look {
@@ -53,6 +58,8 @@ export function loadLook(): Look {
       cloth: raw.cloth && (raw.cloth === 'auto' || CLOTHS.includes(raw.cloth as never)) ? raw.cloth : 'auto',
       rack: raw.rack && (raw.rack === 'auto' || RACKS.includes(raw.rack as never)) ? raw.rack : 'auto',
       motion: raw.motion === 'on' || raw.motion === 'off' ? raw.motion : 'auto',
+      palette: raw.palette && PALETTE_NAMES.includes(raw.palette) ? raw.palette : 'classic',
+      shapes: raw.shapes === true,
     };
   } catch {
     return DEFAULT_LOOK;

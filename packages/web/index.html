@@ -3,11 +3,58 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Farömi</title>
-    <meta name="claude:search" content="A playable prototype of Farömi, a Hungarian tile rummy (römi) for 2 to 4 players taking turns on one device. Players draw, lay runs and sets, rob other players' melds and swap jokers on a green felt table with cream or wooden number tiles. Hungarian by default, with English. Similar to Rummikub-style tile rummy games." />
+    <title>Farömi – táblás römi online, gépi ellenfelekkel és 3D asztallal</title>
+    <meta name="description" content="Játssz Farömit, a magyar táblás römit 2–4 játékossal: egy gépen, gépi ellenfelek ellen vagy online a barátaiddal. Rablás, dzsókercsere, 6 forduló, ranglista és 3D asztal. Ingyenes, böngészőben." />
+    <link rel="canonical" href="https://faromi.ndavid.eu/" />
+    <meta name="theme-color" content="#1d5a38" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="index, follow" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9InciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZjBkM2EwIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2Q5YWQ2YyIvPgogICAgPC9saW5lYXJHcmFkaWVudD4KICA8L2RlZnM+CiAgPHJlY3QgeD0iNiIgeT0iMiIgd2lkdGg9IjUyIiBoZWlnaHQ9IjYwIiByeD0iMTAiIGZpbGw9InVybCgjdykiLz4KICA8cmVjdCB4PSI2IiB5PSIyIiB3aWR0aD0iNTIiIGhlaWdodD0iNjAiIHJ4PSIxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTg3YTNlIiBzdHJva2Utd2lkdGg9IjIiLz4KICA8cmVjdCB4PSIxMiIgeT0iOCIgd2lkdGg9IjQwIiBoZWlnaHQ9IjQ4IiByeD0iNiIgZmlsbD0iI2M2MjgyOCIvPgogIDxwYXRoIGQ9Ik0yNCAxNmgxN3Y2LjVIMzEuNXY1SDQwdjYuM2gtOC41VjQ0SDI0eiIgZmlsbD0iI2Y2ZTRjMyIvPgogIDxjaXJjbGUgY3g9IjMyIiBjeT0iNTAiIHI9IjMiIGZpbGw9IiNmNmU0YzMiLz4KPC9zdmc+Cg==" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Farömi" />
+    <meta property="og:url" content="https://faromi.ndavid.eu/" />
+    <meta property="og:title" content="Farömi – táblás römi online" />
+    <meta property="og:description" content="Magyar táblás römi 2–4 játékosnak: gépi ellenfelek, online asztalok, rablás, dzsókercsere és 3D asztal. Ingyenes, böngészőben." />
+    <meta property="og:image" content="https://faromi.ndavid.eu/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Öt fa römilap zöld posztón, alatta a Farömi felirat" />
+    <meta property="og:locale" content="hu_HU" />
+    <meta property="og:locale:alternate" content="en_GB" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Farömi – táblás römi online" />
+    <meta name="twitter:description" content="Magyar táblás römi 2–4 játékosnak: gépi ellenfelek, online asztalok és 3D asztal." />
+    <meta name="twitter:image" content="https://faromi.ndavid.eu/og-image.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Farömi",
+        "url": "https://faromi.ndavid.eu/",
+        "image": "https://faromi.ndavid.eu/og-image.png",
+        "description": "Magyar táblás römi (tile rummy) 2–4 játékosnak, gépi ellenfelekkel, online asztalokkal és 3D asztallal.",
+        "inLanguage": ["hu", "en"],
+        "genre": ["Board game", "Tile rummy", "Card game"],
+        "gamePlatform": "Web browser",
+        "applicationCategory": "Game",
+        "operatingSystem": "Any",
+        "numberOfPlayers": { "@type": "QuantitativeValue", "minValue": 2, "maxValue": 4 },
+        "playMode": ["SinglePlayer", "MultiPlayer"],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "HUF" }
+      }
+    </script>
+    <meta name="claude:search" content="Farömi, a Hungarian tile rummy (römi) for 2 to 4 players: on one device, against computer players or online. Players draw, lay runs and sets, rob other players' melds and swap jokers on a green felt table with wooden or plastic number tiles, in 2D or 3D. Hungarian by default, with English." />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Farömi – táblás römi</h1>
+      <p>A Farömi magyar táblás römi 2–4 játékosnak: egy gépen, gépi ellenfelek ellen vagy online. A játékhoz JavaScript kell.</p>
+      <p lang="en">Farömi is a Hungarian tile rummy for 2–4 players, against computer players or online. Please enable JavaScript to play.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

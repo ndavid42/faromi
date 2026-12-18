@@ -7,6 +7,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { type ClientMsg, type RatingChange, type ServerMsg, DEFAULT_SETTINGS, RANKED_RULES, type Settings, standings } from '@faromi/engine';
 import { PERSONALITIES } from '@faromi/ai';
 import { type MailSender, handleApi } from './auth.js';
+import { handleClientError } from './errors.js';
 import { Db, type UserRow } from './db.js';
 import { type Rated, rateMatch } from './elo.js';
 import { type Conn, Room, type SavedRoom, type Seat, botRating, cleanName, newToken } from './room.js';
@@ -134,6 +135,9 @@ export class GameServer {
   }
 
   private async serveHttp(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (req.method === 'POST' && req.url === '/api/client-error') {
+      return handleClientError(req, res, this.opts.dataFile ? join(dirname(this.opts.dataFile), 'errors.jsonl') : null);
+    }
     const handled = await handleApi(req, res, {
       db: this.db,
       mail: this.opts.mail ?? null,
@@ -149,6 +153,16 @@ export class GameServer {
       for (const r of this.rooms.values()) players += r.connectedCount();
       res.end(JSON.stringify({ ok: true, tables: this.rooms.size, players, build: this.pageBuild() }));
       return;
+    }
+    // Icons, the share image, robots.txt and the like sit next to the page.
+    const asset = STATIC_FILES[url.pathname];
+    if (asset && req.method === 'GET' && this.opts.pagePath) {
+      const file = join(dirname(this.opts.pagePath), url.pathname === '/favicon.ico' ? 'favicon-32.png' : url.pathname.slice(1));
+      if (existsSync(file)) {
+        res.writeHead(200, { 'content-type': asset, 'cache-control': 'public, max-age=86400' });
+        res.end(readFileSync(file));
+        return;
+      }
     }
     if (req.method !== 'GET' || !this.opts.pagePath || !existsSync(this.opts.pagePath)) {
       res.writeHead(404).end('Not found');
@@ -317,6 +331,20 @@ export class GameServer {
     }
   }
 }
+
+/** Files served next to the page, with their content type. Anything else gets the page. */
+const STATIC_FILES: Record<string, string> = {
+  '/favicon.svg': 'image/svg+xml',
+  '/favicon-32.png': 'image/png',
+  '/favicon.ico': 'image/png',
+  '/apple-touch-icon.png': 'image/png',
+  '/icon-192.png': 'image/png',
+  '/icon-512.png': 'image/png',
+  '/og-image.png': 'image/png',
+  '/site.webmanifest': 'application/manifest+json',
+  '/robots.txt': 'text/plain; charset=utf-8',
+  '/sitemap.xml': 'application/xml; charset=utf-8',
+};
 
 function sanitizeSettings(s: Partial<Settings> | undefined): Settings {
   return {

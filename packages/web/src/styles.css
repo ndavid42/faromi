@@ -660,3 +660,17 @@ button.flag.langtoggle:hover { border-color: var(--accent); }
   .podium { gap: 4px; }
   .podium .step { width: auto; flex: 1 1 0; min-width: 0; }
 }
+/* Colour-blind options (Dave, 2026-12-18): the same colours as palette.ts and the 3D tiles. */
+.palette-cb.design-ink .tile { --red: #c75300; --blue: #0067a3; --yellow: #9a8400; --green: #008a65; --black: #1b1b1b; }
+.palette-cb.design-painted .tile { --red: #d55e00; --blue: #0072b2; --yellow: #f0e442; --green: #009e73; --black: #222222; }
+.palette-cb.design-painted .tile.c-yellow > :not(.stands), .palette-cb.design-painted .tile.c-yellow .stands { color: #2a2012; }
+.palette-contrast.design-ink .tile { --red: #c4001a; --blue: #0033c4; --yellow: #a88a00; --green: #007a3a; --black: #000000; }
+.palette-contrast.design-painted .tile { --red: #e3001b; --blue: #0040e0; --yellow: #ffd500; --green: #00a651; --black: #000000; }
+.palette-contrast.design-painted .tile.c-yellow > :not(.stands), .palette-contrast.design-painted .tile.c-yellow .stands { color: #2a2012; }
+/* A small shape per colour instead of the dot: ● red, ■ blue, ▲ yellow, ◆ green, ✚ black. */
+.shapes .tile .dot { width: 11px; height: 11px; margin-top: 3px; background: currentColor; }
+.shapes .tile.small .dot { width: 8px; height: 8px; margin-top: 1px; }
+.shapes .tile.c-blue .dot { border-radius: 1px; }
+.shapes .tile.c-yellow .dot { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.shapes .tile.c-green .dot, .shapes.fourth-green .tile.c-black .dot { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.shapes .tile.c-black .dot, .shapes.fourth-black .tile.c-green .dot { border-radius: 0; clip-path: polygon(33% 0, 67% 0, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0 67%, 0 33%, 33% 33%); }

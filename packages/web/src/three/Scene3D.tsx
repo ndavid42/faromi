@@ -2,7 +2,7 @@ import { Canvas, type ThreeEvent, useFrame, useThree } from '@react-three/fiber'
 import { type MutableRefObject, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Color, Meld, PlayerView, Tile } from '@faromi/engine';
-import { type ClothKind, type Material, type RackKind, type TileDesign, backTexture, checkTexture, chipTexture, dashedBoxTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
+import { type ClothKind, type Material, type RackKind, type TileDesign, type TileStyle, backTexture, checkTexture, chipTexture, dashedBoxTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
 import { motionOff } from '../look';
 
 /**
@@ -23,6 +23,8 @@ export interface Scene3DProps {
   cloth: ClothKind;
   rack: RackKind;
   fourth: 'green' | 'black';
+  /** Tile colours and shapes (colour-blind options). */
+  tileStyle?: TileStyle;
   /** The chip over a robbed meld, e.g. "30 pont · rabolt". */
   robbedTag: (points: number) => string;
   names: string[];
@@ -133,9 +135,10 @@ const backMaterial = (material: Material) => cached(`back${material}`, () => new
 /** The colour the 4th-colour tiles are drawn in; set by Scene3D from the player's look. */
 let fourthShown: 'green' | 'black' = 'green';
 let designShown: TileDesign = 'painted';
+let styleShown: TileStyle = { palette: 'classic', shapes: false };
 const shown = (c: Color): Color => (c === 'green' || c === 'black' ? fourthShown : c);
 const faceMaterial = (material: Material, tile: Tile, standsFor?: { color: Color; value: number }) => {
-  const tex = faceTexture(material, designShown, { ...tile, color: shown(tile.color) }, standsFor && { ...standsFor, color: shown(standsFor.color) });
+  const tex = faceTexture(material, designShown, { ...tile, color: shown(tile.color) }, standsFor && { ...standsFor, color: shown(standsFor.color) }, styleShown);
   return cached(`face${tex.uuid}`, () => new THREE.MeshStandardMaterial({ map: tex, roughness: material === 'plastic' ? 0.35 : 0.7 }));
 };
 const thickness = (material: Material) => (material === 'plastic' ? 0.75 : 0.6);
@@ -781,6 +784,7 @@ export function Scene3D(props: Scene3DProps) {
   const { view, material } = props;
   fourthShown = props.fourth;
   designShown = props.design;
+  styleShown = props.tileStyle ?? { palette: 'classic', shapes: false };
   const n = view.playerCount;
   const seats = Array.from({ length: n }, (_, s) => s);
   const table = useMemo(() => tableTexture(props.cloth), [props.cloth]);

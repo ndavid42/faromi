@@ -47,6 +47,11 @@ const inviteCode = () => new URLSearchParams(location.search).get('t')?.toUpperC
 
 export function App() {
   const [lang, setLang] = useState<Lang>(() => (location.hash === '#rules' ? 'en' : 'hu'));
+  // The page language and title follow the language toggle (for screen readers and the tab title).
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.title = lang === 'hu' ? 'Farömi – táblás römi online, gépi ellenfelekkel és 3D asztallal' : 'Farömi – Hungarian tile rummy online, with computer players and a 3D table';
+  }, [lang]);
   const [saved, setSaved] = useState<Saved | null>(() => load());
   const [playing, setPlaying] = useState(false);
   const [online, setOnline] = useState<OnlineStart | null>(null);
@@ -78,7 +83,7 @@ export function App() {
 
   const inGame = playing || online !== null;
   return (
-    <div className={`app material-${look.material} design-${look.design} fourth-${look.fourth} rack-${rackOf(look)}`}>
+    <div className={`app material-${look.material} design-${look.design} fourth-${look.fourth} rack-${rackOf(look)} palette-${look.palette} ${look.shapes ? 'shapes' : ''}`}>
       <LookContext.Provider value={{ look, setLook }}>
       <SlotContext.Provider value={slots}>
       <header className={`topbar ${inGame ? 'ingame' : ''}`}>

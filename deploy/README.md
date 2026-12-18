@@ -169,6 +169,18 @@ sudo systemctl enable --now faromi-autodeploy.timer
 See what it did: `journalctl -u faromi-autodeploy -n 30`. Turn it off:
 `sudo systemctl disable --now faromi-autodeploy.timer`.
 
+## Error reports
+
+When something breaks in a player's browser, the page sends the error (message, where, build,
+browser, screen size; nothing about the player) to the server. The server prints it to the service
+log and keeps it in `errors.jsonl` next to the saved tables (`~/faromi-data/errors.jsonl` on the Pi,
+rotated at 2 MB). To read the latest ones:
+
+```bash
+~/faromi/deploy/errors.sh        # the last 20
+~/faromi/deploy/errors.sh 50     # the last 50
+```
+
 ## Settings
 
 Set these in the service file (`Environment=` lines), then `sudo systemctl daemon-reload && sudo systemctl restart faromi`:

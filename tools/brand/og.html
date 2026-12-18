@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0}
+body{width:1200px;height:630px;font-family:'Segoe UI',Roboto,system-ui,sans-serif;color:#fff4e0;
+ background:radial-gradient(ellipse at 50% 30%,#2a7a4e,#16452c 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;overflow:hidden}
+.tiles{display:flex;gap:16px;align-items:flex-end}
+.t{width:112px;height:150px;border-radius:18px;background:linear-gradient(135deg,#f0d3a0,#d9ad6c);border:3px solid #a87a3e;box-shadow:0 10px 24px rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+.t span{width:88px;height:124px;border-radius:11px;background:var(--c);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f6e4c3;font-weight:800;font-size:64px;line-height:1}
+.t span::after{content:'';width:12px;height:12px;border-radius:50%;background:#f6e4c3;margin-top:10px}
+.t:nth-child(1){transform:rotate(-8deg) translateY(10px)}.t:nth-child(5){transform:rotate(8deg) translateY(10px)}
+.t:nth-child(2){transform:rotate(-3deg)}.t:nth-child(4){transform:rotate(3deg)}
+.smile span{font-size:70px}.smile span::after{display:none}
+h1{margin:0;font-size:104px;font-weight:800;letter-spacing:1px;color:#fff4e0;text-shadow:0 4px 16px rgba(0,0,0,.35)}
+p{margin:0;font-size:34px;color:#f2c14e;font-weight:600}
+.url{position:absolute;bottom:26px;right:40px;font-size:24px;color:rgba(255,244,224,.75)}
+</style></head><body>
+<div class="tiles">
+ <div class="t" style="--c:#c62828"><span>7</span></div>
+ <div class="t" style="--c:#1565c0"><span>8</span></div>
+ <div class="t smile" style="--c:#d49a00"><span>☺</span></div>
+ <div class="t" style="--c:#2e7d32"><span>10</span></div>
+ <div class="t" style="--c:#c62828"><span>11</span></div>
+</div>
+<h1>Farömi</h1>
+<p>Táblás römi · 2–4 játékos · gépi ellenfelek · online · 3D</p>
+<div class="url">faromi.ndavid.eu</div>
+</body></html>

@@ -769,6 +769,7 @@ export function Table(props: TableProps) {
             cloth={clothOf(look)}
             rack={rackOf(look)}
             fourth={look.fourth}
+            tileStyle={{ palette: look.palette, shapes: look.shapes }}
             robbedTag={(n) => t('robbedTag', { n })}
             names={names}
             isBot={props.isBot}

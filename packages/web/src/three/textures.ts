@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Color, Tile } from '@faromi/engine';
 import { CLOTH_COLOR, RACK_COLOR } from '../look';
+import { DARK_NUMBER, PALETTES, type Palette, SHAPE, type Shape, lightPanel } from '../palette';
 
 /** Tile faces and wood surfaces, drawn on canvases so the page needs no image files. */
 
@@ -9,8 +10,45 @@ export type TileDesign = 'painted' | 'ink';
 export type ClothKind = keyof typeof CLOTH_COLOR;
 export type RackKind = keyof typeof RACK_COLOR;
 
-const PLASTIC_INK: Record<Color, string> = { red: '#d0102a', blue: '#1565c0', yellow: '#e89a00', green: '#2e7d32', black: '#1b1b1b' };
-const WOOD_PAINT: Record<Color, string> = { red: '#b31f2b', blue: '#1747b5', yellow: '#f0a61c', green: '#1f4a2c', black: '#222222' };
+/** How tiles are coloured: the palette and whether a shape per colour goes under the number. */
+export interface TileStyle {
+  palette: Palette;
+  shapes: boolean;
+}
+const CLASSIC: TileStyle = { palette: 'classic', shapes: false };
+
+function shape(ctx: CanvasRenderingContext2D, kind: Shape, cx: number, cy: number, r: number) {
+  ctx.beginPath();
+  if (kind === 'circle') ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  else if (kind === 'square') ctx.rect(cx - r * 0.9, cy - r * 0.9, r * 1.8, r * 1.8);
+  else if (kind === 'triangle') {
+    ctx.moveTo(cx, cy - r * 1.1);
+    ctx.lineTo(cx + r * 1.1, cy + r * 0.9);
+    ctx.lineTo(cx - r * 1.1, cy + r * 0.9);
+  } else if (kind === 'diamond') {
+    ctx.moveTo(cx, cy - r * 1.2);
+    ctx.lineTo(cx + r * 1.1, cy);
+    ctx.lineTo(cx, cy + r * 1.2);
+    ctx.lineTo(cx - r * 1.1, cy);
+  } else {
+    const a = r * 1.1;
+    const b = r * 0.38;
+    ctx.moveTo(cx - b, cy - a);
+    ctx.lineTo(cx + b, cy - a);
+    ctx.lineTo(cx + b, cy - b);
+    ctx.lineTo(cx + a, cy - b);
+    ctx.lineTo(cx + a, cy + b);
+    ctx.lineTo(cx + b, cy + b);
+    ctx.lineTo(cx + b, cy + a);
+    ctx.lineTo(cx - b, cy + a);
+    ctx.lineTo(cx - b, cy + b);
+    ctx.lineTo(cx - a, cy + b);
+    ctx.lineTo(cx - a, cy - b);
+    ctx.lineTo(cx - b, cy - b);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
 
 const cache = new Map<string, THREE.Texture>();
 
@@ -84,8 +122,10 @@ const W = 240;
 const H = 320;
 
 /** The face of a tile, upright (top of the canvas = far edge of the tile). */
-export function faceTexture(material: Material, design: TileDesign, tile: Tile, standsFor?: { color: Color; value: number }): THREE.Texture {
-  const key = `${material}|${design}|${tile.color}|${tile.joker ? 'J' : tile.value}|${standsFor ? `${standsFor.color}${standsFor.value}` : ''}`;
+export function faceTexture(material: Material, design: TileDesign, tile: Tile, standsFor?: { color: Color; value: number }, style: TileStyle = CLASSIC): THREE.Texture {
+  const PLASTIC_INK = PALETTES[style.palette].ink;
+  const WOOD_PAINT = PALETTES[style.palette].paint;
+  const key = `${material}|${design}|${style.palette}|${style.shapes ? 's' : ''}|${tile.color}|${tile.joker ? 'J' : tile.value}|${standsFor ? `${standsFor.color}${standsFor.value}` : ''}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const [c, ctx] = canvas(W, H);
@@ -118,7 +158,7 @@ export function faceTexture(material: Material, design: TileDesign, tile: Tile, 
       ctx.lineTo(x + r() * 3, H - 24);
       ctx.stroke();
     }
-    ink = light;
+    ink = lightPanel(WOOD_PAINT[tile.color]) ? DARK_NUMBER : light;
   } else {
     ink = PLASTIC_INK[tile.color];
   }
@@ -130,16 +170,19 @@ export function faceTexture(material: Material, design: TileDesign, tile: Tile, 
     ctx.textBaseline = 'middle';
     ctx.fillText(label, W / 2, H * 0.4);
   }
-  // The dot under the number.
+  // The dot under the number, or the colour's shape.
   ctx.fillStyle = ink;
-  ctx.beginPath();
-  ctx.arc(W / 2, H * 0.78, 13, 0, Math.PI * 2);
-  ctx.fill();
+  if (style.shapes && !tile.joker) shape(ctx, SHAPE[tile.color], W / 2, H * 0.79, 21);
+  else {
+    ctx.beginPath();
+    ctx.arc(W / 2, H * 0.78, 13, 0, Math.PI * 2);
+    ctx.fill();
+  }
   if (standsFor) {
     ctx.font = font(56);
     ctx.textAlign = 'right';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillStyle = design === 'painted' ? '#ffffff' : PLASTIC_INK[standsFor.color];
+    ctx.fillStyle = design === 'painted' ? (lightPanel(WOOD_PAINT[tile.color]) ? DARK_NUMBER : '#ffffff') : PLASTIC_INK[standsFor.color];
     ctx.fillText(String(standsFor.value), W - 28, H - 26);
   }
   const t = finish(c);
