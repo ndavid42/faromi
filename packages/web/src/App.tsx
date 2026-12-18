@@ -12,6 +12,8 @@ import { OnlineSession, type OnlineStart, useServerAvailable } from './Online';
 import { LangFlags, SlotContext, type Slots } from './Slots';
 import { RulesPage } from './Rules';
 import { PrivacyPage } from './Privacy';
+import { HistoryPage, WhatsNewModal } from './WhatsNew';
+import { markSeen, unseenReleases } from './changelog';
 import { type AccountState, LeaderboardPage, ProfilePage, SignInPage, useAccount } from './Account';
 
 const STORE = 'faromi-hotseat-v1';
@@ -102,6 +104,12 @@ export function App() {
   const [askQuit, setAskQuit] = useState(false);
   // The rules open over everything (also mid-game); #szabalyok or #rules links straight to them.
   const [rules, setRulesState] = useState(() => /^#(szabalyok|rules)$/.test(location.hash));
+  const [unseen, setUnseen] = useState(() => unseenReleases());
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const closeWhatsNew = () => {
+    markSeen();
+    setUnseen([]);
+  };
   const [privacy, setPrivacyState] = useState(() => /^#(adatvedelem|privacy)$/.test(location.hash));
   const setPrivacy = (open: boolean) => {
     setPrivacyState(open);
@@ -228,6 +236,18 @@ export function App() {
         )
       )}
       {rules && <RulesPage lang={lang} onClose={() => setRules(false)} setLang={setLang} />}
+      {historyOpen && <HistoryPage lang={lang} onClose={() => setHistoryOpen(false)} setLang={setLang} />}
+      {!inGame && unseen.length > 0 && !rules && !privacy && !historyOpen && (
+        <WhatsNewModal
+          lang={lang}
+          releases={unseen}
+          onClose={closeWhatsNew}
+          onHistory={() => {
+            closeWhatsNew();
+            setHistoryOpen(true);
+          }}
+        />
+      )}
       {privacy && <PrivacyPage lang={lang} onClose={() => setPrivacy(false)} setLang={setLang} />}
       {!inGame && (
         <footer className="sitefoot">
@@ -237,6 +257,10 @@ export function App() {
           <span>·</span>
           <button className="linkish" onClick={() => setRules(true)}>
             {t('rules')}
+          </button>
+          <span>·</span>
+          <button className="linkish" onClick={() => setHistoryOpen(true)}>
+            {lang === 'hu' ? 'Verziótörténet' : 'Version history'}
           </button>
           <span>·</span>
           <a href="https://github.com/ndavid42/faromi" target="_blank" rel="noreferrer">

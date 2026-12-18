@@ -34,8 +34,8 @@ export function PrivacyPage(props: { lang: Lang; onClose: () => void; setLang: (
         <h2>{L('A böngésződben', 'In your browser')}</h2>
         <p>
           {L(
-            'A böngésződ helyi tárolójában (localStorage) marad, és nem kerül a szerverre: a beállításaid (megjelenés, nyelv, hang, 2D/3D), az egy gépen játszott parti állása, a tábla elrendezése, a beírt neved, a saját partijaid listája, és ha bejelentkeztél, a belépési kulcsod. Az online asztalhoz egy jegyet is megjegyez, hogy vissza tudj ülni. Bármikor törölheted a böngésző „Webhelyadatok törlése” funkciójával.',
-            'Kept in your browser’s local storage, not sent to the server: your settings (look, language, sound, 2D/3D), the game you play on this device, your rack layout, the name you typed, your own match list, and your sign-in key if you signed in. For online tables it keeps a ticket so you can take your seat back. You can remove all of it with your browser’s “clear site data”.',
+            'A böngésződ helyi tárolójában (localStorage) marad, és nem kerül a szerverre: a beállításaid (megjelenés, nyelv, hang, 2D/3D), az egy gépen játszott parti állása, a tábla elrendezése, a beírt neved, a saját partijaid listája, az utoljára látott verzió száma, és ha bejelentkeztél, a belépési kulcsod. Az online asztalhoz egy jegyet is megjegyez, hogy vissza tudj ülni. A böngésző a játék oldalának egy másolatát is eltárolja, hogy internet nélkül is elinduljon. Bármikor törölheted a böngésző „Webhelyadatok törlése” funkciójával.',
+            'Kept in your browser’s local storage, not sent to the server: your settings (look, language, sound, 2D/3D), the game you play on this device, your rack layout, the name you typed, your own match list, the last version you saw, and your sign-in key if you signed in. For online tables it keeps a ticket so you can take your seat back. The browser also keeps a copy of the game’s page, so it starts without internet. You can remove all of it with your browser’s “clear site data”.',
           )}
         </p>
 

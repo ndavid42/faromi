@@ -739,3 +739,10 @@ button.flag.langtoggle:hover { border-color: var(--accent); }
 button.hintbtn { white-space: nowrap; }
 .rematchwait { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 @media (max-width: 760px) { .hintbar { font-size: 0.84rem; padding: 6px 8px; gap: 6px; } }
+/* What's new and the version history. */
+.whatsnew { max-width: 560px; width: calc(100vw - 32px); max-height: min(80vh, 720px); display: flex; flex-direction: column; }
+.whatsnew h2 { margin: 0 0 4px; }
+.whatsnew .wnlist { overflow-y: auto; margin: 4px 0 12px; padding-right: 4px; }
+.release h3 { margin: 14px 0 4px; font-size: 1.05rem; }
+.release ul { margin: 0; padding-left: 20px; line-height: 1.45; }
+.release li { margin: 3px 0; }
