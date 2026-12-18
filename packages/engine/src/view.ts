@@ -27,6 +27,8 @@ export interface PlayerView {
   agreesToEnd: boolean[];
   mySwapOffer: number[] | null;
   mySwapReceived: number[];
+  /** Tells one deal from another (for things kept per deal, like the rack arrangement). */
+  dealId?: number;
   turn: Omit<TurnState, 'snapshot'>;
   /** Turns played this round; 0 is the starter's opening turn (discard only). */
   turnIndex: number;
@@ -59,6 +61,7 @@ export function viewFor(state: GameState, seat: number): PlayerView {
     agreesToEnd: state.players.map((p) => p.agreesToEnd),
     mySwapOffer: state.players[seat]!.swapOffer,
     mySwapReceived: state.swapReceived[seat]!,
+    dealId: state.dealId,
     turn,
     turnIndex: state.turnIndex,
     canUndo: state.turn.snapshot !== null,

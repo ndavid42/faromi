@@ -111,6 +111,8 @@ export interface GameState {
   swapReceived: number[][];
   roundResults: RoundResult[];
   totals: number[];
+  /** Tells one deal from another (the random state it was dealt from); missing in older saves. */
+  dealId?: number;
 }
 
 export type Action =
@@ -162,6 +164,7 @@ export function createGame(options: NewGameOptions): GameState {
 }
 
 function startRound(state: GameState, round: RoundNumber, dealer: number): void {
+  state.dealId = Number(state.rngState) >>> 0;
   const rng = createRng(state.rngState);
   const deal = dealRound(state.settings, state.playerCount, dealer, rng);
   state.rngState = rng.state();

@@ -213,7 +213,10 @@ export function Table(props: TableProps) {
   const pool: Tile[] = view.rack;
   const rackTiles = sortTiles(view.rack.filter((x) => !stagedIds.includes(x.id)), sortMode);
   // The player's own arrangement of the rack (drag a tile to any place), kept through a reload.
-  const rackKey = `${view.round}-${seat}`;
+  // One arrangement per deal: tile ids repeat in every deal, so an arrangement saved in another
+  // game must not be used (it scattered the new rack: Dave, 2026-12-18).
+  const dealKey = view.dealId ?? `${game.dealer}-${game.totals.join(',')}`;
+  const rackKey = `${view.round}-${seat}-${dealKey}`;
   const [slots, setSlotsState] = useState<Slots>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(RACK_STORE) ?? 'null') as { key: string; slots: Slots } | null;
@@ -632,7 +635,7 @@ export function Table(props: TableProps) {
   const hasReceived = received.length > 0 && game.phase === 'play' && game.turn.cycle === 1;
   // Remembered outside the component: the table can be mounted again during the cycle, and the note
   // must not come back then (it did for the 3rd and 4th player while the others made their first moves).
-  const receivedKey = `${game.totals.join(',')}:${view.round}:${view.mySwapReceived.join(',')}`;
+  const receivedKey = `${dealKey}:${view.round}:${view.mySwapReceived.join(',')}`;
   useEffect(() => {
     if (!hasReceived || receivedNotes.has(receivedKey)) return;
     receivedNotes.add(receivedKey);
