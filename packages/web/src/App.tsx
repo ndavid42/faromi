@@ -1,3 +1,4 @@
+import { useNewVersion } from './update';
 import { useEffect, useState } from 'react';
 import { type GameState, type Settings, DEFAULT_SETTINGS, createGame } from '@faromi/engine';
 import { PERSONALITIES } from '@faromi/ai';
@@ -62,6 +63,7 @@ export function App() {
     history.replaceState(null, '', open ? `#${lang === 'hu' ? 'szabalyok' : 'rules'}` : location.pathname + location.search);
   };
   const serverUp = useServerAvailable();
+  const newVersion = useNewVersion(serverUp);
   const acc = useAccount(serverUp);
   const [slotInfo, setSlotInfo] = useState<HTMLElement | null>(null);
   const [slotLog, setSlotLog] = useState<HTMLElement | null>(null);
@@ -164,6 +166,14 @@ export function App() {
         )
       )}
       {rules && <RulesPage lang={lang} onClose={() => setRules(false)} setLang={setLang} />}
+      {(newVersion.seconds !== null || newVersion.manual) && (
+        <p className="newversion floating">
+          {newVersion.manual ? t('newVersion') : t('reloadIn', { n: newVersion.seconds ?? 0 })}{' '}
+          <button className="primary" onClick={() => location.reload()}>
+            {t('reload')}
+          </button>
+        </p>
+      )}
       {askQuit && inGame && (
         <div className="modal" onClick={(e) => e.target === e.currentTarget && setAskQuit(false)}>
           <div className="panel">

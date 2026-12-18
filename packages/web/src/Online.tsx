@@ -1,3 +1,4 @@
+import { noteServerBuild } from './update';
 import { useEffect, useRef, useState } from 'react';
 import { type Action, type ClientMsg, type LobbyInfo, type LogEntry, type PlayerView, type ServerMsg, type Settings, DEFAULT_SETTINGS } from '@faromi/engine';
 import { PERSONALITIES } from '@faromi/ai';
@@ -208,7 +209,6 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<'connecting' | 'open' | 'lost'>('connecting');
   /** The server now serves a newer page than this one. */
-  const [outdated, setOutdated] = useState(false);
   const [copied, setCopied] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const ticketRef = useRef<Ticket | null>(null);
@@ -234,7 +234,7 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
         switch (m.t) {
           case 'welcome':
             ticketRef.current = { code: m.code, token: m.token };
-            if (m.build && __APP_COMMIT__ && m.build !== __APP_COMMIT__) setOutdated(true);
+            noteServerBuild(m.build);
             seatRef.current = m.seat;
             saveOnline(ticketRef.current);
             setError(null);
@@ -326,14 +326,6 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
   const banner = (
     <>
       {status === 'lost' && <p className="error">{t('reconnecting')}</p>}
-      {outdated && (
-        <p className="newversion">
-          {t('newVersion')}{' '}
-          <button className="primary" onClick={() => location.reload()}>
-            {t('reload')}
-          </button>
-        </p>
-      )}
     </>
   );
 

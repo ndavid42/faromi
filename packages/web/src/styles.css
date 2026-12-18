@@ -516,3 +516,4 @@ section.mine { position: relative; }
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -80%); } }
 .pendingJoker { color: var(--accent); font-weight: 600; }
 .quickreq { margin: -4px 0 6px; }
+.newversion.floating { position: fixed; z-index: 70; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; background: rgba(40, 34, 14, 0.95); color: #fff4e0; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
