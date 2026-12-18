@@ -176,7 +176,7 @@ export function Table(props: TableProps) {
   const resultKey = `${view.round}-${view.phase}`;
   const [resultHidden, setResultHidden] = useState<string | null>(null);
   const showResult = ended && resultHidden !== resultKey;
-  const [mode, setModeState] = useState<'2d' | '3d'>(() => (localStorage.getItem(VIEW_STORE) === '3d' ? '3d' : '2d'));
+  const [mode, setModeState] = useState<'2d' | '3d'>(() => (localStorage.getItem(VIEW_STORE) === '2d' ? '2d' : '3d'));
   const setMode = (m: '2d' | '3d') => {
     setModeState(m);
     try {
