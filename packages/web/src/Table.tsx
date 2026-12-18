@@ -111,6 +111,8 @@ export interface TableProps {
   /** Online: who is connected right now. */
   connected?: boolean[];
   onNextRound: () => void;
+  /** Leaves the finished match for the start page. */
+  onMenu?: () => void;
   /** Online: names still to press "next round" after this player did. */
   waitingFor?: string[];
   /** Hot-seat: everyone at the screen agrees at once; online each player votes. */
@@ -959,6 +961,7 @@ export function Table(props: TableProps) {
             view={view}
             onNext={props.onNextRound}
             onClose={() => setResultHidden(resultKey)}
+            onMenu={props.onMenu}
             waitingFor={props.waitingFor}
             ratings={props.ratings ?? null}
             deadline={props.deadline ?? null}
@@ -1236,6 +1239,7 @@ function Scores(props: {
   view: PlayerView;
   onNext: () => void;
   onClose: () => void;
+  onMenu?: () => void;
   waitingFor?: string[];
   ratings: RatingChange[] | null;
   deadline: number | null;
@@ -1293,6 +1297,11 @@ function Scores(props: {
         {!over && (
           <button className="primary big" disabled={!!props.waitingFor} onClick={props.onNext}>
             {game.round === 6 || game.settings.onlyRound ? t('finalResults') : t('nextRound')}
+          </button>
+        )}
+        {over && props.onMenu && (
+          <button className="primary big" onClick={props.onMenu}>
+            {t('mainMenu')}
           </button>
         )}
         <button className="ghost" onClick={props.onClose}>

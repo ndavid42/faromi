@@ -517,3 +517,100 @@ section.mine { position: relative; }
 .pendingJoker { color: var(--accent); font-weight: 600; }
 .quickreq { margin: -4px 0 6px; }
 .newversion.floating { position: fixed; z-index: 70; top: 8px; left: 50%; transform: translateX(-50%); margin: 0; background: rgba(40, 34, 14, 0.95); color: #fff4e0; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45); }
+
+/* ---------- Start page (design A, 2026-12-18) ---------- */
+.app:has(.home) { background: radial-gradient(ellipse at 50% 22%, #246a44, transparent 70%); }
+.home { max-width: 1000px; margin: 0 auto; padding: 16px 0 40px; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+.hero { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 12px; }
+.hero h1 { margin: 0; font-size: 2.5rem; font-weight: 800; text-align: center; }
+.herotiles { display: flex; gap: 6px; align-items: center; }
+.mini {
+  display: inline-flex; align-items: center; justify-content: center; position: relative; flex: none;
+  width: 22px; height: 31px; border-radius: 4px; background: #e9cf9c; box-shadow: 0 2px 0 #b98b52;
+  font-weight: 800; font-size: 12px; color: #fff6e3;
+}
+.mini::before { content: ''; position: absolute; inset: 3px; border-radius: 3px; background: var(--c); }
+.mini > span { position: relative; }
+.mini.big { width: 34px; height: 46px; border-radius: 6px; font-size: 18px; box-shadow: 0 2px 0 #b98b52, 0 4px 8px rgba(0, 0, 0, 0.35); }
+.mini.big::before { inset: 4px; border-radius: 4px; }
+.reqgap { width: 10px; flex: none; }
+.continuebar {
+  width: min(760px, 100%); box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 12px 16px;
+  border-radius: 14px; background: rgba(242, 193, 78, 0.14); border: 1px solid rgba(242, 193, 78, 0.45);
+}
+.continuebar > div { flex: 1; min-width: 0; }
+.continuebar .small { color: #d8e6dc; margin-top: 2px; }
+.continuebar button { padding: 12px 20px; }
+.homecards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; width: 100%; }
+@media (max-width: 760px) { .homecards { grid-template-columns: 1fr; } .hero h1 { font-size: 1.9rem; } }
+.homecard { background: rgba(0, 0, 0, 0.22); border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.homecard h2 { margin: 0; display: flex; align-items: center; gap: 12px; font-size: 1.5rem; }
+.homecard h2 svg { color: var(--accent); }
+.homecard p { margin: 0; line-height: 1.5; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { padding: 5px 12px; border-radius: 20px; background: rgba(255, 255, 255, 0.1); font-size: 0.9rem; }
+.chip.me { background: rgba(242, 193, 78, 0.22); }
+.cardbtns { display: flex; gap: 10px; margin-top: auto; }
+.cardbtns button { flex: 1; padding: 14px; border-radius: 10px; }
+button.outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); font-weight: 600; }
+button.outline:hover:not(:disabled) { background: rgba(242, 193, 78, 0.1); }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; color: #d8e6dc; }
+.field input { width: 100%; box-sizing: border-box; margin: 0; height: 44px; font-size: 1rem; }
+.joinrow { display: flex; gap: 10px; }
+.joinrow .codeinput { flex: 1; letter-spacing: 3px; font-size: 1.1rem; }
+.joinrow button { padding: 0 20px; border-radius: 10px; }
+button.linkish { background: none; border: none; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+
+/* The start page's modals. */
+.modal .panel.homemodal {
+  width: min(640px, 94vw); max-width: none; max-height: 92vh; overflow: auto; box-sizing: border-box;
+  padding: 24px 28px; border-radius: 20px; background: #1d4d33; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  display: flex; flex-direction: column; gap: 18px;
+}
+.modal .panel.homemodal.wide { width: min(960px, 96vw); }
+.modalhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.modalhead h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 800; }
+.closex2 { width: 40px; height: 40px; flex: none; border-radius: 10px; border: none; background: rgba(255, 255, 255, 0.1); color: var(--ink); font-size: 1.3rem; padding: 0; }
+.modalsection { display: flex; flex-direction: column; gap: 10px; }
+.modalsection + .modalsection { border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 14px; }
+.modalsection h2 { margin: 0; font-size: 1.05rem; }
+.rowline { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.seatcard { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: rgba(0, 0, 0, 0.2); min-height: 44px; }
+.seatcard .seatno { width: 18px; color: var(--muted); }
+.seatcard .avatar { width: 38px; height: 38px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #2a2116; font-weight: 800; }
+.seatcard .seatinfo { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.seatcard .seatname { flex: 1; width: auto; min-width: 0; margin: 0; height: 38px; font-weight: 600; }
+.seatcard select { height: 38px; border-radius: 8px; max-width: 46%; }
+.seatcard .seatselect { flex: 1; max-width: none; }
+.modalsection .choice > span { width: 190px; }
+.modalfoot { display: flex; justify-content: flex-end; gap: 12px; }
+.modalfoot button { border-radius: 12px; }
+.reqcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 700px) { .reqcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.reqcard {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 14px; text-align: left;
+  border: 2px solid rgba(255, 255, 255, 0.12); background: rgba(0, 0, 0, 0.2); color: var(--ink); font: inherit; cursor: pointer;
+}
+.reqcard.on { border-color: var(--accent); background: rgba(242, 193, 78, 0.12); }
+.reqcard .reqround { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.reqcard.on .reqround { color: var(--accent); }
+.reqtiles { display: flex; gap: 2px; align-items: center; min-height: 34px; flex-wrap: wrap; }
+.reqtiles .reqgap { width: 6px; }
+.playersummary { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.2); flex-wrap: wrap; }
+.playersummary .chips { flex: 1; }
+
+/* One language button, the flag cut diagonally. */
+button.flag.langtoggle { opacity: 1; padding: 3px; border: 1px solid rgba(255, 255, 255, 0.3); }
+button.flag.langtoggle svg { width: 36px; height: 24px; }
+button.flag.langtoggle:hover { border-color: var(--accent); }
+.tb-buttons .langtoggle { order: 2; }
+/* In a game the version and the whole commit id stay visible. */
+.topbar.ingame .tb-brand .muted { overflow: visible; text-overflow: clip; }
+@media (max-width: 1100px) { .topbar.ingame .tb-brand .muted { display: inline; } }
+/* Phones: the start page's header wraps instead of running off the screen. */
+@media (max-width: 600px) {
+  .topbar:not(.ingame) { flex-wrap: wrap; }
+  .topbar:not(.ingame) .tb-right { flex: 1 1 100%; align-items: stretch; }
+  .topbar:not(.ingame) .tb-buttons { justify-content: flex-start; }
+  .topbar:not(.ingame) .tb-brand .muted { font-size: 0.8rem; }
+}

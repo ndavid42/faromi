@@ -66,133 +66,69 @@ export function useServerAvailable(): boolean | null {
 /** How the session begins: create a table, join one, or come back to one. */
 export type OnlineStart = { first: ClientMsg };
 
-export function OnlineSetup(props: {
-  lang: Lang;
-  serverUp: boolean | null;
-  acc: AccountState;
-  onSignIn: () => void;
-  invite: string;
-  onGo: (s: OnlineStart) => void;
-}) {
+/** Creating an online table (in a modal on the start page): seats, rules, ranked or not. */
+export function OnlineCreate(props: { lang: Lang; acc: AccountState; myName: string; ranked: boolean; onCancel: () => void; onGo: (s: OnlineStart) => void }) {
   const { lang } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
-  const [name, setName] = useState(() => localStorage.getItem(NAME_STORE) ?? '');
   const [count, setCount] = useState(4);
   const [seats, setSeats] = useState<(string | null)[]>([null, null, 'bence', 'olga']);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const [code, setCode] = useState(props.invite);
-  const [ranked, setRanked] = useState(false);
-  const account = props.acc.account;
-  const ticket = loadOnline();
-
-  if (props.serverUp === false) return <p className="muted">{t('onlineUnavailable')}</p>;
-  if (props.serverUp === null) return <p className="muted">{t('connecting')}</p>;
-
-  const remember = () => {
-    try {
-      localStorage.setItem(NAME_STORE, name.trim());
-    } catch {
-      /* ignore */
-    }
-  };
-  const myName = account?.name ?? (name.trim() || t('playerN', { n: 1 }));
-
+  const ranked = props.ranked && !!props.acc.account;
   return (
     <>
-      {ticket && (
-        <p>
-          <button className="primary" onClick={() => props.onGo({ first: { t: 'resume', code: ticket.code, token: ticket.token } })}>
-            {t('backToTable', { code: ticket.code })}
-          </button>
-        </p>
-      )}
-      {account ? (
-        <p className="muted">{t('signedInAs', { name: account.name })}</p>
-      ) : (
-        <section>
-          <h2>{t('yourName')}</h2>
-          <input className="nameinput" value={name} maxLength={24} placeholder={t('yourName')} onChange={(e) => setName(e.target.value)} />
-        </section>
-      )}
-      <section className="online-cols">
-        <div className="panel">
-          <h2>{t('joinTable')}</h2>
-          <div className="seatrow">
-            <input
-              className="codeinput"
-              value={code}
-              maxLength={4}
-              placeholder={t('tableCode')}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z]/g, ''))}
-            />
-            <button
-              className="primary"
-              disabled={code.length !== 4}
-              onClick={() => {
-                remember();
-                props.onGo({ first: { t: 'join', code, name: myName } });
-              }}
-            >
-              {t('join')}
-            </button>
-          </div>
-        </div>
-        <div className="panel">
-          <h2>{t('createTable')}</h2>
-          <p className="muted small">{t('createHint')}</p>
-          <div className="seg seats">
+      <section className="modalsection">
+        <div className="rowline">
+          <h2>{t('players')}</h2>
+          <div className="seg">
             {[2, 3, 4].map((n) => (
               <button key={n} className={n === count ? 'on' : ''} onClick={() => setCount(n)}>
                 {n}
               </button>
             ))}
           </div>
-          {Array.from({ length: count }, (_, i) => (
-            <div key={i} className="seatrow">
-              <span className="seatno">{i + 1}.</span>
-              {i === 0 ? (
-                <span>
-                  {myName} ({t('you')})
-                </span>
-              ) : (
-                <select
-                  value={seats[i] ?? 'friend'}
-                  onChange={(e) => setSeats(seats.map((b, j) => (j === i ? (e.target.value === 'friend' ? null : e.target.value) : b)))}
-                >
-                  <option value="friend">{t('friend')}</option>
-                  {PERSONALITIES.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({t(p.level)}): {t(`persona_${p.id}` as Key)}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          ))}
-          <label className="check ranked">
-            <input type="checkbox" checked={ranked} disabled={!account} onChange={(e) => setRanked(e.target.checked)} /> <strong>{t('rankedTable')}</strong>
-          </label>
-          <p className="muted small">
-            {account ? (
-              t('rankedHint', { s: 120 })
-            ) : (
-              <button className="linkish" onClick={props.onSignIn}>
-                {t('rankedNeedsSignIn')}
-              </button>
-            )}
-          </p>
-          <SettingsEditor lang={lang} settings={settings} onChange={setSettings} ranked={ranked && !!account} />
-          <button
-            className="primary big"
-            onClick={() => {
-              remember();
-              props.onGo({ first: { t: 'create', name: myName, seats: seats.slice(0, count).map((s, i) => (i === 0 ? null : s)), settings, ranked: ranked && !!account } });
-            }}
-          >
-            {t('createTable')}
-          </button>
         </div>
+        {Array.from({ length: count }, (_, i) => (
+          <div key={i} className="seatcard">
+            <span className="seatno">{i + 1}.</span>
+            {i === 0 ? (
+              <strong className="seatinfo">
+                {props.myName} <span className="muted small">({t('you')})</span>
+              </strong>
+            ) : (
+              <select
+                className="seatselect"
+                value={seats[i] ?? 'friend'}
+                onChange={(e) => setSeats(seats.map((b, j) => (j === i ? (e.target.value === 'friend' ? null : e.target.value) : b)))}
+              >
+                <option value="friend">{t('friend')}</option>
+                {PERSONALITIES.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({t(p.level)}): {t(`persona_${p.id}` as Key)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        ))}
       </section>
+      <section className="modalsection">
+        <h2>{t('rulesSettings')}</h2>
+        {ranked && <p className="muted small">{t('rankedHint', { s: 120 })}</p>}
+        <SettingsEditor lang={lang} settings={settings} onChange={setSettings} ranked={ranked} />
+      </section>
+      <div className="modalfoot">
+        <button className="outline big" onClick={props.onCancel}>
+          {t('cancel')}
+        </button>
+        <button
+          className="primary big"
+          onClick={() =>
+            props.onGo({ first: { t: 'create', name: props.myName, seats: seats.slice(0, count).map((s, i) => (i === 0 ? null : s)), settings, ranked } })
+          }
+        >
+          {t('createTable')}
+        </button>
+      </div>
     </>
   );
 }
@@ -407,6 +343,7 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
         log={log}
         isBot={(s) => lobby.seats[s]?.kind === 'bot'}
         connected={lobby.seats.map((s) => s.connected)}
+        onMenu={exit}
         onNextRound={() => send({ t: 'next' })}
         waitingFor={waitingNext.includes(seat) || waitingNext.length === 0 ? undefined : waitingNext.map((s) => names[s]!)}
         deadline={deadline}

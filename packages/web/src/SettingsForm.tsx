@@ -2,12 +2,12 @@ import type { Settings } from '@faromi/engine';
 import { CLOTHS, CLOTH_COLOR, type Look, RACKS, RACK_COLOR, systemReducedMotion } from './look';
 import { type Key, type Lang, colorName, requirement, tr } from './i18n';
 
-export function SettingsEditor(props: { lang: Lang; settings: Settings; onChange: (s: Settings) => void; ranked?: boolean }) {
+export function SettingsEditor(props: { lang: Lang; settings: Settings; onChange: (s: Settings) => void; ranked?: boolean; noLength?: boolean }) {
   const { lang, settings } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   return (
     <>
-        {!props.ranked && (
+        {!props.ranked && !props.noLength && (
           <Choice
             label={t('gameLength')}
             value={settings.onlyRound ? 'quick' : 'full'}
@@ -16,7 +16,7 @@ export function SettingsEditor(props: { lang: Lang; settings: Settings; onChange
             onPick={(v) => props.onChange({ ...settings, onlyRound: v === 'quick' ? (settings.onlyRound ?? 1) : undefined })}
           />
         )}
-        {!props.ranked && settings.onlyRound && (
+        {!props.ranked && !props.noLength && settings.onlyRound && (
           <>
             <Choice
               label={t('quickRound')}

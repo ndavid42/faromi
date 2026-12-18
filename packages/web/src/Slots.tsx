@@ -18,31 +18,38 @@ export function Slot(props: { to: keyof Slots; children: ReactNode }) {
   return el ? createPortal(props.children, el) : null;
 }
 
-/** Language switch as two flags. */
+/**
+ * Language switch: one button with the flag cut diagonally, Hungarian top left and English
+ * bottom right (Dave, 2026-12-18). The current language's half is bright; a click switches.
+ */
 export function LangFlags(props: { lang: 'hu' | 'en'; setLang: (l: 'hu' | 'en') => void }) {
+  const hu = props.lang === 'hu';
+  const label = hu ? 'English' : 'Magyar';
   return (
-    <span className="flags" role="group" aria-label="Nyelv / Language">
-      <button className={`flag ${props.lang === 'hu' ? 'on' : ''}`} title="Magyar" aria-label="Magyar" aria-pressed={props.lang === 'hu'} onClick={() => props.setLang('hu')}>
-        <svg viewBox="0 0 30 20" aria-hidden="true">
-          <rect width="30" height="6.67" fill="#ce2939" />
-          <rect y="6.67" width="30" height="6.67" fill="#fff" />
-          <rect y="13.33" width="30" height="6.67" fill="#477050" />
-        </svg>
-      </button>
-      <button className={`flag ${props.lang === 'en' ? 'on' : ''}`} title="English" aria-label="English" aria-pressed={props.lang === 'en'} onClick={() => props.setLang('en')}>
-        <svg viewBox="0 0 60 40" aria-hidden="true">
-          <clipPath id="ukc">
-            <rect width="60" height="40" />
+    <button className="flag langtoggle" title={label} aria-label={hu ? 'Switch to English' : 'Váltás magyarra'} onClick={() => props.setLang(hu ? 'en' : 'hu')}>
+      <svg viewBox="0 0 60 40" aria-hidden="true">
+        <defs>
+          <clipPath id="lt-hu">
+            <polygon points="0,0 60,0 0,40" />
           </clipPath>
-          <g clipPath="url(#ukc)">
-            <rect width="60" height="40" fill="#012169" />
-            <path d="M0,0 60,40 M60,0 0,40" stroke="#fff" strokeWidth="8" />
-            <path d="M0,0 60,40 M60,0 0,40" stroke="#c8102e" strokeWidth="3" />
-            <path d="M30,0 V40 M0,20 H60" stroke="#fff" strokeWidth="12" />
-            <path d="M30,0 V40 M0,20 H60" stroke="#c8102e" strokeWidth="7" />
-          </g>
-        </svg>
-      </button>
-    </span>
+          <clipPath id="lt-uk">
+            <polygon points="60,0 60,40 0,40" />
+          </clipPath>
+        </defs>
+        <g clipPath="url(#lt-hu)" opacity={hu ? 1 : 0.45}>
+          <rect width="60" height="13.34" fill="#ce2939" />
+          <rect y="13.33" width="60" height="13.34" fill="#fff" />
+          <rect y="26.66" width="60" height="13.34" fill="#477050" />
+        </g>
+        <g clipPath="url(#lt-uk)" opacity={hu ? 0.45 : 1}>
+          <rect width="60" height="40" fill="#012169" />
+          <path d="M0,0 60,40 M60,0 0,40" stroke="#fff" strokeWidth="8" />
+          <path d="M0,0 60,40 M60,0 0,40" stroke="#c8102e" strokeWidth="3" />
+          <path d="M30,0 V40 M0,20 H60" stroke="#fff" strokeWidth="12" />
+          <path d="M30,0 V40 M0,20 H60" stroke="#c8102e" strokeWidth="7" />
+        </g>
+        <path d="M60,0 0,40" stroke="rgba(0,0,0,.35)" strokeWidth="1.5" />
+      </svg>
+    </button>
   );
 }

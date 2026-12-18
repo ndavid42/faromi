@@ -20,7 +20,7 @@ function activeSeat(game: GameState): number | null {
 }
 
 /** One device: humans pass it between turns, bots play in the browser. */
-export function LocalGame(props: { lang: Lang; names: string[]; bots: (string | null)[]; game: GameState; onChange: (g: GameState) => void }) {
+export function LocalGame(props: { lang: Lang; names: string[]; bots: (string | null)[]; game: GameState; onChange: (g: GameState) => void; onMenu?: () => void }) {
   const { lang, game, bots } = props;
   // Older saved games put "(gép)" after bot names; the table now shows an icon instead.
   const names = props.names.map((n) => n.replace(/ \((gép|bot)\)$/, ''));
@@ -129,6 +129,7 @@ export function LocalGame(props: { lang: Lang; names: string[]; bots: (string | 
       onAction={onAction}
       log={log}
       isBot={isBot}
+      onMenu={props.onMenu}
       onNextRound={() => {
         const r = applyAction(game, 0, { type: 'nextRound' });
         if (r.ok) props.onChange(r.state);
