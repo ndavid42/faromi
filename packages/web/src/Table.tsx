@@ -470,7 +470,7 @@ export function Table(props: TableProps) {
         : selected.includes(id)
           ? selected.filter((x) => pool.some((p) => p.id === x)).sort((a, b) => order(a) - order(b))
           : [id];
-    const el = fromDs === undefined ? document.querySelector(`.mine [data-tile="${id}"]`) : null;
+    const el = fromDs === undefined ? document.querySelector(`.mine .rack [data-tile="${id}"]`) : null;
     const r = el?.getBoundingClientRect();
     const grab = r
       ? { index: ids.indexOf(id), dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height }
