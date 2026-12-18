@@ -1,3 +1,4 @@
+import { iosSafari, standalone, useInstall } from './pwa';
 import { useNewVersion } from './update';
 import { useEffect, useState } from 'react';
 import { type GameState, type Settings, DEFAULT_SETTINGS, createGame } from '@faromi/engine';
@@ -89,6 +90,9 @@ export function App() {
   }, [lang]);
   const [saved, setSaved] = useState<Saved | null>(() => load());
   const [playing, setPlaying] = useState(false);
+  /** Counts rematches on this device, so the table starts fresh (log and all). */
+  const [localMatch, setLocalMatch] = useState(0);
+  const install = useInstall();
   const [online, setOnline] = useState<OnlineStart | null>(null);
   const [look, setLookState] = useState<Look>(loadLook);
   const setLook = (l: Look) => {
@@ -184,6 +188,7 @@ export function App() {
         <OnlineSession lang={lang} start={online} token={acc.token} onExit={() => setOnline(null)} />
       ) : playing && saved ? (
         <LocalGame
+          key={localMatch}
           lang={lang}
           names={saved.names}
           bots={saved.bots ?? saved.names.map(() => null)}
@@ -195,6 +200,12 @@ export function App() {
           onMenu={() => {
             setPlaying(false);
             setSaved(null);
+          }}
+          onRematch={() => {
+            setLocalMatch((k) => k + 1);
+            setSaved((cur) =>
+              cur ? { ...cur, game: createGame({ playerCount: cur.names.length, settings: cur.game.settings, seed: Math.floor(Math.random() * 2 ** 31) }) } : cur,
+            );
           }}
         />
       ) : (
@@ -231,6 +242,20 @@ export function App() {
           <a href="https://github.com/ndavid42/faromi" target="_blank" rel="noreferrer">
             GitHub
           </a>
+          {install.canInstall && !standalone() && (
+            <>
+              <span>·</span>
+              <button className="linkish installbtn" title={t('installHint')} onClick={install.install}>
+                📲 {t('install')}
+              </button>
+            </>
+          )}
+          {!install.canInstall && iosSafari() && !standalone() && (
+            <>
+              <span>·</span>
+              <span className="muted">📲 {t('installIos')}</span>
+            </>
+          )}
         </footer>
       )}
       {(newVersion.seconds !== null || (newVersion.manual && !versionHidden)) && (

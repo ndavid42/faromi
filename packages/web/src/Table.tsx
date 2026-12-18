@@ -34,6 +34,7 @@ import { type Slots, layoutRack, placeTiles } from './rackLayout';
 import { clothOf, rackOf, useLook } from './look';
 import { LookEditor } from './SettingsForm';
 import { type TipId, TipBar } from './Tips';
+import { type Hint, type Reaction, HintBar, ReactButton, ReactionLayer, hintFor } from './Social';
 
 export type SortMode = 'color' | 'number';
 
@@ -142,6 +143,21 @@ export interface TableProps {
   /** Ranked match: rating changes once it has been rated. */
   ratings?: RatingChange[] | null;
   ranked?: boolean;
+  /** After the match: start a rematch (on this device) or ask for one (online, want=false takes it back). */
+  onRematch?: (want: boolean) => void;
+  /** Online: whether this player asked, who else asked, and who is still missing. */
+  rematch?: RematchState;
+  /** Online: reactions on screen now, and sending one. */
+  reactions?: Reaction[];
+  onReact?: (emoji: string) => void;
+}
+
+export interface RematchState {
+  asked: boolean;
+  others: string[];
+  waiting: string[];
+  /** Ranked table where someone left: no rematch possible. */
+  blocked: boolean;
 }
 
 /** Time left, ticking every second. */
@@ -172,6 +188,9 @@ export function Table(props: TableProps) {
   const [askEnd, setAskEnd] = useState(false);
   const { look, setLook } = useLook();
   const [lookOpen, setLookOpen] = useState(false);
+  const [hint, setHint] = useState<Hint | 'none' | null>(null);
+  // A hint is for this moment only: any change at the table takes it away.
+  useEffect(() => setHint(null), [view]);
   const ended = view.phase === 'roundOver' || view.phase === 'matchOver';
   // The result window opens on its own at the end of each round; closing it shows the final table.
   const resultKey = `${view.round}-${view.phase}`;
@@ -706,6 +725,14 @@ export function Table(props: TableProps) {
       <button className="primary" onClick={() => setResultHidden(null)}>
         {t('showResults')}
       </button>
+      {view.phase === 'matchOver' && props.rematch && props.rematch.others.length > 0 && !props.rematch.asked && !props.rematch.blocked && (
+        <div className="turnhint">
+          {t('rematchOffer', { names: props.rematch.others.join(', ') })}{' '}
+          <button className="primary" onClick={() => props.onRematch?.(true)}>
+            {t('rematch')}
+          </button>
+        </div>
+      )}
     </div>
   ) : (
           <div className={`turnbanner ${myTurn ? 'mine' : ''}`}>
@@ -821,6 +848,7 @@ export function Table(props: TableProps) {
             }
             pickRef={pick3d}
           />
+          {props.reactions && <ReactionLayer reactions={props.reactions} names={names} sideOf={sideOf} />}
           {rackCols === 8 && !swapping ? (
             // Phones: the turn banner goes above the table, beside the scores (Dave, 2026-12-18).
             <Slot to="scores">
@@ -832,6 +860,7 @@ export function Table(props: TableProps) {
         </section>
       ) : (
       <section className={`felt n${n}`}>
+        {props.reactions && <ReactionLayer reactions={props.reactions} names={names} sideOf={sideOf} />}
         {others.map((s) => {
           const box = (
           <div key={s} data-seat={s} className={`opponent side-${sideOf(s)} ${game.phase === 'play' && game.turn.seat === s ? 'onturn' : ''}`}>
@@ -940,6 +969,7 @@ export function Table(props: TableProps) {
         {receivedEl}
         {swappedOnRack.length > 0 && <div className="pendingJoker">{t('swappedJokerHint')}</div>}
         <TipBar lang={lang} fits={tipFits} />
+        {hint && <HintBar lang={lang} hint={hint} onClose={() => setHint(null)} />}
         <div className="minerow">
           <Rack
             cells={rackCells}
@@ -963,6 +993,23 @@ export function Table(props: TableProps) {
           />
           <div className="controls">
             <div className="actions">
+              {props.onReact && <ReactButton lang={lang} onReact={props.onReact} />}
+              {!props.ranked && ((myTurn && game.phase === 'play') || (swapping && view.mySwapOffer === null)) && (
+                <button
+                  className="ghost hintbtn"
+                  title={t('hintTitle')}
+                  onClick={() => {
+                    const h = hintFor(view, lang, names);
+                    setHint(h ?? 'none');
+                    if (h && h.select.length) {
+                      setStaged([]);
+                      setSelected(h.select);
+                    }
+                  }}
+                >
+                  💡 {t('hint')}
+                </button>
+              )}
               {myTurn && view.canUndo && (
                 <button
                   onClick={() => {
@@ -1022,6 +1069,8 @@ export function Table(props: TableProps) {
             onNext={props.onNextRound}
             onClose={() => setResultHidden(resultKey)}
             onMenu={props.onMenu}
+            onRematch={props.onRematch}
+            rematch={props.rematch}
             waitingFor={props.waitingFor}
             ratings={props.ratings ?? null}
             deadline={props.deadline ?? null}
@@ -1320,6 +1369,8 @@ function Scores(props: {
   onNext: () => void;
   onClose: () => void;
   onMenu?: () => void;
+  onRematch?: (want: boolean) => void;
+  rematch?: RematchState;
   waitingFor?: string[];
   ratings: RatingChange[] | null;
   deadline: number | null;
@@ -1379,11 +1430,30 @@ function Scores(props: {
             {game.round === 6 || game.settings.onlyRound ? t('finalResults') : t('nextRound')}
           </button>
         )}
+        {over && props.onRematch && !props.rematch?.blocked && (
+          props.rematch?.asked ? (
+            <span className="rematchwait">
+              <strong>{t('rematchAsked')}</strong>
+              {props.rematch.waiting.length > 0 && <span className="muted"> · {t('rematchWaiting', { names: props.rematch.waiting.join(', ') })}</span>}
+              <button className="ghost" onClick={() => props.onRematch?.(false)}>
+                {t('rematchCancel')}
+              </button>
+            </span>
+          ) : (
+            <button className="primary big" onClick={() => props.onRematch?.(true)}>
+              🔁 {t('rematch')}
+            </button>
+          )
+        )}
         {over && props.onMenu && (
-          <button className="primary big" onClick={props.onMenu}>
+          <button className={props.onRematch ? 'outline big' : 'primary big'} onClick={props.onMenu}>
             {t('mainMenu')}
           </button>
         )}
+        {over && props.rematch && !props.rematch.asked && props.rematch.others.length > 0 && !props.rematch.blocked && (
+          <span className="hint">{t('rematchOffer', { names: props.rematch.others.join(', ') })}</span>
+        )}
+        {over && props.rematch?.blocked && <span className="muted small">{t('rematchRanked')}</span>}
         <button className="ghost" onClick={props.onClose}>
           {t('viewTable')}
         </button>

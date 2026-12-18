@@ -87,7 +87,7 @@ export function useFlip(root: RefObject<HTMLElement | null>, resetKey: unknown):
     const ghost = new Map<string, Point>();
     for (const g of el.querySelectorAll<HTMLElement>('.dragghost [data-tile]')) ghost.set(g.dataset.tile!, pagePos(g));
     for (const t of el.querySelectorAll<HTMLElement>('[data-tile]')) {
-      if (t.closest('.dragghost, .modal, .toast')) continue;
+      if (t.closest('.dragghost, .modal, .toast, .hintbar')) continue;
       const id = t.dataset.tile!;
       // A glide still running would distort the measurement: note where the tile shows now,
       // stop the glide, measure its true place, and resume the glide if that place is unchanged.

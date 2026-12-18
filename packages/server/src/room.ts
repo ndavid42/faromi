@@ -11,6 +11,7 @@ import {
   type RatingChange,
   type ServerMsg,
   type Settings,
+  REACTIONS,
   applyAction,
   createGame,
   describeMove,
@@ -49,6 +50,8 @@ export interface SavedRoom {
   autoTurns?: number[];
   ratings?: RatingChange[] | null;
   recorded?: boolean;
+  rematch?: number[];
+  match?: number;
 }
 
 export interface RoomOptions {
@@ -93,6 +96,11 @@ export class Room {
   autoTurns: number[];
   ratings: RatingChange[] | null = null;
   recorded = false;
+  /** After the match: seats that asked for a rematch. */
+  rematch = new Set<number>();
+  /** Matches played at this table, counting from 1. */
+  match = 1;
+  private lastReaction: number[];
   private botTimer: ReturnType<typeof setTimeout> | null = null;
   private botSteps = { key: '', n: 0 };
   private clock: ReturnType<typeof setTimeout> | null = null;
@@ -113,6 +121,7 @@ export class Room {
     this.conns = seats.map(() => null);
     this.autoTurns = seats.map(() => 0);
     this.awaySince = seats.map(() => null);
+    this.lastReaction = seats.map(() => 0);
   }
 
   static restore(saved: SavedRoom, opts: RoomOptions): Room {
@@ -126,6 +135,8 @@ export class Room {
     room.autoTurns = saved.autoTurns ?? saved.seats.map(() => 0);
     room.ratings = saved.ratings ?? null;
     room.recorded = !!saved.recorded;
+    room.rematch = new Set(saved.rematch ?? []);
+    room.match = saved.match ?? 1;
     // After a restart nobody is connected yet: everyone gets the grace period from now.
     room.awaySince = saved.seats.map(() => Date.now());
     room.pump();
@@ -147,6 +158,8 @@ export class Room {
       autoTurns: this.autoTurns,
       ratings: this.ratings,
       recorded: this.recorded,
+      rematch: [...this.rematch],
+      match: this.match,
     };
   }
 
@@ -167,6 +180,8 @@ export class Room {
       ranked: this.ranked,
       turnSeconds: this.turnSeconds,
       ratings: this.ratings,
+      rematch: [...this.rematch],
+      match: this.match,
       seats: this.seats.map((s, i) => ({
         kind: s.kind,
         name: s.name,
@@ -221,9 +236,73 @@ export class Room {
     this.conns[seat] = null;
     this.awaySince[seat] = Date.now();
     if (!this.started && seat !== this.host) this.seats[seat] = { kind: 'open', name: '' };
+    this.rematch.delete(seat);
     this.changed();
     this.broadcastLobby();
     this.schedule();
+    this.tryRematch();
+  }
+
+  /** After the match: a player asks for a rematch, or takes it back. */
+  wantRematch(seat: number, want: boolean): string | null {
+    if (this.game?.phase !== 'matchOver') return 'The match is not over yet.';
+    if (want) this.rematch.add(seat);
+    else this.rematch.delete(seat);
+    this.changed();
+    this.broadcastLobby();
+    this.tryRematch();
+    return null;
+  }
+
+  /**
+   * Starts the rematch once every player still at the table asked for it. At a private table,
+   * the seat of a player who left goes to a bot; a ranked rematch needs every player again.
+   */
+  private tryRematch(): void {
+    if (this.game?.phase !== 'matchOver' || this.rematch.size === 0) return;
+    const humans = this.seats.map((s, i) => (s.kind === 'human' ? i : -1)).filter((i) => i >= 0);
+    const missing = humans.filter((i) => !this.rematch.has(i));
+    if (missing.some((i) => this.ranked || this.conns[i])) return;
+    for (const i of missing) {
+      // Gone: a bot takes the seat, and the old seat link stops working.
+      this.seats[i] = { kind: 'bot', name: AUTOPILOT.name, bot: AUTOPILOT.id };
+    }
+    if (!this.seats.some((s) => s.kind === 'human')) return;
+    if (this.host < 0 || this.seats[this.host]!.kind !== 'human') this.host = this.seats.findIndex((s) => s.kind === 'human');
+    this.game = createGame({ playerCount: this.seats.length, settings: this.settings, seed: randomBytes(4).readUInt32LE() >>> 1 });
+    this.match++;
+    this.rematch.clear();
+    this.readyNext.clear();
+    this.recorded = false;
+    this.ratings = null;
+    this.autoTurns = this.seats.map(() => 0);
+    this.changed();
+    this.broadcastLobby();
+    this.broadcastViews();
+    this.pump();
+    this.schedule();
+  }
+
+  /** A quick reaction, at most one every 1.5 seconds per seat. Returns false when it was dropped. */
+  react(seat: number, emoji: string, now = Date.now()): boolean {
+    if (!this.game || !(REACTIONS as readonly string[]).includes(emoji)) return false;
+    if (now - (this.lastReaction[seat] ?? 0) < 1500) return false;
+    this.lastReaction[seat] = now;
+    for (const c of this.conns) c?.send({ t: 'reaction', seat, emoji });
+    return true;
+  }
+
+  /** Bots now and then react when a round ends: the winner looks cool, the others clap or wince. */
+  private botsReact(): void {
+    const g = this.game;
+    const last = g?.roundResults[g.roundResults.length - 1];
+    if (!g || !last) return;
+    this.seats.forEach((s, i) => {
+      if (s.kind !== 'bot' || Math.random() > 0.45) return;
+      const emoji = last.winner === i ? '😎' : last.winner !== null && this.seats[last.winner]!.kind === 'human' ? '👏' : '😅';
+      const t = setTimeout(() => this.react(i, emoji), 600 + Math.random() * 1800);
+      t.unref?.();
+    });
   }
 
   setSeat(by: number, index: number, bot: string | null): string | null {
@@ -422,6 +501,7 @@ export class Room {
       if (step.ok) g = step.state;
     }
     this.broadcastLog(entries);
+    if (before.phase === 'play' && this.game && this.game.phase !== 'play') this.botsReact();
     this.finishIfOver();
     this.changed();
     this.schedule();

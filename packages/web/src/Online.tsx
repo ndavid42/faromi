@@ -6,6 +6,7 @@ import { type Key, type Lang, tr, translateError } from './i18n';
 import { SettingsEditor } from './SettingsForm';
 import type { AccountState } from './Account';
 import { Table } from './Table';
+import type { Reaction } from './Social';
 
 const STORE = 'faromi-online-v1';
 const NAME_STORE = 'faromi-name-v1';
@@ -142,6 +143,9 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
   const [waitingNext, setWaitingNext] = useState<number[]>([]);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const reactionId = useRef(1);
+  const matchNo = useRef<number | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<'connecting' | 'open' | 'lost'>('connecting');
   /** The server now serves a newer page than this one. */
@@ -176,8 +180,17 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
             setError(null);
             break;
           case 'lobby':
+            // A rematch began: the old match's log goes.
+            if (matchNo.current !== undefined && m.lobby.match !== matchNo.current) setLog([]);
+            matchNo.current = m.lobby.match;
             setLobby(m.lobby);
             break;
+          case 'reaction': {
+            const r = { id: reactionId.current++, seat: m.seat, emoji: m.emoji };
+            setReactions((cur) => [...cur.filter((x) => x.seat !== m.seat), r]);
+            setTimeout(() => setReactions((cur) => cur.filter((x) => x.id !== r.id)), 3200);
+            break;
+          }
           case 'view':
             setView(m.view);
             setWaitingNext(m.waitingNext);
@@ -349,6 +362,20 @@ export function OnlineSession(props: { lang: Lang; start: OnlineStart; token: st
         deadline={deadline}
         ratings={lobby.ratings ?? null}
         ranked={lobby.ranked}
+        onRematch={(want) => send({ t: 'rematch', want })}
+        rematch={(() => {
+          const asked = lobby.rematch ?? [];
+          const humans = lobby.seats.map((s, i) => (s.kind === 'human' ? i : -1)).filter((i) => i >= 0);
+          return {
+            asked: asked.includes(seat),
+            others: asked.filter((i) => i !== seat).map((i) => names[i]!),
+            // Players who left don't hold up a private rematch: a bot takes their seat.
+            waiting: humans.filter((i) => !asked.includes(i) && (lobby.ranked || lobby.seats[i]!.connected)).map((i) => names[i]!),
+            blocked: lobby.ranked && humans.some((i) => !lobby.seats[i]!.connected),
+          };
+        })()}
+        reactions={reactions}
+        onReact={(emoji) => send({ t: 'react', emoji })}
       />
       {view.phase === 'matchOver' && (
         <p>

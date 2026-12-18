@@ -34,7 +34,14 @@ export interface LobbyInfo {
   turnSeconds: number | null;
   /** Set when a ranked match has ended and been rated. */
   ratings?: RatingChange[] | null;
+  /** After the match: seats that asked for a rematch. */
+  rematch?: number[];
+  /** Counts the matches played at this table (a rematch adds one). */
+  match?: number;
 }
+
+/** The quick reactions players can send during an online match. */
+export const REACTIONS = ['👍', '👏', '😂', '😮', '😅', '😬', '🔥', '😎'] as const;
 
 export type ClientMsg =
   /** Signs this connection in with an account session (send before create/join/resume). */
@@ -49,6 +56,10 @@ export type ClientMsg =
   | { t: 'act'; id: number; action: Action }
   /** Ready for the next round (it starts when every human is ready). */
   | { t: 'next' }
+  /** After the match: ask for (or take back) a rematch at the same table. */
+  | { t: 'rematch'; want: boolean }
+  /** A quick reaction from REACTIONS, shown to everyone at the table. */
+  | { t: 'react'; emoji: string }
   | { t: 'leave' };
 
 export type ServerMsg =
@@ -59,6 +70,7 @@ export type ServerMsg =
   | { t: 'view'; view: PlayerView; waitingNext: number[]; msLeft: number | null }
   | { t: 'log'; entry: LogEntry }
   | { t: 'result'; id: number; error: string | null }
+  | { t: 'reaction'; seat: number; emoji: string }
   /** English message; the browser translates the known ones. */
   | { t: 'error'; message: string; fatal?: boolean };
 

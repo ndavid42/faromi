@@ -159,7 +159,9 @@ export class GameServer {
     if (asset && req.method === 'GET' && this.opts.pagePath) {
       const file = join(dirname(this.opts.pagePath), url.pathname === '/favicon.ico' ? 'favicon-32.png' : url.pathname.slice(1));
       if (existsSync(file)) {
-        res.writeHead(200, { 'content-type': asset, 'cache-control': 'public, max-age=86400' });
+        // The service worker must be checked for updates on every visit.
+        const cache = url.pathname === '/sw.js' ? 'no-cache' : 'public, max-age=86400';
+        res.writeHead(200, { 'content-type': asset, 'cache-control': cache });
         res.end(readFileSync(file));
         return;
       }
@@ -284,6 +286,14 @@ export class GameServer {
           const err = room.next(seat);
           return err ? fail(err) : undefined;
         }
+        case 'rematch': {
+          const err = room.wantRematch(seat, !!msg.want);
+          return err ? fail(err) : undefined;
+        }
+        case 'react': {
+          room.react(seat, String(msg.emoji ?? ''));
+          return;
+        }
         default:
           return fail('Bad message.');
       }
@@ -344,6 +354,7 @@ const STATIC_FILES: Record<string, string> = {
   '/site.webmanifest': 'application/manifest+json',
   '/robots.txt': 'text/plain; charset=utf-8',
   '/sitemap.xml': 'application/xml; charset=utf-8',
+  '/sw.js': 'text/javascript; charset=utf-8',
 };
 
 function sanitizeSettings(s: Partial<Settings> | undefined): Settings {
