@@ -60,6 +60,8 @@ interface DragState {
   x: number;
   y: number;
   target: string | null;
+  /** Where the pointer holds the grabbed tile, so the group keeps its place under the pointer. */
+  grab: { index: number; dx: number; dy: number; w: number; h: number };
 }
 
 const COLOR_ORDER = ['red', 'blue', 'yellow', 'green', 'black'];
@@ -144,6 +146,7 @@ export function Table(props: TableProps) {
   const [jokersLow, setJokersLow] = useState(false);
   /** Where the last drag was let go, while its drop is handled. */
   const lastPoint = useRef<{ x: number; y: number } | null>(null);
+  const grabIndex = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [askEnd, setAskEnd] = useState(false);
   const { look, setLook } = useLook();
@@ -370,7 +373,12 @@ export function Table(props: TableProps) {
     const tiles = ids.map(tileById).filter((x): x is Tile => !!x);
     const [kind, a, b] = target.split(':');
     const meld = view.melds.find((m) => m.id === Number(a));
-    if (kind === 'slot') return setSlots(placeTiles(rackCellsRef.current, ids, Number(a)));
+    if (kind === 'slot') {
+      // The grabbed tile lands on the place under the pointer; the others keep their order around it.
+      const at = Math.max(0, Number(a) - grabIndex.current);
+      grabIndex.current = 0;
+      return setSlots(placeTiles(rackCellsRef.current, ids, at));
+    }
     if (kind === 'discard') void discard(tiles);
     else if (kind === 'table') makeMeld(tiles);
     else if (kind === 'joker' && meld) void swapJoker(meld, Number(b), tiles);
@@ -408,7 +416,23 @@ export function Table(props: TableProps) {
 
   function startPress(id: number, e: { button: number; clientX: number; clientY: number }, fromDs?: number) {
     if (e.button !== 0) return;
-    const ids = fromDs !== undefined ? [id] : selected.includes(id) ? selected.filter((x) => pool.some((p) => p.id === x)) : [id];
+    const order = (x: number) => {
+      const i = rackCellsRef.current.findIndex((c) => c?.id === x);
+      return i < 0 ? 999 : i;
+    };
+    // A group goes in rack order, held at the tile that was grabbed (Dave, 2026-12-18).
+    const ids =
+      fromDs !== undefined
+        ? [id]
+        : selected.includes(id)
+          ? selected.filter((x) => pool.some((p) => p.id === x)).sort((a, b) => order(a) - order(b))
+          : [id];
+    const el = fromDs === undefined ? document.querySelector(`.mine [data-tile="${id}"]`) : null;
+    const r = el?.getBoundingClientRect();
+    const grab = r
+      ? { index: ids.indexOf(id), dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width, h: r.height }
+      : { index: 0, dx: 24, dy: 32, w: 48, h: 64 };
+    grabIndex.current = grab.index;
     press.current = { id, x: e.clientX, y: e.clientY, ids: null };
     const targetAt = (x: number, y: number) => {
       const hit = document.elementFromPoint(x, y);
@@ -425,7 +449,7 @@ export function Table(props: TableProps) {
       const dy = last.y < edge ? -(edge - last.y) / 3 : last.y > innerHeight - edge ? (last.y - innerHeight + edge) / 3 : 0;
       if (!dy) return;
       scrollBy(0, dy);
-      setDrag({ ids, fromDs, x: last.x, y: last.y, target: targetAt(last.x, last.y) });
+      setDrag({ ids, fromDs, x: last.x, y: last.y, target: targetAt(last.x, last.y), grab });
     }, 30);
     const move = (ev: PointerEvent) => {
       const p = press.current;
@@ -436,7 +460,7 @@ export function Table(props: TableProps) {
         p.ids = ids;
       }
       ev.preventDefault();
-      setDrag({ ids, fromDs, x: ev.clientX, y: ev.clientY, target: targetAt(ev.clientX, ev.clientY) });
+      setDrag({ ids, fromDs, x: ev.clientX, y: ev.clientY, target: targetAt(ev.clientX, ev.clientY), grab });
     };
     const up = (ev: PointerEvent) => {
       clearInterval(scroller);
@@ -1019,7 +1043,18 @@ export function Table(props: TableProps) {
         />
       )}
       {drag && (
-        <div className="dragghost" style={{ left: drag.x, top: drag.y }}>
+        <div
+          className="dragghost"
+          style={
+            {
+              left: drag.x - drag.grab.dx - drag.grab.index * (drag.grab.w + 5),
+              top: drag.y - drag.grab.dy,
+              '--gw': `${drag.grab.w}px`,
+              '--gh': `${drag.grab.h}px`,
+              transformOrigin: `${drag.grab.dx + drag.grab.index * (drag.grab.w + 5)}px ${drag.grab.dy}px`,
+            } as React.CSSProperties
+          }
+        >
           {drag.ids.map(tileById).filter((x): x is Tile => !!x).map((x) => (
             <TileView key={x.id} tile={x} />
           ))}
