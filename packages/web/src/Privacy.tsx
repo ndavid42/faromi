@@ -6,7 +6,7 @@ import { LangFlags } from './Slots';
  * What Farömi stores and why (Dave, 2026-12-18). Written to match what the code really does:
  * update it when storage changes (look.ts, Online.tsx, server db.ts, errors.ts).
  */
-const CONTACT = 'https://github.com/ndavid42/faromi/issues';
+const CONTACT = 'contact@ndavid.eu';
 
 export function PrivacyPage(props: { lang: Lang; onClose: () => void; setLang: (l: Lang) => void }) {
   const hu = props.lang === 'hu';
@@ -73,10 +73,8 @@ export function PrivacyPage(props: { lang: Lang; onClose: () => void; setLang: (
 
         <h2>{L('A jogaid', 'Your rights')}</h2>
         <p>
-          {L('Kérheted, hogy megmutassuk, kijavítsuk vagy töröljük a fiókod adatait. Írj itt: ', 'You can ask to see, correct or delete your account data. Write here: ')}
-          <a href={CONTACT} target="_blank" rel="noreferrer">
-            {CONTACT.replace('https://', '')}
-          </a>
+          {L('Kérheted, hogy megmutassuk, kijavítsuk vagy töröljük a fiókod adatait. Írj erre a címre: ', 'You can ask to see, correct or delete your account data. Write to ')}
+          <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
           {L('. Törléskor a fiókod és a belépéseid megszűnnek, a régi partik eredményeiben a neved marad, de már nem kapcsolódik hozzád.', '. Deleting removes your account and sign-ins; past match results keep your name but are no longer linked to you.')}
         </p>
         <p className="muted small">{L('Utoljára frissítve: 2026. december 18.', 'Last updated: 18 December 2026.')}</p>
