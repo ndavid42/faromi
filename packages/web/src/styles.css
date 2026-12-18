@@ -388,7 +388,7 @@ td.minus { color: #ffb0a8; font-weight: 700; }
 .staged3d { justify-content: center; align-items: center; margin-bottom: 8px; }
 button.viewtoggle { font-weight: 800; min-width: 48px; }
 @media (max-width: 760px) {
-  .scene3d { height: min(62vh, 104vw); min-height: 320px; }
+  .scene3d { height: min(66vh, 116vw); min-height: 320px; }
 }
 /* Header buttons: new game, 2D/3D, flags, then the stuck-round button. */
 .tb-buttons .viewtoggle { order: 1; }
@@ -634,3 +634,8 @@ button.flag.langtoggle:hover { border-color: var(--accent); }
 .meld.staged .flipjoker::after { content: '⇄'; position: absolute; top: -9px; right: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); color: #241a05; font-size: 11px; font-weight: 800; line-height: 16px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
 /* Selecting a rack tile: a quick lift (the FLIP glide ignores it). */
 .rack .tile { transition: transform 0.12s ease-out, box-shadow 0.12s ease-out; }
+/* Phones, 3D: the turn banner sits beside the scores, above the table. */
+@media (max-width: 760px) {
+  .topbar.ingame .slot-scores:has(.headbanner) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .headbanner .turnbanner { margin: 0; padding: 6px 14px; }
+}

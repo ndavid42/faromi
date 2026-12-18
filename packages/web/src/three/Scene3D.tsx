@@ -269,7 +269,10 @@ const RACK_POS: Record<Side, [number, number]> = { bottom: [0, 36], top: [0, -30
 
 /** A rack seen from the table: plank leaning away from its owner, two triangular feet, a ledge. */
 function Rack(props: { side: Side; kind: RackKind; label: THREE.Texture; onTurn: boolean; tall: boolean }) {
-  const [x, z] = RACK_POS[props.side];
+  const [x0, z0] = RACK_POS[props.side];
+  // Compact phone table: the side racks just peek in at the edges.
+  const x = props.tall && x0 !== 0 ? Math.sign(x0) * 31 : x0;
+  const z = props.tall && props.side === 'top' ? -37 : z0;
   const len = props.side === 'left' || props.side === 'right' ? 38 : 44;
   const wood = props.kind === 'pine' || props.kind === 'walnut';
   const plank = cached(`plank${props.kind}`, () => new THREE.MeshStandardMaterial({ map: rackTexture(props.kind), roughness: wood ? 0.75 : 0.5 }));
@@ -323,7 +326,7 @@ function Rack(props: { side: Side; kind: RackKind; label: THREE.Texture; onTurn:
     </group>
     {sideOffScreen && (
       // Tall phone screens cut off the side racks: the name goes in the free corner above the melds.
-      <sprite position={[props.side === 'left' ? -28 : 28, 3, -31]} scale={[13, 3.25, 1]}>
+      <sprite position={[props.side === 'left' ? -25 : 25, 3, -33.5]} scale={[11, 2.75, 1]}>
         <spriteMaterial map={props.label} transparent depthWrite={false} toneMapped={false} />
       </sprite>
     )}
@@ -365,12 +368,20 @@ interface Placed {
  * the whole depth of the table (past the top and bottom zones, which stay within |x| <= 20).
  */
 const TALL_SIDE: Partial<Record<Side, Partial<Zone>>> = {
-  left: { origin: [-21, -27], length: 54 },
-  right: { origin: [21, 27], length: 54 },
+  // Compact phone table (Dave, 2026-12-18): everything closer to the centre, so the camera can
+  // come closer and the tiles show bigger. Top/bottom |x| <= 14.5, sides |x| >= 16.
+  bottom: { origin: [-14.5, 10.5], length: 29 },
+  top: { origin: [-14.5, -10.5], length: 29 },
+  left: { origin: [-16, -27], length: 54 },
+  right: { origin: [16, 27], length: 54 },
 };
 
+function zoneOf(side: Side, tall: boolean): Zone {
+  return tall && TALL_SIDE[side] ? { ...ZONES[side], ...TALL_SIDE[side] } : ZONES[side];
+}
+
 function layoutMelds(melds: Meld[], side: Side, tall = false): Placed[] {
-  const zone = tall && TALL_SIDE[side] ? { ...ZONES[side], ...TALL_SIDE[side] } : ZONES[side];
+  const zone = zoneOf(side, tall);
   const out: Placed[] = [];
   let a = 0;
   let row = 0;
@@ -532,20 +543,31 @@ function StagedGroup(props: { placed: Placed; material: Material; spawn: [number
 const TALON_Z = 0.5;
 
 /** The adulap lies right beside the talon, level with its middle. */
-function adulapPos(talonCount: number): { x: number; z: number } {
-  const stacks = Math.max(1, Math.ceil(talonCount / 7));
-  const rows = Math.ceil(stacks / 8);
-  const width = Math.min(stacks, 8) * (TW + 0.25);
-  return { x: width / 2 + TW / 2 + 1.2, z: TALON_Z + ((rows - 1) * (TD + 0.5)) / 2 };
+/** Stacks per talon row: 8 on wide screens, two rows on the compact phone table. */
+function talonPerRow(stacks: number, tall: boolean): number {
+  return tall ? 4 : 8;
+}
+/** Depth of the first talon row; on the compact table the rows are centred on the middle. */
+function talonZ(tall: boolean, rows: number): number {
+  return tall ? -((rows - 1) * (TD + 0.5)) / 2 : TALON_Z;
 }
 
-function Talon(props: { count: number; material: Material; can: boolean; onClick: () => void }) {
+function adulapPos(talonCount: number, tall = false): { x: number; z: number } {
+  const stacks = Math.max(1, Math.ceil(talonCount / 7));
+  const perRow = talonPerRow(stacks, tall);
+  const rows = Math.ceil(stacks / perRow);
+  const width = Math.min(stacks, perRow) * (TW + 0.25);
+  return { x: width / 2 + TW / 2 + 1.2, z: talonZ(tall, rows) + ((rows - 1) * (TD + 0.5)) / 2 };
+}
+
+function Talon(props: { count: number; material: Material; can: boolean; onClick: () => void; tall?: boolean }) {
   const [hover, events] = useHover();
   const h = thickness(props.material) + 0.02;
   const stacks: number[] = [];
   for (let left = props.count; left > 0; left -= 7) stacks.push(Math.min(7, left));
-  const perRow = 8;
+  const perRow = talonPerRow(stacks.length, !!props.tall);
   const rows = Math.ceil(stacks.length / perRow);
+  const tz = talonZ(!!props.tall, rows);
   const width = Math.min(stacks.length, perRow) * (TW + 0.25);
   return (
     <group
@@ -560,10 +582,10 @@ function Talon(props: { count: number; material: Material; can: boolean; onClick
           : undefined
       }
     >
-      <Halo w={width + 1.5} d={rows * (TD + 0.5) + 1.5} position={[0, 0.02, TALON_Z + ((rows - 1) * (TD + 0.5)) / 2]} glow={props.can ? (hover ? 'ok' : 'can') : ''} />
+      <Halo w={width + 1.5} d={rows * (TD + 0.5) + 1.5} position={[0, 0.02, tz + ((rows - 1) * (TD + 0.5)) / 2]} glow={props.can ? (hover ? 'ok' : 'can') : ''} />
       {stacks.map((n, i) => {
         const x = (i % perRow) * (TW + 0.25) - width / 2 + TW / 2 + 0.12;
-        const z = TALON_Z + Math.floor(i / perRow) * (TD + 0.5);
+        const z = tz + Math.floor(i / perRow) * (TD + 0.5);
         return Array.from({ length: n }, (_, j) => <TileMesh key={`${i}-${j}`} material={props.material} faceDown position={[x, j * h, z]} />);
       })}
     </group>
@@ -578,6 +600,7 @@ const CORNER_POS: Record<Corner, [number, number, number]> = {
 };
 
 function DiscardStack(props: {
+  tall?: boolean;
   id: string;
   corner: Corner;
   top: Tile | null;
@@ -591,7 +614,10 @@ function DiscardStack(props: {
   spawn?: [number, number, number];
 }) {
   const [hover, events] = useHover();
-  const [x, z, rot] = CORNER_POS[props.corner];
+  const [cx, cz, rot] = CORNER_POS[props.corner];
+  // Compact phone table: the discard stacks sit closer to the talon.
+  const x = props.tall ? Math.sign(cx) * 12.5 : cx;
+  const z = props.tall ? Math.sign(cz) * 7 : cz;
   // Only a discard (the stack grew) flies in; a tile uncovered by a take stays put.
   const lastCount = useRef(props.count);
   const grew = props.count > lastCount.current;
@@ -674,9 +700,10 @@ function CameraRig(props: { onTall: (tall: boolean) => void }) {
     // The table is about 110 wide and 90 deep: move back on narrow screens.
     // Wide screens: look across the table from the seat. Tall phone screens: more from above, so the
     // melds stay readable and the far ends of the side racks may fall off the edges.
-    // On tall screens the side players' melds (out to |x| = 34) must still fit across.
+    // On tall screens (the compact table) the side players' melds reach |x| = 26 and the side racks
+    // peek in at the edges.
     const halfFov = ((36 / 2) * Math.PI) / 180;
-    const dist = aspect >= 1.2 ? 72 * Math.max(1, 1.75 / aspect) : Math.max(66 * Math.max(1, 1.4 / aspect), 41 / (Math.tan(halfFov) * aspect));
+    const dist = aspect >= 1.2 ? 72 * Math.max(1, 1.75 / aspect) : Math.max(50 * Math.max(1, 1.4 / aspect), 30 / (Math.tan(halfFov) * aspect));
     const elev = ((aspect >= 1.2 ? 56 : 72) * Math.PI) / 180;
     const target = new THREE.Vector3(0, 0, aspect >= 1.2 ? 1.5 : 0);
     camera.position.set(0, target.y + dist * Math.sin(elev), target.z + dist * Math.cos(elev));
@@ -749,8 +776,8 @@ export function Scene3D(props: Scene3DProps) {
   const seats = Array.from({ length: n }, (_, s) => s);
   const table = useMemo(() => tableTexture(props.cloth), [props.cloth]);
   const ownSide = props.sideOf(view.seat);
-  const ownZone = ZONES[ownSide];
   const [tall, setTall] = useState(false);
+  const ownZone = zoneOf(ownSide, tall);
   if (flightsRound !== view.round) {
     flights.clear();
     flightsReady = false;
@@ -847,6 +874,7 @@ export function Scene3D(props: Scene3DProps) {
             <DiscardStack
               id={`ds:${s}`}
               corner={props.cornerOf(s)}
+              tall={tall}
               top={view.discards[s]!.top}
               count={view.discards[s]!.count}
               material={material}
@@ -859,8 +887,8 @@ export function Scene3D(props: Scene3DProps) {
           </group>
         );
       })}
-      <Talon count={view.talonCount} material={material} can={props.canMainDraw} onClick={props.onTalon} />
-      <Adulap tile={view.faceUp} material={material} can={props.canTakeAdulap} onClick={props.onAdulap} {...adulapPos(view.talonCount)} />
+      <Talon count={view.talonCount} material={material} can={props.canMainDraw} onClick={props.onTalon} tall={tall} />
+      <Adulap tile={view.faceUp} material={material} can={props.canTakeAdulap} onClick={props.onAdulap} {...adulapPos(view.talonCount, tall)} />
     </Canvas>
   );
 }

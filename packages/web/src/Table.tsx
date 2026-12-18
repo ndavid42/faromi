@@ -808,7 +808,14 @@ export function Table(props: TableProps) {
             }
             pickRef={pick3d}
           />
-          <div className={`overlay ${swapping ? 'center' : ''}`}>{bannerEl}</div>
+          {rackCols === 8 && !swapping ? (
+            // Phones: the turn banner goes above the table, beside the scores (Dave, 2026-12-18).
+            <Slot to="scores">
+              <div className="headbanner">{bannerEl}</div>
+            </Slot>
+          ) : (
+            <div className={`overlay ${swapping ? 'center' : ''}`}>{bannerEl}</div>
+          )}
         </section>
       ) : (
       <section className={`felt n${n}`}>
