@@ -166,7 +166,7 @@ export function faceTexture(material: Material, design: TileDesign, tile: Tile, 
   } else {
     ink = PLASTIC_INK[tile.color];
   }
-  if (tile.joker) smiley(ctx, W / 2, H * 0.4, 62, ink, 12);
+  if (tile.joker) smiley(ctx, W / 2, H * 0.4, 93, ink, 15);
   else {
     ctx.fillStyle = ink;
     ctx.font = font(numPx);
@@ -179,7 +179,7 @@ export function faceTexture(material: Material, design: TileDesign, tile: Tile, 
   if (style.shapes && !tile.joker) shape(ctx, SHAPE[tile.color], W / 2, H * 0.79, 21);
   else {
     ctx.beginPath();
-    ctx.arc(W / 2, H * 0.78, 13, 0, Math.PI * 2);
+    ctx.arc(W / 2, H * 0.78, 17, 0, Math.PI * 2);
     ctx.fill();
   }
   if (standsFor) {

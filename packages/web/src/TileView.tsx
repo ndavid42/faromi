@@ -1,4 +1,5 @@
 import type { Color, Tile } from '@faromi/engine';
+import { grainClass } from './woodGrain';
 
 /** One tile: a number with a dot under it, like Dave's wooden set; jokers show a smiley. */
 export function TileView(props: {
@@ -18,7 +19,7 @@ export function TileView(props: {
   className?: string;
 }) {
   const { tile } = props;
-  const cls = ['tile', `c-${tile.color}`, props.small ? 'small' : '', props.selected ? 'selected' : '', props.fresh ? 'fresh' : '', props.onClick ? 'clickable' : '', props.onPointerDown ? 'draggable' : '', props.className ?? '']
+  const cls = ['tile', `c-${tile.color}`, grainClass(tile.id), props.small ? 'small' : '', props.selected ? 'selected' : '', props.fresh ? 'fresh' : '', props.onClick ? 'clickable' : '', props.onPointerDown ? 'draggable' : '', props.className ?? '']
     .filter(Boolean)
     .join(' ');
   return (
@@ -32,6 +33,7 @@ export function TileView(props: {
       disabled={!props.onClick && !props.drop}
       aria-pressed={props.selected}
     >
+      <span className="tedge" aria-hidden="true" />
       {tile.joker ? (
         <>
           <span className="smiley">☺</span>

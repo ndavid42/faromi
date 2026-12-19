@@ -915,3 +915,43 @@ html:has(.modal), body:has(.modal) { overflow: hidden; }
   .lookrow .tile { width: 32px; height: 43px; font-size: 0.95rem; }
   .lookprev .lookrow .tile { width: 32px; height: 43px; }
 }
+
+/* Wooden tiles and the stepped rack, after Dave's photos of his set (2026-12-19). The grain
+   patterns (--g face, --gt top edge, --rackgrain) come from woodGrain.ts. */
+.material-wood .tile { background: var(--g, none) 0 0 / 100% 100%, linear-gradient(135deg, #ddb67c, #cfa264); }
+.design-painted .tile::before { inset: 6.8% 9%; box-shadow: none; }
+.tile .dot { width: 8px; height: 8px; }
+.tile.small .dot { width: 5px; height: 5px; }
+.tile .smiley { font-size: 2.85rem; }
+.tile.small .smiley { font-size: 1.7rem; }
+.rack .tile .smiley { font-size: calc(var(--tw) * 0.93); }
+.dragghost .tile .smiley { font-size: calc(var(--gw) * 0.93); }
+.tile > .tedge { display: none; }
+/* The rack: a back plank, a step under every row (the next board's top edge), a thin lip at the front. */
+.rack {
+  --gy: 12px; --edge: calc(var(--tw) * 0.125);
+  --hi: #a87a52; --lipf: #3e2614;
+  padding-bottom: calc(var(--pad) + 7px);
+  background:
+    linear-gradient(var(--hi) 0 3px, var(--lipf) 3px) 0 100% / 100% 9px no-repeat,
+    repeating-linear-gradient(to bottom, transparent 0 var(--th), var(--hi) var(--th) calc(var(--th) + 4px), transparent calc(var(--th) + 4px) calc(var(--th) + var(--gy))) 0 var(--pad) / 100% 100%,
+    var(--rackgrain, none) 0 0 / 100% calc(var(--th) + var(--gy)) repeat-y,
+    repeating-linear-gradient(to bottom, var(--r1) 0, var(--r2) calc(var(--th) + var(--gy))) 0 calc(var(--pad) - var(--gy) + 4px) / 100% 100%;
+}
+.rack-pine .rack { --r1: #e0bd85; --r2: #cfa468; --hi: #f0d5a4; --lipf: #c0935a; }
+.rack-walnut .rack { --hi: #a87a52; --lipf: #4a2e18; }
+.rack-black .rack { --hi: #5a5f66; --lipf: #1b1d20; --rackgrain: none; }
+.rack-white .rack { --hi: #ffffff; --lipf: #c8c1b2; --rackgrain: none; }
+/* Tiles lean on it: their top edge (thickness) shows above the face, with a soft shadow behind. */
+.rack .tile { border-radius: 4px 4px 3px 3px; box-shadow: 0 -3px 8px rgba(0, 0, 0, 0.22), 1px 0 0 rgba(0, 0, 0, 0.08); }
+.rack .tile > .tedge {
+  display: block; position: absolute; left: 0; right: 0; top: calc(-1 * var(--edge)); height: var(--edge);
+  border-radius: 4px 4px 0 0; pointer-events: none; background: linear-gradient(#fffdf6, #e9e0c8);
+}
+.material-wood .rack .tile > .tedge { background: var(--gt, none) 0 0 / 100% 100%, linear-gradient(#e6c48e, #dab37a); }
+.material-wood .rack .tile .num { text-shadow: none; }
+.rack .tile.fresh { box-shadow: 0 0 0 3px #7fd3ff, 0 -3px 8px rgba(0, 0, 0, 0.3); }
+@media (max-width: 760px) { .rack { --gy: 9px; } }
+.rack .tile .dot { width: calc(var(--tw) * 0.167); height: calc(var(--tw) * 0.167); }
+.dragghost .tile .dot { width: calc(var(--gw) * 0.167); height: calc(var(--gw) * 0.167); }
+.shapes .rack .tile .dot, .shapes .dragghost .tile .dot { width: calc(var(--tw, var(--gw)) * 0.23); height: calc(var(--tw, var(--gw)) * 0.23); }
