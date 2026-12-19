@@ -271,6 +271,8 @@ const T = {
   playerCol: ['Játékos', 'Player'],
   signedInAs: ['Bejelentkezve: {name}', 'Signed in as {name}'],
   rematch: ['Visszavágó', 'Rematch'],
+  gameMenu: ['Menü', 'Menu'],
+  logTitle: ['Napló', 'Log'],
   rematchAsked: ['Visszavágót kértél', 'You asked for a rematch'],
   rematchCancel: ['Mégse', 'Cancel'],
   rematchWaiting: ['Várunk rájuk: {names}', 'Waiting for: {names}'],

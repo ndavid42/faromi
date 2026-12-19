@@ -610,38 +610,42 @@ export function Table(props: TableProps) {
   const dot = (s: number) =>
     props.connected && !props.isBot(s) ? <span className={`conn ${props.connected[s] ? 'on' : 'off'}`} title={props.connected[s] ? t('online') : t('offline')} /> : null;
 
+  const top = Math.max(...game.totals);
   const header = (
     <>
     <Slot to="info">
-    <div className="roundbar">
-      <strong>{t('round', { n: game.round })}</strong>
-      <span>{t('cycle', { n: game.turn.cycle })}</span>
+      <span className="gbchip">
+        {t('round', { n: game.round })} · {t('cycle', { n: game.turn.cycle })}
+      </span>
       {props.ranked && <span className="tag">{t('ranked')}</span>}
       {props.deadline && <Countdown deadline={props.deadline} lang={lang} />}
-    </div>
-    <div className="req">{requirement(lang, game.round)}</div>
-    </Slot>
-    <Slot to="log">
-    {props.log.length > 0 && (
-      <ul className="log">
-        {props.log.slice(0, 4).map((e, i) => (
-          <li key={i} className={i === 0 ? 'latest' : ''}>
-            {logLine(lang, names, e, look.fourth)}
-          </li>
-        ))}
-      </ul>
-    )}
+      <span className="gbchip req">{requirement(lang, game.round)}</span>
     </Slot>
     <Slot to="scores">
-    <div className="scorelist">
-      {names.map((n, i) => (
-        <span key={i} className={`score ${i === seat ? 'me' : ''} ${game.phase === 'play' && game.turn.seat === i ? 'onturn' : ''}`}>
+      {/* Score pills: the leader yellow, the player on turn framed (Dave chose design A, 2026-12-19). */}
+      {names.map((nm, i) => (
+        <span
+          key={i}
+          className={`scorepill ${i === seat ? 'me' : ''} ${game.totals[i] === top && top !== 0 ? 'lead' : ''} ${game.phase === 'play' && game.turn.seat === i ? 'onturn' : ''}`}
+        >
           {dot(i)}
           {icon(i)}
-          {n}: {game.totals[i]}
+          <span className="spname">{nm}</span>
+          <b>{game.totals[i]}</b>
         </span>
       ))}
-    </div>
+    </Slot>
+    <Slot to="menu">
+      {props.log.length > 0 && (
+        <div className="menulog">
+          <div className="menuhead">{t('logTitle')}</div>
+          <ul>
+            {props.log.slice(0, 8).map((e, i) => (
+              <li key={i}>{logLine(lang, names, e, look.fourth)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </Slot>
     </>
   );
@@ -743,6 +747,9 @@ export function Table(props: TableProps) {
             {props.isBot(game.turn.seat) && !myTurn && <div className="turnhint">{t('thinking', { name: names[game.turn.seat]! })}</div>}
             {myTurn && opening && <div className="turnhint">{t('openingHint')}</div>}
             {myTurn && !opening && game.turn.cycle === 1 && <div className="turnhint">{t('firstCycleHint')}</div>}
+            {/* Phones: the round's requirement sits here instead of the game bar. */}
+            {(myFirst === null || myFirst === undefined) && <div className="turnreq">{requirement(lang, game.round)}</div>}
+            {!myTurn && props.log[0] && <div className="lastmove">{logLine(lang, names, props.log[0], look.fourth)}</div>}
           </div>
   );
   // Melds ready to lay: only a yellow dashed outline and a yellow ✓ (Dave, 2026-12-17).
@@ -896,7 +903,7 @@ export function Table(props: TableProps) {
           </div>
           );
           // The opposite player sits in the page header, between the round info and the scores.
-          return sideOf(s) === 'top' ? <Slot key={s} to="top">{box}</Slot> : box;
+          return box;
         })}
         <div className="center">
           {Array.from({ length: n }, (_, s) => s).map((s) => {
@@ -1041,12 +1048,6 @@ export function Table(props: TableProps) {
               <span className="muted small">{t('dragHint')}</span>
               {agreed.length > 0 && !props.agreeAll && <span className="hint small">{t('agreedSoFar', { names: agreed.join(', ') })}</span>}
               <Slot to="actions">
-                <button className="ghost viewtoggle" title={t('viewToggle')} onClick={() => setMode(mode === '3d' ? '2d' : '3d')}>
-                  {mode === '3d' ? '2D' : '3D'}
-                </button>
-                <button className="ghost lookbtn" title={t('look')} aria-label={t('look')} onClick={() => setLookOpen(true)}>
-                  🎨
-                </button>
                 <button
                   className="ghost soundbtn"
                   title={sound ? t('soundOff') : t('soundOn')}
@@ -1058,14 +1059,16 @@ export function Table(props: TableProps) {
                 >
                   {sound ? '🔊' : '🔇'}
                 </button>
+                <button className="ghost viewtoggle" title={t('viewToggle')} onClick={() => setMode(mode === '3d' ? '2d' : '3d')}>
+                  {mode === '3d' ? '2D' : '3D'}
+                </button>
+              </Slot>
+              <Slot to="menu">
+                <button onClick={() => setLookOpen(true)}>🎨 {t('look')}</button>
                 {game.phase !== 'play' ? null : iAgreed && !props.agreeAll ? (
-                  <button className="ghost endround" onClick={() => act({ type: 'agreeToEnd', agree: false })}>
-                    {t('withdrawAgree')}
-                  </button>
+                  <button onClick={() => act({ type: 'agreeToEnd', agree: false })}>🏳 {t('withdrawAgree')}</button>
                 ) : (
-                  <button className="ghost endround" onClick={() => setAskEnd(true)}>
-                    {t('agreeEnd')}
-                  </button>
+                  <button onClick={() => setAskEnd(true)}>🏳 {t('agreeEnd')}</button>
                 )}
               </Slot>
             </div>

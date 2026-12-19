@@ -1,6 +1,6 @@
 import { iosSafari, standalone, useInstall } from './pwa';
 import { useNewVersion } from './update';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type GameState, type Settings, DEFAULT_SETTINGS, createGame } from '@faromi/engine';
 import { PERSONALITIES } from '@faromi/ai';
 import { type Key, type Lang, tr } from './i18n';
@@ -122,11 +122,22 @@ export function App() {
   const serverUp = useServerAvailable();
   const acc = useAccount(serverUp);
   const [slotInfo, setSlotInfo] = useState<HTMLElement | null>(null);
-  const [slotLog, setSlotLog] = useState<HTMLElement | null>(null);
-  const [slotTop, setSlotTop] = useState<HTMLElement | null>(null);
+  const [slotMenu, setSlotMenu] = useState<HTMLElement | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuBox = useRef<HTMLDivElement>(null);
+  // The game menu closes on a click anywhere else.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const close = (e: PointerEvent) => {
+      const el = e.target as Element;
+      if (!menuBox.current?.contains(el) && !el.closest?.('.modal')) setMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [menuOpen]);
   const [slotActions, setSlotActions] = useState<HTMLElement | null>(null);
   const [slotScores, setSlotScores] = useState<HTMLElement | null>(null);
-  const slots: Slots = { info: slotInfo, log: slotLog, top: slotTop, actions: slotActions, scores: slotScores };
+  const slots: Slots = { info: slotInfo, menu: slotMenu, actions: slotActions, scores: slotScores };
   const [page, setPage] = useState<'home' | 'signin' | 'profile' | 'leaders'>('home');
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
 
@@ -139,7 +150,33 @@ export function App() {
     <div className={`app material-${look.material} design-${look.design} fourth-${look.fourth} rack-${rackOf(look)} palette-${look.palette} ${look.shapes ? 'shapes' : ''}`}>
       <LookContext.Provider value={{ look, setLook }}>
       <SlotContext.Provider value={slots}>
-      <header className={`topbar ${inGame ? 'ingame' : ''}`}>
+      {inGame ? (
+        // In a game: one thin row, the rest in the ☰ menu (Dave chose design A, 2026-12-19).
+        <header className="gamebar">
+          <strong className="brand">Farömi</strong>
+          <div className="slot-info" ref={setSlotInfo} />
+          <div className="slot-scores" ref={setSlotScores} />
+          <div className="gb-actions" ref={menuBox}>
+            <div className="slot-actions" ref={setSlotActions} />
+            <button className={`ghost menubtn ${menuOpen ? 'on' : ''}`} aria-expanded={menuOpen} aria-label={t('gameMenu')} title={t('gameMenu')} onClick={() => setMenuOpen(!menuOpen)}>
+              ☰
+            </button>
+            {menuOpen && (
+              <div className="gamemenu" role="menu" onClick={(e) => (e.target as Element).closest('button') && setMenuOpen(false)}>
+                <button className="gm-rules" onClick={() => setRules(true)}>📖 {t('rules')}</button>
+                <div className="slot-menu" ref={setSlotMenu} />
+                <button className="gm-lang" onClick={() => setLang(lang === 'hu' ? 'en' : 'hu')}>🌐 {lang === 'hu' ? 'English' : 'Magyar'}</button>
+                <button className="gm-quit" onClick={() => setAskQuit(true)}>🏠 {t('menu')}</button>
+                <div className="gmver" title={__APP_COMMIT__ ? `commit ${__APP_COMMIT__}` : undefined}>
+                  v{__APP_VERSION__}
+                  {__APP_COMMIT__ && ` · ${__APP_COMMIT__}`}
+                </div>
+              </div>
+            )}
+          </div>
+        </header>
+      ) : (
+      <header className="topbar">
         <div className="tb-left">
           <div className="tb-brand">
             <strong className="brand">Farömi</strong>
@@ -148,23 +185,13 @@ export function App() {
               {__APP_COMMIT__ && <span className="small"> · {__APP_COMMIT__}</span>}
             </span>
           </div>
-          <div className="slot-info" ref={setSlotInfo} />
-          <div className="slot-log" ref={setSlotLog} />
         </div>
-        <div className="slot-top" ref={setSlotTop} />
         <div className="tb-right">
         <div className="tb-buttons">
-        {inGame && (
-          <button className="ghost" onClick={() => setAskQuit(true)}>
-            {t('menu')}
-          </button>
-        )}
-        {!inGame && (
-          <button className="ghost" onClick={() => setPage('leaders')}>
-            {t('leaderboard')}
-          </button>
-        )}
-        {serverUp && !inGame && (
+        <button className="ghost" onClick={() => setPage('leaders')}>
+          {t('leaderboard')}
+        </button>
+        {serverUp && (
           <>
             {acc.account ? (
               <button className="ghost account" onClick={() => setPage('profile')}>
@@ -178,14 +205,13 @@ export function App() {
           </>
         )}
         <button className="ghost rulesbtn" title={t('rules')} onClick={() => setRules(true)}>
-          {inGame ? '?' : t('rules')}
+          {t('rules')}
         </button>
-        <div className="slot-actions" ref={setSlotActions} />
         <LangFlags lang={lang} setLang={setLang} />
         </div>
-        <div className="slot-scores" ref={setSlotScores} />
         </div>
       </header>
+      )}
       {!inGame && page === 'signin' ? (
         <SignInPage lang={lang} acc={acc} onDone={() => setPage('home')} />
       ) : !inGame && page === 'profile' && acc.account ? (
