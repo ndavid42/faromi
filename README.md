@@ -32,21 +32,42 @@ that follows our house rules exactly, with online play, computer opponents and a
   casual games.
 - **A 3D table,** modelled on my wooden set and racks: the talon in stacks, the discard piles in
   the corners, everyone's melds in front of them. Switch between 3D and a flat 2D view at any time.
+- **Your rack, as you see it from your chair.** The rack is drawn from photos of my own: a stepped
+  plank with a lip at the front, tiles leaning on it with the striped end grain showing on their top
+  edges. Every wooden tile has its own grain, so no two neighbours look like copies. Selected tiles
+  glow yellow and lift a little; the tile you just drew glows blue.
 - **Drag and drop.** Drag tiles from your rack, or straight from a discard pile, onto melds, jokers,
   your own table or your discard pile. Only the places a tile fits light up. Robbing is automatic:
   you always get the most points the added tile allows.
-- **Hot-seat play** on one device, with one-tap sorting and an undo for the current turn. The
-  device keeps its own scoreboard of the matches played on it.
+- **Hot-seat play** on one device, with one-tap sorting, free arrangement of your rack and an undo
+  for the current turn. Pick a full six-round match or a quick one-round game with the first-meld
+  rule of your choice. The device keeps its own scoreboard of the matches played on it.
+- **Help when you need it.** A hint button shows what the hard bot would play (not at ranked
+  tables), first-game tips explain the table as you go, and the illustrated rulebook has small
+  animations of a turn, a robbery and a joker swap.
+- **Rematch and reactions.** Start the next match with the same table in one tap, and send a quick
+  emoji to the table; the bots react now and then too.
+- **Installable.** Farömi works as an app on your phone's home screen or your desktop, and starts
+  without internet for a game against the bots. Phones get their own layout: a compact 3D table,
+  smaller tiles and a rack that stays at the bottom of the screen.
 - **It feels like a table.** Tiles glide from the talon, from other players' racks and between
   melds, in 2D and 3D. Wooden clicks and chimes (made with Web Audio, with a mute button),
   confetti for a won round, and a podium with medals and fireworks at the end of the match.
-- **Hungarian first, English too.** The game speaks Hungarian by default, with an English switch.
-- **Your own look.** Wood or plastic tiles, a green or black fourth colour, and a choice of
-  tablecloth and rack colours, all changeable mid-game. Each player sees their own choice.
+- **Hungarian first, English too.** The game follows your browser's language, with a flag to switch.
+- **Your own look.** Wood or plastic tiles, a painted panel or coloured numbers, a green or black
+  fourth colour, colour-blind friendly and high-contrast palettes with optional shapes, and a choice
+  of tablecloth and rack, all picked from pictures with a live preview and changeable mid-game.
+  Each player sees their own choice.
+- **What's new.** After an update, returning players get a short list of what changed, and the
+  full version history is a click away.
 
 <p>
   <img src="docs/images/game.webp" alt="The same game in the flat 2D view" width="49%">
-  <img src="docs/images/setup-hu.webp" alt="The new-game screen in Hungarian: players and bots, rule settings and the look of the table" width="49%">
+  <img src="docs/images/home-hu.webp" alt="The start page in Hungarian: play on this device against bots or online" width="49%">
+</p>
+<p>
+  <img src="docs/images/look-hu.webp" alt="The Look window: a live preview and picture cards for tile material, pattern and colours" width="62%">
+  <img src="docs/images/phone.webp" alt="The game on a phone: compact 3D table and the rack at the bottom" width="30%">
 </p>
 
 ## How the game works, briefly
@@ -65,7 +86,7 @@ minus what is left in their hand.
 | --- | --- |
 | Rules engine | TypeScript, no dependencies; deterministic, so a game replays exactly from its seed and moves |
 | AI | TypeScript; a meld search plus rule-based personalities |
-| Web client | React 19, Vite, a single self-contained HTML page; the 3D view in three.js with React Three Fiber, all textures drawn in code |
+| Web client | React 19, Vite, a single self-contained HTML page and a service worker for offline play; the 3D view in three.js with React Three Fiber; all textures, wood grain included, drawn in code |
 | Server | Node.js 22, `ws` WebSockets, SQLite (`node:sqlite`) for accounts and ratings, bundled with esbuild |
 | Tests | Vitest: rules, bot-vs-bot matches, server and account tests |
 | Hosting | A Raspberry Pi 400 at home, behind a Cloudflare Tunnel |
