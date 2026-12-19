@@ -61,14 +61,20 @@ function RequirementTiles(props: { round: number }) {
   const runColor = COLORS[(props.round - 1) % 4]!;
   const setValue = [0, 9, 0, 5, 0, 11][props.round - 1]!;
   return (
+    // The run on one row and the set below it, so neither meld breaks in half (Dave, 2026-12-19).
     <span className="reqtiles">
-      {Array.from({ length: run }, (_, i) => (
-        <MiniTile key={i} color={runColor} n={start + i} />
-      ))}
-      {set > 0 && <span className="reqgap" />}
-      {Array.from({ length: set }, (_, i) => (
-        <MiniTile key={`s${i}`} color={COLORS[i % 4]!} n={setValue} />
-      ))}
+      <span className="reqrow">
+        {Array.from({ length: run }, (_, i) => (
+          <MiniTile key={i} color={runColor} n={start + i} />
+        ))}
+      </span>
+      {set > 0 && (
+        <span className="reqrow">
+          {Array.from({ length: set }, (_, i) => (
+            <MiniTile key={`s${i}`} color={COLORS[i % 4]!} n={setValue} />
+          ))}
+        </span>
+      )}
     </span>
   );
 }

@@ -70,7 +70,7 @@ function useRackCols(): number {
     m.addEventListener('change', on);
     return () => m.removeEventListener('change', on);
   }, []);
-  return narrow ? 8 : 11;
+  return narrow ? 10 : 11;
 }
 
 /** A tile being dragged from the rack: where the pointer is, and the drop target under it. */
@@ -800,6 +800,9 @@ export function Table(props: TableProps) {
     <main ref={rootRef} className={`game ${drag ? 'dragging' : ''}`}>
       {header}
       {mode === '3d' ? (
+        <>
+        {/* The turn banner sits above the 3D table, hint text included, on every screen (Dave, 2026-12-19). */}
+        <div className={`bannerstrip ${swapping ? 'swap' : ''}`}>{bannerEl}</div>
         <section className="scene3d">
           <Scene3D
             view={view}
@@ -848,16 +851,19 @@ export function Table(props: TableProps) {
             }
             pickRef={pick3d}
           />
+          {/* Names: the side players in the lower corners, the opposite player at the top (Dave, 2026-12-19). */}
+          {others.map((s) => (
+            <div key={s} className={`seatname3d at-${sideOf(s)} ${game.phase === 'play' && game.turn.seat === s ? 'onturn' : ''}`}>
+              {dot(s)}
+              {icon(s)}
+              <strong>{names[s]}</strong>
+              {s === game.dealer && <span className="tag">{t('dealer')}</span>}
+              {stolenPts(s) > 0 && <span className="small">{t('stolen', { n: stolenPts(s) })}</span>}
+            </div>
+          ))}
           {props.reactions && <ReactionLayer reactions={props.reactions} names={names} sideOf={sideOf} />}
-          {rackCols === 8 && !swapping ? (
-            // Phones: the turn banner goes above the table, beside the scores (Dave, 2026-12-18).
-            <Slot to="scores">
-              <div className="headbanner">{bannerEl}</div>
-            </Slot>
-          ) : (
-            <div className={`overlay ${swapping ? 'center' : ''}`}>{bannerEl}</div>
-          )}
         </section>
+        </>
       ) : (
       <section className={`felt n${n}`}>
         {props.reactions && <ReactionLayer reactions={props.reactions} names={names} sideOf={sideOf} />}
@@ -969,7 +975,17 @@ export function Table(props: TableProps) {
         {receivedEl}
         {swappedOnRack.length > 0 && <div className="pendingJoker">{t('swappedJokerHint')}</div>}
         <TipBar lang={lang} fits={tipFits} />
-        {hint && <HintBar lang={lang} hint={hint} onClose={() => setHint(null)} />}
+        {hint && (
+          <HintBar
+            lang={lang}
+            hint={hint}
+            onClose={() => {
+              // Closing the hint also drops the selection it made (Dave, 2026-12-19).
+              if (hint !== 'none' && hint.select.length) setSelected(selected.filter((id) => !hint.select.includes(id)));
+              setHint(null);
+            }}
+          />
+        )}
         <div className="minerow">
           <Rack
             cells={rackCells}
@@ -983,6 +999,20 @@ export function Table(props: TableProps) {
             sort={
               <SortButtons
                 t={t}
+                onHint={
+                  props.ranked
+                    ? undefined
+                    : (myTurn && game.phase === 'play') || (swapping && view.mySwapOffer === null)
+                      ? () => {
+                          const h = hintFor(view, lang, names);
+                          setHint(h ?? 'none');
+                          if (h && h.select.length) {
+                            setStaged([]);
+                            setSelected(h.select);
+                          }
+                        }
+                      : null
+                }
                 mode={sortMode}
                 setMode={(m) => {
                   setSortMode(m);
@@ -994,22 +1024,6 @@ export function Table(props: TableProps) {
           <div className="controls">
             <div className="actions">
               {props.onReact && <ReactButton lang={lang} onReact={props.onReact} />}
-              {!props.ranked && ((myTurn && game.phase === 'play') || (swapping && view.mySwapOffer === null)) && (
-                <button
-                  className="ghost hintbtn"
-                  title={t('hintTitle')}
-                  onClick={() => {
-                    const h = hintFor(view, lang, names);
-                    setHint(h ?? 'none');
-                    if (h && h.select.length) {
-                      setStaged([]);
-                      setSelected(h.select);
-                    }
-                  }}
-                >
-                  💡 {t('hint')}
-                </button>
-              )}
               {myTurn && view.canUndo && (
                 <button
                   onClick={() => {
@@ -1228,9 +1242,15 @@ function specTiles(spec: MeldSpec, pool: Tile[]): Tile[] {
   return spec.cells.map((c) => pool.find((x) => x.id === c.tileId)!).filter(Boolean);
 }
 
-function SortButtons(props: { t: (k: Key) => string; mode: SortMode; setMode: (m: SortMode) => void }) {
+function SortButtons(props: { t: (k: Key) => string; mode: SortMode; setMode: (m: SortMode) => void; onHint?: (() => void) | null }) {
   return (
     <div className="sorticons">
+      {/* The hint on top (null: not now; undefined: never, e.g. ranked), then the two sorts (Dave, 2026-12-19). */}
+      {props.onHint !== undefined && (
+        <button className="icon hintbtn" title={props.t('hintTitle')} aria-label={props.t('hintTitle')} disabled={!props.onHint} onClick={props.onHint ?? undefined}>
+          💡
+        </button>
+      )}
       <button
         className={`icon ${props.mode === 'color' ? 'on' : ''}`}
         title={props.t('sortColor')}

@@ -3,7 +3,7 @@ import { type MutableRefObject, type ReactNode, useEffect, useLayoutEffect, useM
 import * as THREE from 'three';
 import { reportError } from '../errors';
 import type { Color, Meld, PlayerView, Tile } from '@faromi/engine';
-import { type ClothKind, type Material, type RackKind, type TileDesign, type TileStyle, backTexture, checkTexture, clearTextures, chipTexture, dashedBoxTexture, edgeTexture, faceTexture, labelTexture, rackTexture, tableTexture } from './textures';
+import { type ClothKind, type Material, type RackKind, type TileDesign, type TileStyle, backTexture, checkTexture, clearTextures, chipTexture, dashedBoxTexture, edgeTexture, faceTexture, rackTexture, tableTexture } from './textures';
 import { motionOff } from '../look';
 
 /**
@@ -272,7 +272,7 @@ const SIDE_ROT: Record<Side, number> = { bottom: 0, top: Math.PI, left: -Math.PI
 const RACK_POS: Record<Side, [number, number]> = { bottom: [0, 36], top: [0, -30], left: [-47, 0], right: [47, 0] };
 
 /** A rack seen from the table: plank leaning away from its owner, two triangular feet, a ledge. */
-function Rack(props: { side: Side; kind: RackKind; label: THREE.Texture; onTurn: boolean; tall: boolean }) {
+function Rack(props: { side: Side; kind: RackKind; onTurn: boolean; tall: boolean }) {
   const [x0, z0] = RACK_POS[props.side];
   // Compact phone table: the side racks just peek in at the edges.
   const x = props.tall && x0 !== 0 ? Math.sign(x0) * 31 : x0;
@@ -313,7 +313,6 @@ function Rack(props: { side: Side; kind: RackKind; label: THREE.Texture; onTurn:
       ? new THREE.MeshStandardMaterial({ map: backTexture('wood'), roughness: 0.8 })
       : new THREE.MeshStandardMaterial({ color: props.kind === 'walnut' ? '#6b4528' : props.kind === 'white' ? '#dcd8ce' : '#16181b', roughness: wood ? 0.8 : 0.5 }),
   );
-  const sideOffScreen = (props.side === 'left' || props.side === 'right') && props.tall;
   return (
     <>
     <group position={[x, 0, z]} rotation={[0, SIDE_ROT[props.side], 0]}>
@@ -322,18 +321,7 @@ function Rack(props: { side: Side; kind: RackKind; label: THREE.Texture; onTurn:
       {[-len / 2 + 7, len / 2 - 7].map((fx) => (
         <mesh key={fx} geometry={foot} material={footMat} position={[fx, 0, 0.2]} castShadow />
       ))}
-      {!sideOffScreen && (
-        <sprite position={[0, 3, -6.5]} scale={[14, 3.5, 1]}>
-          <spriteMaterial map={props.label} transparent depthWrite={false} toneMapped={false} />
-        </sprite>
-      )}
     </group>
-    {sideOffScreen && (
-      // Tall phone screens cut off the side racks: the name goes in the free corner above the melds.
-      <sprite position={[props.side === 'left' ? -25 : 25, 3, -33.5]} scale={[11, 2.75, 1]}>
-        <spriteMaterial map={props.label} transparent depthWrite={false} toneMapped={false} />
-      </sprite>
-    )}
     </>
   );
 }
@@ -886,7 +874,7 @@ export function Scene3D(props: Scene3DProps) {
         return (
           <group key={s}>
             {s !== view.seat && (
-              <Rack side={side} kind={props.rack} tall={tall} onTurn={onTurn} label={labelTexture(props.names[s]!, props.subtitle(s), onTurn, props.isBot(s))} />
+              <Rack side={side} kind={props.rack} tall={tall} onTurn={onTurn} />
             )}
             {placed.map((p) =>
               p.meld.id < 0 ? (
