@@ -865,3 +865,55 @@ button.hintbtn { white-space: nowrap; }
 /* An open window keeps the page behind it still (wheel, touchpad and touch scrolling). */
 html:has(.modal), body:has(.modal) { overflow: hidden; }
 .modal, .modal * { overscroll-behavior: contain; }
+
+/* Megjelenés window (picture cards, Dave 2026-12-19). It lives under <body>, outside .app. */
+.lookmodal { font-family: inherit; }
+.lookwin { width: min(640px, calc(100vw - 20px)); max-height: 92dvh; display: flex; flex-direction: column; background: #174a32; color: var(--ink); border-radius: 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); overflow: hidden; }
+.lookhead { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px 8px; }
+.lookhead h2 { margin: 0; font-size: 1.35rem; }
+.lookx { background: none; color: inherit; font-size: 1.1rem; padding: 4px 8px; opacity: 0.8; }
+.lookprev { position: relative; flex: none; margin: 0 18px; height: 112px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 12px; box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.45); transition: background 0.2s; }
+.lookprev .lookrow { position: relative; z-index: 1; margin-bottom: -10px; }
+.lookprevrack { width: 78%; height: 20px; border-radius: 3px; box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4); }
+.lookprevlbl { position: absolute; left: 10px; top: 7px; font-size: 0.68rem; color: #ffffffaa; text-transform: uppercase; letter-spacing: 0.08em; }
+.looktabs { flex: none; display: flex; gap: 4px; padding: 10px 18px 0; border-bottom: 1px solid #ffffff1f; }
+.looktabs button { background: none; color: #cfe3d3; padding: 8px 14px 10px; font-weight: 600; border-radius: 0; border-bottom: 3px solid transparent; }
+.looktabs button.on { color: var(--accent); border-bottom-color: var(--accent); }
+.lookbody { flex: 1; overflow-y: auto; padding: 2px 18px 14px; }
+.lookbody h3 { font-size: 0.78rem; margin: 14px 0 7px; color: #cfe3d3; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.lookgrid { display: grid; gap: 9px; }
+.lookgrid.g2 { grid-template-columns: 1fr 1fr; }
+.lookgrid.g3 { grid-template-columns: 1fr 1fr 1fr; }
+.lookpair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.lookcard { position: relative; background: #0f3a26; border: 2px solid #ffffff1a; border-radius: 12px; padding: 9px 6px 8px; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; font-weight: 400; }
+.lookcard:hover { border-color: #ffffff45; }
+.lookcard.on { border-color: var(--accent); background: #1f5a3d; box-shadow: 0 0 0 3px #f2c14e33; }
+.lookcard b { font-size: 0.9rem; }
+.lookcard small { font-size: 0.72rem; color: #b9d2c0; }
+.lookchk { position: absolute; top: 5px; right: 6px; width: 19px; height: 19px; border-radius: 50%; background: var(--accent); color: #1b2b1f; font-style: normal; font-size: 0.72rem; font-weight: 800; display: grid; place-items: center; }
+.lookpic { height: 70px; width: 100%; display: flex; align-items: center; justify-content: center; }
+.lookrow { display: flex; gap: 4px; }
+.lookrow .tile { width: 38px; height: 51px; font-size: 1.1rem; font-weight: 700; flex: none; }
+.lookgrid.g3 .lookrow .tile, .lookpair .lookrow .tile { width: 30px; height: 41px; font-size: 0.9rem; }
+.lookprev .lookrow .tile { width: 36px; height: 48px; font-size: 1.05rem; }
+.lookcloth { width: 100%; height: 64px; border-radius: 8px; display: grid; place-items: center; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.4); }
+.lookcloth .lookrow .tile { width: 26px !important; height: 35px !important; font-size: 0.8rem !important; }
+.lookrackpic { width: 88%; height: 56px; position: relative; }
+.lookrackpic span { position: absolute; border-radius: 2px; box-shadow: 0 3px 6px #0006; }
+.lookrackpic .lower { left: 0; right: 0; bottom: 6px; height: 15px; }
+.lookrackpic .upper { left: 6%; right: 6%; bottom: 28px; height: 11px; opacity: 0.9; }
+.lookseg { display: flex; gap: 8px; }
+.lookseg button { flex: 1; background: #0f3a26; border: 2px solid #ffffff1a; color: var(--ink); border-radius: 10px; padding: 10px 6px; font-weight: 600; }
+.lookseg button.on { border-color: var(--accent); background: #1f5a3d; }
+.lookseg small { display: block; font-weight: 400; color: #b9d2c0; }
+.lookfoot { flex: none; display: flex; justify-content: space-between; padding: 10px 18px 14px; border-top: 1px solid #ffffff1f; }
+.lookfoot .primary { padding: 9px 26px; }
+@media (max-width: 560px) {
+  .lookgrid.g3 { grid-template-columns: 1fr 1fr; }
+  .lookpair { grid-template-columns: 1fr; gap: 0; }
+  .lookprev { height: 96px; margin: 0 12px; }
+  .lookbody { padding: 2px 12px 12px; }
+  .looktabs, .lookhead, .lookfoot { padding-left: 12px; padding-right: 12px; }
+  .lookrow .tile { width: 32px; height: 43px; font-size: 0.95rem; }
+  .lookprev .lookrow .tile { width: 32px; height: 43px; }
+}

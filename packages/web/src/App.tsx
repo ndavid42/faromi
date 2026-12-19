@@ -5,7 +5,7 @@ import { type GameState, type Settings, DEFAULT_SETTINGS, createGame } from '@fa
 import { PERSONALITIES } from '@faromi/ai';
 import { type Key, type Lang, tr } from './i18n';
 import { Home } from './Home';
-import { type Look, LookContext, loadLook, rackOf, saveLook, useLook } from './look';
+import { type Look, LookContext, loadLook, lookClasses, saveLook, useLook } from './look';
 import { LocalGame, personality } from './LocalGame';
 import { recordLocalMatch } from './localHistory';
 import { OnlineSession, type OnlineStart, useServerAvailable } from './Online';
@@ -156,7 +156,7 @@ export function App() {
   const newVersion = useNewVersion(serverUp, inGame);
   const [versionHidden, setVersionHidden] = useState(false);
   return (
-    <div className={`app material-${look.material} design-${look.design} fourth-${look.fourth} rack-${rackOf(look)} palette-${look.palette} ${look.shapes ? 'shapes' : ''}`}>
+    <div className={`app ${lookClasses(look)}`}>
       <LookContext.Provider value={{ look, setLook }}>
       <SlotContext.Provider value={slots}>
       {inGame ? (

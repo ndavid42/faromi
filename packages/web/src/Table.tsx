@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type Action,
   type Color,
@@ -32,7 +32,7 @@ import { setSoundOn, soundOn } from './sound';
 import { useTableFx } from './tableFx';
 import { type Slots, layoutRack, placeTiles } from './rackLayout';
 import { clothOf, rackOf, useLook } from './look';
-import { LookEditor } from './SettingsForm';
+import { LookWindow } from './LookWindow';
 import { type TipId, TipBar } from './Tips';
 import { type Hint, type Reaction, HintBar, ReactButton, ReactionLayer, hintFor } from './Social';
 
@@ -188,6 +188,7 @@ export function Table(props: TableProps) {
   const [askEnd, setAskEnd] = useState(false);
   const { look, setLook } = useLook();
   const [lookOpen, setLookOpen] = useState(false);
+  const closeLook = useCallback(() => setLookOpen(false), []);
   const [hint, setHint] = useState<Hint | 'none' | null>(null);
   // A hint is for this moment only: any change at the table takes it away.
   useEffect(() => setHint(null), [view]);
@@ -1128,19 +1129,7 @@ export function Table(props: TableProps) {
           />
         </div>
       )}
-      {lookOpen && (
-        <div className="modal" onClick={(e) => e.target === e.currentTarget && setLookOpen(false)}>
-          <div className="panel lookpanel">
-            <h2>{t('look')}</h2>
-            <LookEditor lang={lang} look={look} onChange={setLook} />
-            <div className="actions">
-              <button className="primary" onClick={() => setLookOpen(false)}>
-                {t('done')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {lookOpen && <LookWindow lang={lang} look={look} onChange={setLook} onClose={closeLook} />}
       {askEnd && (
         <div className="modal">
           <div className="panel">

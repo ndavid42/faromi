@@ -94,3 +94,7 @@ export function motionOff(): boolean {
 export function systemReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
+
+/** The classes that make tiles inside an element look like this. */
+export const lookClasses = (l: Look) =>
+  `material-${l.material} design-${l.design} fourth-${l.fourth} rack-${rackOf(l)} palette-${l.palette}${l.shapes ? ' shapes' : ''}`;
