@@ -670,18 +670,6 @@ export function Table(props: TableProps) {
         </span>
       ))}
     </Slot>
-    <Slot to="menu">
-      {props.log.length > 0 && (
-        <div className="menulog">
-          <div className="menuhead">{t('logTitle')}</div>
-          <ul>
-            {props.log.slice(0, 8).map((e, i) => (
-              <li key={i}>{logLine(lang, names, e, look.fourth)}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </Slot>
     </>
   );
 
@@ -1097,13 +1085,12 @@ export function Table(props: TableProps) {
                 <button className="ghost viewtoggle" title={t('viewToggle')} onClick={() => setMode(mode === '3d' ? '2d' : '3d')}>
                   {mode === '3d' ? '2D' : '3D'}
                 </button>
-              </Slot>
-              <Slot to="menu">
-                <button onClick={() => setLookOpen(true)}>🎨 {t('look')}</button>
+                <button className="ghost gbicon" title={t('look')} aria-label={t('look')} onClick={() => setLookOpen(true)}>🎨</button>
+                <LogButton lang={lang} lines={props.log.slice(0, 8).map((e) => logLine(lang, names, e, look.fourth))} />
                 {game.phase !== 'play' ? null : iAgreed && !props.agreeAll ? (
-                  <button onClick={() => act({ type: 'agreeToEnd', agree: false })}>🏳 {t('withdrawAgree')}</button>
+                  <button className="ghost gbicon on" title={t('withdrawAgree')} aria-label={t('withdrawAgree')} onClick={() => act({ type: 'agreeToEnd', agree: false })}>🏳</button>
                 ) : (
-                  <button onClick={() => setAskEnd(true)}>🏳 {t('agreeEnd')}</button>
+                  <button className="ghost gbicon" title={t('agreeEnd')} aria-label={t('agreeEnd')} onClick={() => setAskEnd(true)}>🏳</button>
                 )}
               </Slot>
             </div>
@@ -1608,4 +1595,34 @@ export function bestTake(meld: Meld, add: CellSpec, round: number): number[] {
     if (sum > best.sum || (sum === best.sum && ids.length < best.ids.length)) best = { ids, sum };
   }
   return best.ids;
+}
+
+/** The game log behind an icon in the game bar: the last moves in a small popover. */
+function LogButton(props: { lang: Lang; lines: string[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+  const label = tr(props.lang, 'logTitle');
+  return (
+    <span className="logwrap" ref={box}>
+      <button className={`ghost gbicon ${open ? 'on' : ''}`} title={label} aria-label={label} aria-expanded={open} onClick={() => setOpen(!open)}>📜</button>
+      {open && (
+        <div className="logpop">
+          <div className="menuhead">{label}</div>
+          {props.lines.length === 0 ? <p className="muted small">–</p> : (
+            <ul>
+              {props.lines.map((l, i) => (
+                <li key={i}>{l}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </span>
+  );
 }

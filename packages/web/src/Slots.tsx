@@ -1,16 +1,14 @@
 import { type ReactNode, createContext, useContext } from 'react';
 import { createPortal } from 'react-dom';
 
-/** Places in the game bar that the table fills: round info, scores, quick buttons, and the ☰ menu. */
+/** Places in the game bar that the table fills: round info, scores and the icon buttons. */
 export interface Slots {
   info: HTMLElement | null;
-  /** Inside the ☰ game menu. */
-  menu: HTMLElement | null;
   actions: HTMLElement | null;
   scores: HTMLElement | null;
 }
 
-export const SlotContext = createContext<Slots>({ info: null, menu: null, actions: null, scores: null });
+export const SlotContext = createContext<Slots>({ info: null, actions: null, scores: null });
 
 /** Renders its children into a header slot (nothing until the slot exists). */
 export function Slot(props: { to: keyof Slots; children: ReactNode }) {

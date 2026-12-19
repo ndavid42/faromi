@@ -122,31 +122,9 @@ export function App() {
   const serverUp = useServerAvailable();
   const acc = useAccount(serverUp);
   const [slotInfo, setSlotInfo] = useState<HTMLElement | null>(null);
-  const [slotMenu, setSlotMenu] = useState<HTMLElement | null>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuBox = useRef<HTMLDivElement>(null);
-  const menuEl = useRef<HTMLDivElement>(null);
-  // The game menu closes on a click anywhere else.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const close = (e: PointerEvent) => {
-      const el = e.target as Element;
-      if (!menuBox.current?.contains(el) && !el.closest?.('.modal')) setMenuOpen(false);
-    };
-    document.addEventListener('pointerdown', close);
-    // Any button in the menu closes it. A native listener: the table's items are rendered through a
-    // portal, and React sends their clicks to the table, not to this menu (Dave, 2026-12-19).
-    const el = menuEl.current;
-    const pick = (e: MouseEvent) => (e.target as Element).closest('button') && setMenuOpen(false);
-    el?.addEventListener('click', pick);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      el?.removeEventListener('click', pick);
-    };
-  }, [menuOpen]);
   const [slotActions, setSlotActions] = useState<HTMLElement | null>(null);
   const [slotScores, setSlotScores] = useState<HTMLElement | null>(null);
-  const slots: Slots = { info: slotInfo, menu: slotMenu, actions: slotActions, scores: slotScores };
+  const slots: Slots = { info: slotInfo, actions: slotActions, scores: slotScores };
   const [page, setPage] = useState<'home' | 'signin' | 'profile' | 'leaders'>('home');
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
 
@@ -160,28 +138,17 @@ export function App() {
       <LookContext.Provider value={{ look, setLook }}>
       <SlotContext.Provider value={slots}>
       {inGame ? (
-        // In a game: one thin row, the rest in the ☰ menu (Dave chose design A, 2026-12-19).
+        // In a game: one thin row (Dave chose design A, 2026-12-19; icons instead of a ☰ menu).
         <header className="gamebar">
-          <strong className="brand">Farömi</strong>
+          <strong className="brand" title={`v${__APP_VERSION__}${__APP_COMMIT__ ? ` · ${__APP_COMMIT__}` : ''}`}>Farömi</strong>
           <div className="slot-info" ref={setSlotInfo} />
           <div className="slot-scores" ref={setSlotScores} />
-          <div className="gb-actions" ref={menuBox}>
+          {/* Icon buttons, no ☰ menu (Dave, 2026-12-19). The table adds sound, 2D/3D, look, log and stuck round. */}
+          <div className="gb-actions">
             <div className="slot-actions" ref={setSlotActions} />
-            <button className={`ghost menubtn ${menuOpen ? 'on' : ''}`} aria-expanded={menuOpen} aria-label={t('gameMenu')} title={t('gameMenu')} onClick={() => setMenuOpen(!menuOpen)}>
-              ☰
-            </button>
-            {menuOpen && (
-              <div className="gamemenu" role="menu" ref={menuEl}>
-                <button className="gm-rules" onClick={() => setRules(true)}>📖 {t('rules')}</button>
-                <div className="slot-menu" ref={setSlotMenu} />
-                <button className="gm-lang" onClick={() => setLang(lang === 'hu' ? 'en' : 'hu')}>🌐 {lang === 'hu' ? 'English' : 'Magyar'}</button>
-                <button className="gm-quit" onClick={() => setAskQuit(true)}>🏠 {t('menu')}</button>
-                <div className="gmver" title={__APP_COMMIT__ ? `commit ${__APP_COMMIT__}` : undefined}>
-                  v{__APP_VERSION__}
-                  {__APP_COMMIT__ && ` · ${__APP_COMMIT__}`}
-                </div>
-              </div>
-            )}
+            <button className="ghost gbicon" title={t('rules')} aria-label={t('rules')} onClick={() => setRules(true)}>📖</button>
+            <LangFlags lang={lang} setLang={setLang} />
+            <button className="ghost gbicon" title={t('menu')} aria-label={t('menu')} onClick={() => setAskQuit(true)}>🏠</button>
           </div>
         </header>
       ) : (

@@ -810,26 +810,20 @@ button.hintbtn { white-space: nowrap; }
 .scorepill.onturn { border-color: var(--accent); }
 .scorepill.lead.onturn { border-color: #fff; }
 .gb-actions { position: relative; display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
-.gb-actions > button, .gb-actions .slot-actions > button { min-width: 44px; padding: 6px 10px; }
-.menubtn { font-size: 1.2rem; line-height: 1; }
-.menubtn.on { background: var(--accent); color: #1b1b1b; }
-.gamemenu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 270px; max-height: 80vh; overflow: auto; display: flex; flex-direction: column; padding: 6px; border-radius: 14px; background: #fffdf6; color: #222; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
-.gamemenu .slot-menu { display: contents; }
-.gamemenu button { display: block; width: 100%; text-align: left; background: none; border: none; color: #222; padding: 9px 10px; border-radius: 8px; font: inherit; font-size: 0.95rem; cursor: pointer; }
-.gamemenu button:hover { background: rgba(0, 0, 0, 0.07); }
-.gamemenu .gm-rules { order: 1; }
-.gamemenu .slot-menu > button { order: 2; }
-.gamemenu .gm-lang { order: 3; }
-.gamemenu .gm-quit { order: 4; }
-.gamemenu .menulog { order: 5; border-top: 1px solid rgba(0, 0, 0, 0.12); margin-top: 4px; padding: 6px 10px 2px; }
-.gamemenu .gmver { order: 6; border-top: 1px solid rgba(0, 0, 0, 0.12); margin-top: 4px; padding: 6px 10px 2px; color: #777; font-size: 0.78rem; }
-.menulog .menuhead { font-weight: 700; font-size: 0.85rem; margin-bottom: 2px; }
-.menulog ul { list-style: none; margin: 0; padding: 0; font-size: 0.82rem; color: #444; line-height: 1.45; }
+.gb-actions > button, .gb-actions .slot-actions > button, .gb-actions .logwrap > button { min-width: 44px; padding: 6px 10px; }
+.gbicon { font-size: 1.05rem; line-height: 1; }
+.gbicon.on { background: var(--accent); color: #1b1b1b; }
+.gb-actions .slot-actions { display: flex; align-items: center; gap: 6px; }
+.gb-actions .langtoggle { padding: 3px; }
+.logwrap { position: relative; display: inline-flex; }
+.logpop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; width: 300px; max-height: 70vh; overflow: auto; padding: 10px 12px; border-radius: 14px; background: #fffdf6; color: #222; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); text-align: left; }
+.logpop .menuhead { font-weight: 700; font-size: 0.85rem; margin-bottom: 4px; }
+.logpop ul { list-style: none; margin: 0; padding: 0; font-size: 0.82rem; color: #444; line-height: 1.45; }
 /* The turn banner: the last move at its end; the requirement only where the bar has no room for it. */
 .turnbanner .lastmove { font-size: 0.85rem; opacity: 0.8; }
 .bannerstrip .turnbanner .lastmove { margin-left: auto; }
 .turnbanner .turnreq { display: none; font-size: 0.85rem; }
-@media (max-width: 1250px) {
+@media (max-width: 1600px) {
   .gbchip.req { display: none; }
   .turnbanner .turnreq { display: block; }
 }
@@ -844,7 +838,11 @@ button.hintbtn { white-space: nowrap; }
   .gamebar .slot-scores { order: 5; flex: 1 1 100%; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .scorepill { font-size: 0.82rem; padding: 3px 8px; gap: 4px; }
   .gbchip { font-size: 0.8rem; padding: 4px 9px; }
-  .gb-actions > button, .gb-actions .slot-actions > button { min-width: 38px; padding: 5px 8px; }
+  .gb-actions > button, .gb-actions .slot-actions > button, .gb-actions .logwrap > button { min-width: 38px; padding: 5px 8px; }
+  /* The icons get their own row on phones. */
+  .gb-actions { order: 4; flex: 1 1 100%; margin-left: 0; justify-content: space-between; }
+  .gb-actions .slot-actions { display: contents; }
+  .logpop { position: fixed; left: 10px; right: 10px; top: 96px; width: auto; }
   .bannerstrip .turnbanner .lastmove { display: none; }
 }
 .scene3d { height: max(380px, calc(100vh - 300px)); }
