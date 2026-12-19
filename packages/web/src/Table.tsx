@@ -215,18 +215,29 @@ export function Table(props: TableProps) {
   useEffect(() => {
     const el = sceneRef.current;
     if (!el) return;
+    // Only the moves are stopped, not the touch itself: stopping the touchstart also cancelled
+    // the tap, so a single tap no longer took the tile (Dave, 2026-12-19).
+    let onDs = false;
     const onStart = (e: TouchEvent) => {
       const touch = e.touches[0];
+      onDs = false;
       if (!touch || e.touches.length > 1) return;
       const keys = pick3d.current?.(touch.clientX, touch.clientY) ?? [];
       const tile = keys.find((k) => k.startsWith('tile:'));
       const id = tile ? Number(tile.slice(5)) : NaN;
       const dsKey = keys.find((k) => /^atds:\d+$/.test(k));
       const ds = dsKey ? Number(dsKey.slice(5)) : viewRef.current.discards.findIndex((d) => d.top?.id === id);
-      if (ds >= 0 && canTakeRef.current(ds)) e.preventDefault();
+      onDs = ds >= 0 && canTakeRef.current(ds);
     };
-    el.addEventListener('touchstart', onStart, { passive: false });
-    return () => el.removeEventListener('touchstart', onStart);
+    const onMove = (e: TouchEvent) => {
+      if (onDs && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+    };
   }, [mode]);
   /** A discard waiting while staged melds are not laid down yet. */
   const [askDiscard, setAskDiscard] = useState<Tile | null>(null);
