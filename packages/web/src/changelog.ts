@@ -13,6 +13,30 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.9',
+    date: '2026-12-19',
+    hu: [
+      'Új saját tartó és fa lapok, a kézzel készült készlet fényképei alapján: lépcsős tartó, a lapok felső élén csíkos évgyűrű, minden lapnak saját erezete.',
+      'A kijelölt lapok sárgán, az új lap kéken világít keret helyett.',
+      'Új játék közbeni sáv: kör, pontok és ikonok egy sorban (🎨 megjelenés, 📜 napló, 🏳 elakadt forduló, 📖 szabályok, nyelv, 🏠 főmenü).',
+      'Új Megjelenés ablak: élő előnézet, fülek és képes választás. A műanyag lapokhoz színes szám jár, mint a bolti készleten.',
+      'A „Te jössz” sáv mindig a játéktér fölött van, a teendővel együtt. 3D-ben a játékosok neve a sarkokban.',
+      'Tipp és rendezés gombok egy oszlopban a tartó mellett.',
+      'Telefonon: kisebb lapok (10 egy sorban), a tartó alul mindig látszik, az oldal görgethető az asztalon is, a gyors játék indítás gombja mindig látszik.',
+      'Javítva: a tipp lapjának húzásakor a tippablak lapja is mozgott; a dobott lapra koppintás telefonon; a menü nyitva maradt; ablak mögött görgött az oldal.',
+    ],
+    en: [
+      'New own rack and wooden tiles, from photos of the handmade set: a stepped rack, striped end grain on the tiles’ top edges, and every tile with its own grain.',
+      'Selected tiles glow yellow and a new tile glows blue, instead of a frame.',
+      'New game bar: round, scores and icons in one row (🎨 look, 📜 log, 🏳 stuck round, 📖 rules, language, 🏠 main menu).',
+      'New Look window: live preview, tabs and picture choices. Plastic tiles come with coloured numbers, like the store-bought set.',
+      'The “Your turn” banner is always above the table, with what to do. In 3D the players’ names are in the corners.',
+      'Hint and sort buttons in one column beside the rack.',
+      'On phones: smaller tiles (10 per row), the rack stays at the bottom, the page scrolls on the table too, and the quick game’s start button is always visible.',
+      'Fixed: dragging a hinted tile also moved the hint’s tile; tapping a discard stack on phones; the menu stayed open; the page scrolled behind a window.',
+    ],
+  },
+  {
     version: '0.8',
     date: '2026-12-18',
     hu: [
