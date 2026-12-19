@@ -173,7 +173,7 @@ button.icon.on { background: var(--accent); }
 }
 .material-wood .tile .num { text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35); }
 
-.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; z-index: 10; }
+.modal { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: grid; place-items: center; z-index: 50; }
 .modal .panel { background: var(--felt-dark); max-width: 560px; width: 92%; }
 .scores { max-width: 760px; }
 .modal .panel.scores { max-width: 760px; position: relative; max-height: 92vh; overflow: auto; }

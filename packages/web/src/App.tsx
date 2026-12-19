@@ -125,6 +125,7 @@ export function App() {
   const [slotMenu, setSlotMenu] = useState<HTMLElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuBox = useRef<HTMLDivElement>(null);
+  const menuEl = useRef<HTMLDivElement>(null);
   // The game menu closes on a click anywhere else.
   useEffect(() => {
     if (!menuOpen) return;
@@ -133,7 +134,15 @@ export function App() {
       if (!menuBox.current?.contains(el) && !el.closest?.('.modal')) setMenuOpen(false);
     };
     document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
+    // Any button in the menu closes it. A native listener: the table's items are rendered through a
+    // portal, and React sends their clicks to the table, not to this menu (Dave, 2026-12-19).
+    const el = menuEl.current;
+    const pick = (e: MouseEvent) => (e.target as Element).closest('button') && setMenuOpen(false);
+    el?.addEventListener('click', pick);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      el?.removeEventListener('click', pick);
+    };
   }, [menuOpen]);
   const [slotActions, setSlotActions] = useState<HTMLElement | null>(null);
   const [slotScores, setSlotScores] = useState<HTMLElement | null>(null);
@@ -162,7 +171,7 @@ export function App() {
               ☰
             </button>
             {menuOpen && (
-              <div className="gamemenu" role="menu" onClick={(e) => (e.target as Element).closest('button') && setMenuOpen(false)}>
+              <div className="gamemenu" role="menu" ref={menuEl}>
                 <button className="gm-rules" onClick={() => setRules(true)}>📖 {t('rules')}</button>
                 <div className="slot-menu" ref={setSlotMenu} />
                 <button className="gm-lang" onClick={() => setLang(lang === 'hu' ? 'en' : 'hu')}>🌐 {lang === 'hu' ? 'English' : 'Magyar'}</button>
