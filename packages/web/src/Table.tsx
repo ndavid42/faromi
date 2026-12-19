@@ -206,6 +206,28 @@ export function Table(props: TableProps) {
     }
   };
   const pick3d = useRef<((x: number, y: number) => string[]) | null>(null);
+  const sceneRef = useRef<HTMLElement | null>(null);
+  const canTakeRef = useRef<(s: number) => boolean>(() => false);
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  // Phones: a finger on the 3D table scrolls the page (Dave, 2026-12-19), except when it starts on a
+  // discard stack's top tile that can be taken: then it drags that tile, as before.
+  useEffect(() => {
+    const el = sceneRef.current;
+    if (!el) return;
+    const onStart = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      if (!touch || e.touches.length > 1) return;
+      const keys = pick3d.current?.(touch.clientX, touch.clientY) ?? [];
+      const tile = keys.find((k) => k.startsWith('tile:'));
+      const id = tile ? Number(tile.slice(5)) : NaN;
+      const dsKey = keys.find((k) => /^atds:\d+$/.test(k));
+      const ds = dsKey ? Number(dsKey.slice(5)) : viewRef.current.discards.findIndex((d) => d.top?.id === id);
+      if (ds >= 0 && canTakeRef.current(ds)) e.preventDefault();
+    };
+    el.addEventListener('touchstart', onStart, { passive: false });
+    return () => el.removeEventListener('touchstart', onStart);
+  }, [mode]);
   /** A discard waiting while staged melds are not laid down yet. */
   const [askDiscard, setAskDiscard] = useState<Tile | null>(null);
   const colors = gameColors(view.settings);
@@ -349,6 +371,7 @@ export function Table(props: TableProps) {
   const pendingDrop = useRef<{ key: string; ids: number[] } | null>(null);
 
   /** Whether the top tile of another player's discard stack can be taken now. */
+  canTakeRef.current = (s: number) => canTakeFrom(s);
   function canTakeFrom(s: number): boolean {
     if (view.phase !== 'play' || !myTurn || view.turnIndex === 0 || s === seat || !view.discards[s]?.top) return false;
     const turn = view.turn;
@@ -810,7 +833,7 @@ export function Table(props: TableProps) {
         <>
         {/* The turn banner sits above the 3D table, hint text included, on every screen (Dave, 2026-12-19). */}
         <div className={`bannerstrip ${swapping ? 'swap' : ''}`}>{bannerEl}</div>
-        <section className="scene3d">
+        <section className="scene3d" ref={sceneRef}>
           <Scene3D
             view={view}
             material={look.material}

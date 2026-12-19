@@ -855,3 +855,9 @@ button.hintbtn { white-space: nowrap; }
   .scorepill .picon, .scorepill .conn { display: none; }
   .scorepill .spname { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 }
+/* Phones: the page scrolls with a finger on the 3D table, and the rack stays at the bottom of the screen (Dave, 2026-12-19). */
+@media (max-width: 760px) {
+  .scene3d { touch-action: pan-y; }
+  section.mine { position: sticky; bottom: 0; z-index: 20; box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.35); background: #1a4a31; }
+  section.mine .controls .foot > .muted.small { display: none; }
+}

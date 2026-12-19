@@ -728,6 +728,9 @@ function Picker(props: { pickRef: MutableRefObject<((x: number, y: number) => st
         for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
           const k = o.userData?.drop as string | undefined;
           if (k && !keys.includes(k)) keys.push(k);
+          // Which discard stack is under the finger (phones decide between scrolling and dragging by it).
+          const dsId = o.userData?.id as string | undefined;
+          if (typeof dsId === 'string' && dsId.startsWith('ds:') && !keys.includes(`at${dsId}`)) keys.push(`at${dsId}`);
           // The tile under the pointer, so a drop can tell which end of a meld it is near.
           const id = o.userData?.tile as number | undefined;
           if (id !== undefined && !keys.some((x) => x.startsWith('tile:'))) keys.push(`tile:${id}`);
