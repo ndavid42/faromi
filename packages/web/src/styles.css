@@ -955,3 +955,11 @@ html:has(.modal), body:has(.modal) { overflow: hidden; }
 .rack .tile .dot { width: calc(var(--tw) * 0.167); height: calc(var(--tw) * 0.167); }
 .dragghost .tile .dot { width: calc(var(--gw) * 0.167); height: calc(var(--gw) * 0.167); }
 .shapes .rack .tile .dot, .shapes .dragghost .tile .dot { width: calc(var(--tw, var(--gw)) * 0.23); height: calc(var(--tw, var(--gw)) * 0.23); }
+/* Selected and new tiles: tinted wood and a soft glow instead of a frame (Dave chose A, 2026-12-19).
+   The inset shadow tints the wood only; the colour panel (::before) sits above it. */
+.tile.selected { outline: none; box-shadow: inset 0 0 0 100px rgba(255, 205, 70, 0.42), 0 0 0 1px rgba(255, 214, 90, 0.9), 0 0 14px 3px rgba(255, 200, 60, 0.75), 0 6px 10px rgba(0, 0, 0, 0.3); }
+.tile.selected > .tedge { box-shadow: inset 0 0 0 20px rgba(255, 205, 70, 0.42); }
+.tile.fresh, .rack .tile.fresh { box-shadow: inset 0 0 0 100px rgba(110, 200, 255, 0.38), 0 0 0 1px rgba(140, 215, 255, 0.9), 0 0 14px 3px rgba(110, 200, 255, 0.7); }
+.tile.fresh > .tedge { box-shadow: inset 0 0 0 20px rgba(110, 200, 255, 0.38); }
+.tile.fresh::after { display: none; }
+.tile.fresh.selected { box-shadow: inset 0 0 0 100px rgba(255, 205, 70, 0.42), 0 0 0 1px rgba(255, 214, 90, 0.9), 0 0 14px 3px rgba(255, 200, 60, 0.75), 0 6px 10px rgba(0, 0, 0, 0.3); }
