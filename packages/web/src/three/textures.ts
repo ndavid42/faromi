@@ -166,7 +166,7 @@ export function faceTexture(material: Material, design: TileDesign, tile: Tile, 
   } else {
     ink = PLASTIC_INK[tile.color];
   }
-  if (tile.joker) smiley(ctx, W / 2, H * 0.4, 93, ink, 15);
+  if (tile.joker) smiley(ctx, W / 2, H * 0.4, 62, ink, 12);
   else {
     ctx.fillStyle = ink;
     ctx.font = font(numPx);
