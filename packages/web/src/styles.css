@@ -861,3 +861,7 @@ button.hintbtn { white-space: nowrap; }
   section.mine { position: sticky; bottom: 0; z-index: 20; box-shadow: 0 -8px 18px rgba(0, 0, 0, 0.35); background: #1a4a31; }
   section.mine .controls .foot > .muted.small { display: none; }
 }
+
+/* An open window keeps the page behind it still (wheel, touchpad and touch scrolling). */
+html:has(.modal), body:has(.modal) { overflow: hidden; }
+.modal, .modal * { overscroll-behavior: contain; }
