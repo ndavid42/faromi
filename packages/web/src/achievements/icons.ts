@@ -15,12 +15,13 @@ export const GROUP_COLORS: Record<BadgeGroup, [string, string]> = {
   online: ['#1f9a9a', '#13706f'],
 };
 
-const W = 'fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"';
+const STROKE = 'stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"';
+const W = `fill="none" ${STROKE}`;
 const F = 'fill="#fff"';
 const txt = (s: string, size = 18, y = 40) =>
   `<text x="32" y="${y}" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="${size}" ${F}>${s}</text>`;
 const tile = (x: number, y: number, r = 0, s = 1) =>
-  `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><rect x="-6" y="-8.5" width="12" height="17" rx="2.5" ${W}/><circle cx="0" cy="4" r="1.6" ${F}/></g>`;
+  `<g transform="translate(${x} ${y}) rotate(${r}) scale(${s})"><rect x="-6" y="-8.5" width="12" height="17" rx="2.5" fill="currentColor" ${STROKE}/><circle cx="0" cy="4" r="1.6" ${F}/></g>`;
 const smiley = (x: number, y: number, s = 1) =>
   `<g transform="translate(${x} ${y}) scale(${s})"><circle r="9" ${W}/><circle cx="-3.2" cy="-2.2" r="1.4" ${F}/><circle cx="3.2" cy="-2.2" r="1.4" ${F}/><path d="M-4.5 2.5 Q0 7 4.5 2.5" ${W}/></g>`;
 const star = (x: number, y: number, r: number) => {
@@ -31,8 +32,10 @@ const star = (x: number, y: number, r: number) => {
   }).join(' ');
   return `<polygon points="${p}" ${F}/>`;
 };
-const fan = `${tile(22, 36, -18)}${tile(32, 33, 0)}${tile(42, 36, 18)}`;
+const fan = `${tile(20, 37, -18, 1.3)}${tile(44, 37, 18, 1.3)}${tile(32, 33, 0, 1.3)}`;
 const crown = (y = 16, s = 1) => `<g transform="translate(32 ${y}) scale(${s})"><path d="M-11 5 L-11 -4 L-5.5 1 L0 -6 L5.5 1 L11 -4 L11 5 Z" ${F}/></g>`;
+const robot = (x: number, y: number, s = 1) =>
+  `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -8 V-11" ${W}/><circle cy="-12" r="1.8" ${F}/><rect x="-7" y="-8" width="14" height="12" rx="3" ${F}/><circle cx="-3" cy="-2.5" r="1.7" fill="currentColor"/><circle cx="3" cy="-2.5" r="1.7" fill="currentColor"/><path d="M-3 1.2 H3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M-9.5 -4 V0 M9.5 -4 V0" ${W}/></g>`;
 const person = (x: number, y: number, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><circle cy="-6" r="4" ${F}/><path d="M-7 7 Q-7 -1 0 -1 Q7 -1 7 7 Z" ${F}/></g>`;
 const sack = (s = 1, y = 0) =>
   `<g transform="translate(32 ${34 + y}) scale(${s})"><path d="M-6 -14 L6 -14 L3 -8 Q14 -2 13 9 Q12 16 0 16 Q-12 16 -13 9 Q-14 -2 -3 -8 Z" ${W}/><path d="M-4 -8 L4 -8" ${W}/></g>`;
@@ -51,7 +54,7 @@ export interface BadgeDef {
 export const BADGES: BadgeDef[] = [
   { id: 'rummy', group: 'rummy', hu: ['Táblás', 'Nyerj egy fordulót táblagyőzelemmel.'], en: ['Going rummy', 'Win a round by going rummy.'], glyph: fan },
   { id: 'super', group: 'rummy', hu: ['Szupertábla', 'Nyerj szupertáblával (kint a 2. körben).'], en: ['Super rummy', 'Win with a super rummy (out in cycle 2).'], glyph: `${fan}${star(48, 15, 7)}${star(16, 15, 5)}` },
-  { id: 'rummyMaster', group: 'rummy', hu: ['Táblamester', '10 táblagyőzelem összesen.'], en: ['Rummy master', '10 times going rummy.'], glyph: `${crown(15, 0.9)}${tile(22, 40, -18)}${tile(32, 38, 0)}${tile(42, 40, 18)}` },
+  { id: 'rummyMaster', group: 'rummy', hu: ['Táblamester', '10 táblagyőzelem összesen.'], en: ['Rummy master', '10 times going rummy.'], glyph: `${crown(15, 0.9)}${tile(21, 42, -18, 1.15)}${tile(43, 42, 18, 1.15)}${tile(32, 39, 0, 1.15)}` },
   { id: 'faceUp', group: 'rummy', hu: ['Adulappal ki', 'Menj ki az adulappal.'], en: ['Out with the face-up', 'Go out with the face-up tile.'], glyph: `${tile(32, 36, -10, 1.5)}${star(46, 17, 7)}` },
   { id: 'firstRob', group: 'rob', hu: ['Első zsákmány', 'Rabolj először.'], en: ['First loot', 'Rob for the first time.'], glyph: sack() },
   { id: 'bigHaul', group: 'rob', hu: ['Nagy fogás', '100+ rabolt pont egy fordulóban.'], en: ['Big haul', 'Rob 100+ points in one round.'], glyph: `${sack(0.9, -3)}${txt('100', 11, 40)}` },
@@ -63,7 +66,7 @@ export const BADGES: BadgeDef[] = [
   { id: 'comeback', group: 'win', hu: ['Fordulat', 'Nyerj partit úgy, hogy az 5. forduló után utolsó voltál.'], en: ['Comeback', 'Win a match after being last after round 5.'], glyph: `<path d="M18 48 V30 Q18 18 30 18 H44" ${W}/><path d="M38 11 L45 18 L38 25" ${W}/><circle cx="18" cy="50" r="3" ${F}/>` },
   { id: 'botBeater', group: 'win', hu: ['Gépverő', 'Nyerj partit 3 nehéz gép ellen (tipp nélkül).'], en: ['Bot beater', 'Win a match against 3 hard bots (no hints).'], glyph: `<rect x="17" y="20" width="30" height="24" rx="5" ${W}/><path d="M32 20 V13" ${W}/><circle cx="32" cy="12" r="2.5" ${F}/><path d="M23 28 l5 5 M28 28 l-5 5 M36 28 l5 5 M41 28 l-5 5" ${W}/><path d="M25 39 H39" ${W}/>` },
   { id: 'allSix', group: 'win', hu: ['Mind a hat', 'Nyerj meg mind a 6 fordulótípust legalább egyszer.'], en: ['All six', 'Win each of the 6 round types.'], glyph: `<rect x="14" y="14" width="36" height="36" rx="7" ${W}/>${[[24, 23], [24, 32], [24, 41], [40, 23], [40, 32], [40, 41]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" ${F}/>`).join('')}` },
-  { id: 'wholeGang', group: 'win', hu: ['Névsor', 'Győzd le mind a 7 gépi játékost egy-egy partiban.'], en: ['The whole gang', 'Beat each of the 7 bots in a match.'], glyph: `${person(20, 27, 0.75)}${person(32, 25, 0.75)}${person(44, 27, 0.75)}${person(26, 43, 0.75)}${person(38, 43, 0.75)}${person(14, 43, 0.75)}${person(50, 43, 0.75)}` },
+  { id: 'wholeGang', group: 'win', hu: ['Névsor', 'Győzd le mind a 7 gépi játékost egy-egy partiban.'], en: ['The whole gang', 'Beat each of the 7 bots in a match.'], glyph: `${robot(18, 24, 0.66)}${robot(32, 22, 0.66)}${robot(46, 24, 0.66)}${robot(11, 45, 0.66)}${robot(25, 45, 0.66)}${robot(39, 45, 0.66)}${robot(53, 45, 0.66)}` },
   { id: 'deadHeat', group: 'win', hu: ['Holtverseny', 'Osztozz az első helyen.'], en: ['Dead heat', 'Share first place in a match.'], glyph: `<rect x="12" y="30" width="18" height="18" rx="2" ${F}/><rect x="34" y="30" width="18" height="18" rx="2" ${F}/>${star(21, 20, 7)}${star(43, 20, 7)}` },
   { id: 'club1000', group: 'points', hu: ['Ezres klub', '1000+ pont egy partiban.'], en: ['1000 club', '1000+ points in one match.'], glyph: `${txt('1000', 17, 39)}<path d="M12 46 H52" ${W}/>` },
   { id: 'clean', group: 'points', hu: ['Tiszta parti', 'Egy egész parti −100 nélkül.'], en: ['Clean match', 'A whole match without a −100.'], glyph: `<path d="M32 11 L50 18 V31 Q50 45 32 53 Q14 45 14 31 V18 Z" ${W}/><path d="M23 32 L30 39 L42 25" ${W}/>` },
