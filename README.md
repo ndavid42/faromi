@@ -23,7 +23,8 @@ that follows our house rules exactly, with online play, computer opponents and a
 - **AI opponents with personalities.** Seven named bots on three levels: Kata the beginner, Bence the
   bold robber, Olga who is careful about what she discards, and on Hard, Zoli, who counts every
   tile he has seen and never feeds the next player. They see only what a real player would see,
-  and they take part in the secret tile swap too.
+  and they take part in the secret tile swap too. The hard bots even hold their melds back to go
+  rummy when only a few tiles are missing, and bots agree to end a round that is truly stuck.
 - **Online multiplayer.** Create a private table, share a 4-letter code or an invite link, and fill
   empty seats with bots. The server checks every move, and players who drop out get their seat
   back when they reconnect.
@@ -52,18 +53,30 @@ that follows our house rules exactly, with online play, computer opponents and a
   smaller tiles and a rack that stays at the bottom of the screen.
 - **It feels like a table.** Tiles glide from the talon, from other players' racks and between
   melds, in 2D and 3D. Wooden clicks and chimes (made with Web Audio, with a mute button),
-  confetti for a won round, and a podium with medals and fireworks at the end of the match.
+  confetti for a won round, a big golden banner when someone goes rummy, and a podium with medals
+  and fireworks at the end of the match.
 - **Hungarian first, English too.** The game follows your browser's language, with a flag to switch.
 - **Your own look.** Wood or plastic tiles, a painted panel or coloured numbers, a green or black
   fourth colour, colour-blind friendly and high-contrast palettes with optional shapes, and a choice
   of tablecloth and rack, all picked from pictures with a live preview and changeable mid-game.
   Each player sees their own choice.
+- **Achievements.** 34 of them, from your first robbery to a super rummy, each drawn as a little
+  wooden tile like the ones in my set. A small popup at the top of the screen announces a new one,
+  and signed-in players keep them on their profile across devices.
+- **Highlights and statistics.** At the end of a match, every round's points in a table (a box
+  around going rummy, a double box around a super rummy) and the match's highlights: the top
+  robber, the fastest way out, the best round. Your own statistics show your average points, wins
+  and −100s per round type, so you can see which round is your weak spot.
 - **What's new.** After an update, returning players get a short list of what changed, and the
   full version history is a click away.
 
 <p>
   <img src="docs/images/game.webp" alt="The same game in the flat 2D view" width="49%">
   <img src="docs/images/home-hu.webp" alt="The start page in Hungarian: play on this device against bots or online" width="49%">
+</p>
+<p>
+  <img src="docs/images/match-over-hu.webp" alt="The end of a match: the podium, every round's points and the match highlights" width="58%">
+  <img src="docs/images/achievements-hu.webp" alt="The achievements page: badges drawn as small wooden tiles, locked ones in grey" width="39%">
 </p>
 <p>
   <img src="docs/images/look-hu.webp" alt="The Look window: a live preview and picture cards for tile material, pattern and colours" width="62%">

@@ -13,6 +13,26 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.10',
+    date: '2026-12-20',
+    hu: [
+      'Kitüntetések: 34 megszerezhető kitüntetés kis fa lapokként, felül felugró értesítéssel. A kezdőlapon a 🏆 gomb mutatja mindet. Bejelentkezve a profilodon is megmaradnak.',
+      'A römiparti végén a legjobb pillanatok: ki rabolt a legtöbbet, ki ment ki a leggyorsabban, melyik volt a legjobb forduló.',
+      'Saját statisztika a Ranglista oldalon: átlagpont, győzelem és −100 fordulótípusonként.',
+      'Ha valaki táblagyőzelmet ér el, nagy arany felirat jelenik meg mindenkinél, a sajátodnál tűzijáték is.',
+      'A gépek elfogadják egy elakadt forduló befejezését, és a 🏳 gomb jelzi, ha valaki befejezné.',
+      'Javítva: csak gépekkel játszva egy elakadt forduló soha nem ért véget.',
+    ],
+    en: [
+      'Achievements: 34 to earn, drawn as little wooden tiles, with a popup at the top. The 🏆 button on the start page shows them all. Signed in, they are kept on your profile too.',
+      'At the end of a match, its highlights: the top robber, the fastest way out, the best round.',
+      'Your own statistics on the Leaderboard page: average points, wins and −100s per round type.',
+      'When someone goes rummy, a big golden banner shows for everyone, with fireworks for your own.',
+      'Bots agree to end a stuck round, and the 🏳 button shows when someone wants to end.',
+      'Fixed: with bots only, a stuck round never ended.',
+    ],
+  },
+  {
     version: '0.9.1',
     date: '2026-12-20',
     hu: [
