@@ -1033,7 +1033,7 @@ html:has(.modal), body:has(.modal) { overflow: hidden; }
 /* Achievements: unlock popup at the top (Xbox-style) and the grid page (Dave, 2026-12-20). */
 .achtoast {
   position: fixed; top: 12px; left: 50%; z-index: 80; transform: translateX(-50%);
-  display: flex; align-items: center; gap: 12px; padding: 7px 22px 7px 9px; border-radius: 40px; cursor: pointer;
+  display: flex; align-items: center; gap: 12px; padding: 8px 22px 8px 8px; border-radius: 14px; cursor: pointer;
   background: #0f2a1c; border: 2px solid var(--accent); color: #fff; max-width: calc(100vw - 24px);
   box-shadow: 0 0 22px rgba(242, 193, 78, .45), 0 8px 24px rgba(0,0,0,.5);
   animation: ach-in .45s cubic-bezier(.2, 1.4, .4, 1) both, ach-out .4s ease-in 3.8s forwards;
