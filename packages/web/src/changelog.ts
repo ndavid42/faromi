@@ -13,6 +13,22 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '0.9.1',
+    date: '2026-12-20',
+    hu: [
+      'A römiparti végén minden forduló pontjai külön oszlopban, a forduló győztese csillaggal. A táblagyőzelem keretet, a szupertábla dupla keretet kap.',
+      'Új játéknál 🎲 Véletlen gépek: a gépi játékosok helyére véletlen, különböző gépek kerülnek.',
+      'A nehéz gépek (Zoli, Erzsi) most táblagyőzelemre is játszanak: ha már csak pár lap hiányzik, visszatartják a lerakást, és egyszerre raknak le mindent.',
+      'Javítva: 3D-ben az asztalon túl nagy volt a dzsókerek mosolya.',
+    ],
+    en: [
+      'At the end of a match every round’s points have their own column, the round winner starred. Going rummy gets a box, a super rummy a double box.',
+      'New game: 🎲 Random bots puts different random bots in the bot seats.',
+      'The hard bots (Zoli, Erzsi) now go for rummy too: when only a few tiles are missing they hold back and lay everything at once.',
+      'Fixed: the jokers’ smileys were too big on the 3D table.',
+    ],
+  },
+  {
     version: '0.9',
     date: '2026-12-19',
     hu: [
