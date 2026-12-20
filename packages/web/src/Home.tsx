@@ -358,10 +358,23 @@ function PlayersEditor(props: { lang: Lang; setup: Setup; setSetup: (s: Setup) =
   const { lang, setup } = props;
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   const setBot = (i: number, v: string | null) => props.setSetup({ ...setup, bots: setup.bots.map((b, j) => (j === i ? v : b)) });
+  const botSeats = setup.bots.slice(0, setup.count).filter(Boolean).length;
+  // Every bot seat gets a random bot, each a different one, so the levels come out mixed (Dave, 2026-12-20).
+  const randomBots = () => {
+    const pool = PERSONALITIES.map((p) => p.id);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+    }
+    props.setSetup({ ...setup, bots: setup.bots.map((b, i) => (b && i < setup.count ? pool.pop()! : b)) });
+  };
   return (
     <section className="modalsection">
       <div className="rowline">
         <h2>{t('players')}</h2>
+        <button className="ghost randombots" disabled={botSeats === 0} title={t('randomBotsHint')} onClick={randomBots}>
+          🎲 {t('randomBots')}
+        </button>
         <div className="seg">
           {[2, 3, 4].map((n) => (
             <button key={n} className={n === setup.count ? 'on' : ''} onClick={() => props.setSetup({ ...setup, count: n })}>

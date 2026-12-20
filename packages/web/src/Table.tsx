@@ -1419,44 +1419,84 @@ function Scores(props: {
       </button>
       <h1>{over ? t('matchOver') : t('roundOver')}</h1>
       {over ? <Podium lang={lang} names={names} isBot={props.isBot} view={game} ratings={props.ratings} /> : null}
-      <p>
-        {t('round', { n: game.round })}:{' '}
-        {last.winner !== null ? t('won', { name: names[last.winner]!, type: winName(lang, last.winType!) }) : t('noWinner')}
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th />
-            <th>{t('meldPts')}</th>
-            <th>{t('stolenPts')}</th>
-            <th>{t('rackPts')}</th>
-            <th>{t('bonus')}</th>
-            <th>{t('roundTotal')}</th>
-            <th>{t('matchTotal')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {names.map((n, i) => {
-            const s = last.scores[i]!;
-            return (
+      {over && game.roundResults.length > 1 ? (
+        // After the last round the match table: every round's points as a column (Dave, 2026-12-20).
+        <table className="matchtable">
+          <thead>
+            <tr>
+              <th />
+              {game.roundResults.map((_, r) => (
+                <th key={r} title={t('round', { n: r + 1 })}>
+                  {r + 1}.
+                </th>
+              ))}
+              <th title={t('matchTotal')}>
+                <span className="longlbl">{t('matchTotal')}</span>
+                <span className="shortlbl">Σ</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {names.map((n, i) => (
               <tr key={i}>
                 <th>
                   <PlayerIcon bot={props.isBot(i)} />
                   {n}
                 </th>
-                <td>{s.meldPoints}</td>
-                <td>{s.stolenPoints}</td>
-                <td>{s.noMeld ? '–' : s.rackPoints ? `−${s.rackPoints}` : 0}</td>
-                <td>{s.bonus}</td>
+                {game.roundResults.map((rr, r) => (
+                  <td key={r} className={rr.winner === i ? 'roundwin' : ''} title={rr.winner === i ? winName(lang, rr.winType!) : undefined}>
+                    {rr.scores[i]!.total}
+                  </td>
+                ))}
                 <td>
-                  <strong>{s.total}</strong>
+                  <strong>{game.totals[i]}</strong>
                 </td>
-                <td>{game.totals[i]}</td>
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+      <>
+      <p>
+          {t('round', { n: game.round })}:{' '}
+          {last.winner !== null ? t('won', { name: names[last.winner]!, type: winName(lang, last.winType!) }) : t('noWinner')}
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th />
+              <th>{t('meldPts')}</th>
+              <th>{t('stolenPts')}</th>
+              <th>{t('rackPts')}</th>
+              <th>{t('bonus')}</th>
+              <th>{t('roundTotal')}</th>
+              <th>{t('matchTotal')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {names.map((n, i) => {
+              const s = last.scores[i]!;
+              return (
+                <tr key={i}>
+                  <th>
+                    <PlayerIcon bot={props.isBot(i)} />
+                    {n}
+                  </th>
+                  <td>{s.meldPoints}</td>
+                  <td>{s.stolenPoints}</td>
+                  <td>{s.noMeld ? '–' : s.rackPoints ? `−${s.rackPoints}` : 0}</td>
+                  <td>{s.bonus}</td>
+                  <td>
+                    <strong>{s.total}</strong>
+                  </td>
+                  <td>{game.totals[i]}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </>
+      )}
       <div className="actions">
         {!over && (
           <button className="primary big" disabled={!!props.waitingFor} onClick={props.onNext}>

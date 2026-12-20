@@ -12,6 +12,8 @@ const T = {
   jokers: ['Dzsókerek', 'Jokers'],
   fourthColor: ['Negyedik szín', 'Fourth colour'],
   look: ['Megjelenés', 'Look'],
+  randomBots: ['Véletlen gépek', 'Random bots'],
+  randomBotsHint: ['Minden gépi helyre véletlenszerűen választott gép, vegyes nehézséggel', 'A random bot in every bot seat, with mixed levels'],
   lookTiles: ['Lapok', 'Tiles'],
   lookTable: ['Asztal', 'Table'],
   lookOther: ['Egyéb', 'Other'],

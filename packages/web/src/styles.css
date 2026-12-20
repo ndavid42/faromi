@@ -970,3 +970,16 @@ html:has(.modal), body:has(.modal) { overflow: hidden; }
 }
 .rack .tile.selected::after, .rack .tile.fresh::after { top: calc(-1 * var(--edge)); border-radius: 4px; }
 .tile.selected::after { box-shadow: 0 0 0 1px rgba(255, 214, 90, 0.9), 0 0 14px 3px rgba(255, 200, 60, 0.75); }
+/* Match-over table: one column per round; the round's winner marked. */
+.matchtable td { text-align: center; font-variant-numeric: tabular-nums; }
+.matchtable td.roundwin { color: var(--accent); font-weight: 800; }
+.matchtable td.roundwin::after { content: ' ★'; font-size: 0.75em; }
+.rowline .randombots { margin-left: auto; padding: 6px 12px; font-size: 0.9rem; }
+.matchtable td, .matchtable th { white-space: nowrap; }
+@media (max-width: 760px) {
+  .matchtable { font-size: 0.82rem; }
+  .matchtable td, .matchtable th { padding: 6px 3px; }
+  .matchtable td.roundwin::after { content: '★'; font-size: 0.7em; vertical-align: super; }
+}
+.matchtable .shortlbl { display: none; }
+@media (max-width: 760px) { .matchtable .longlbl { display: none; } .matchtable .shortlbl { display: inline; } }
