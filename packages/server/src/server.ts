@@ -1,5 +1,5 @@
 /** The game server: serves the web page and runs private tables over a WebSocket at /ws. */
-import { type JsonWebKey, randomInt } from 'node:crypto';
+import { type JsonWebKey, createHash, randomInt } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
 import { dirname, join } from 'node:path';
@@ -69,6 +69,32 @@ export class GameServer {
     await new Promise<void>((resolve) => this.wss.close(() => resolve()));
     await new Promise<void>((resolve) => this.http.close(() => resolve()));
     this.db.close();
+  }
+
+  private files = new Map<string, { mtime: number; size: number; body: Buffer; etag: string }>();
+  /** A served file from memory, read again only when it changes on disk, with an ETag for 304 replies. */
+  private cached(path: string): { body: Buffer; etag: string } {
+    const st = statSync(path);
+    let f = this.files.get(path);
+    if (!f || f.mtime !== st.mtimeMs || f.size !== st.size) {
+      const body = readFileSync(path);
+      f = { mtime: st.mtimeMs, size: st.size, body, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+      this.files.set(path, f);
+    }
+    return f;
+  }
+
+  /** Sends a file, or 304 Not Modified when the browser already has this version (Cloudflare may weaken the ETag: W/ is ignored). */
+  private sendFile(req: IncomingMessage, res: ServerResponse, path: string, type: string, cache: string): void {
+    const f = this.cached(path);
+    const tags = (req.headers['if-none-match'] ?? '').split(',').map((t) => t.trim().replace(/^W\//, ''));
+    if (tags.includes(f.etag)) {
+      res.writeHead(304, { etag: f.etag, 'cache-control': cache });
+      res.end();
+      return;
+    }
+    res.writeHead(200, { 'content-type': type, 'cache-control': cache, etag: f.etag, 'content-length': f.body.length });
+    res.end(f.body);
   }
 
   private build: { mtime: number; build: string } | null = null;
@@ -162,8 +188,7 @@ export class GameServer {
       if (existsSync(file)) {
         // The service worker must be checked for updates on every visit.
         const cache = url.pathname === '/sw.js' ? 'no-cache' : 'public, max-age=86400';
-        res.writeHead(200, { 'content-type': asset, 'cache-control': cache });
-        res.end(readFileSync(file));
+        this.sendFile(req, res, file, asset, cache);
         return;
       }
     }
@@ -171,8 +196,7 @@ export class GameServer {
       res.writeHead(404).end('Not found');
       return;
     }
-    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
-    res.end(readFileSync(this.opts.pagePath));
+    this.sendFile(req, res, this.opts.pagePath, 'text/html; charset=utf-8', 'no-cache');
   }
 
   private onConnection(ws: WebSocket): void {

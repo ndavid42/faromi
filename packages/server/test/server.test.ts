@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -75,6 +75,27 @@ async function boot(dataFile?: string) {
 }
 
 describe('game server', () => {
+  it('serves the page from memory with an ETag and answers 304 when unchanged', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'faromi-page-'));
+    const page = join(dir, 'index.html');
+    writeFileSync(page, '<html><head><meta name="faromi-build" content="abc"></head>v1</html>');
+    server = new GameServer({ port: 0, botDelay: 0, pagePath: page });
+    const port = await server.listen();
+    const r1 = await fetch(`http://localhost:${port}/`);
+    const etag = r1.headers.get('etag')!;
+    expect(r1.status).toBe(200);
+    expect(await r1.text()).toContain('v1');
+    expect(etag).toMatch(/^".+"$/);
+    expect((await fetch(`http://localhost:${port}/`, { headers: { 'if-none-match': etag } })).status).toBe(304);
+    expect((await fetch(`http://localhost:${port}/`, { headers: { 'if-none-match': `W/${etag}` } })).status).toBe(304);
+    // A new build changes the page: the old ETag gets the new page.
+    writeFileSync(page, '<html><head><meta name="faromi-build" content="def"></head>v2 longer</html>');
+    const r3 = await fetch(`http://localhost:${port}/`, { headers: { 'if-none-match': etag } });
+    expect(r3.status).toBe(200);
+    expect(await r3.text()).toContain('v2');
+    expect(r3.headers.get('etag')).not.toBe(etag);
+  });
+
   it('creates a table, lets a friend join by code, and starts', async () => {
     const port = await boot();
     const host = new Client(port);
