@@ -8,3 +8,4 @@ export * from './view.js';
 export * from './arrange.js';
 export * from './log.js';
 export * from './protocol.js';
+export * from './stats.js';

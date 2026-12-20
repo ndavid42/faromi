@@ -4,7 +4,7 @@
  *   POST /api/auth/email    { email }               sends a 6-digit code
  *   POST /api/auth/verify   { email, code, name? }  -> { token, account }
  *   POST /api/auth/google   { credential }          -> { token, account }
- *   GET  /api/me            -> { account, history, stats, achievements }   (Authorization: Bearer <token>)
+ *   GET  /api/me            -> { account, history, stats, roundStats, achievements }   (Authorization: Bearer <token>)
  *   POST /api/achievements  { items: [{ id, at }] } -> { achievements }   (merges unlocked achievements)
  *   POST /api/me            { name }                -> { account }
  *   POST /api/logout
@@ -147,7 +147,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, opts:
       case 'GET /api/me': {
         const user = db.userBySession(tokenOf(req));
         if (!user) return json(res, 401, { error: 'Not signed in.' }), true;
-        return json(res, 200, { account: db.account(user), history: db.history(user.id), stats: db.stats(user.id), achievements: db.achievements(user.id) }), true;
+        return json(res, 200, { account: db.account(user), history: db.history(user.id), stats: db.stats(user.id), roundStats: db.roundStats(user.id), achievements: db.achievements(user.id) }), true;
       }
 
       case 'POST /api/achievements': {

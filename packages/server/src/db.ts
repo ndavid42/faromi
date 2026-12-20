@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { AccountInfo, LeaderRow, MatchSummary, PlayerStats } from '@faromi/engine';
+import { type AccountInfo, type LeaderRow, type MatchSummary, type PersonalStats, type PlayerStats, type RoundLog, personalStatsOf } from '@faromi/engine';
 import { START_RATING } from './elo.js';
 
 export interface UserRow {
@@ -25,6 +25,8 @@ export interface MatchPlayerInput {
   place: number;
   ratingBefore: number | null;
   ratingAfter: number | null;
+  /** Per-round details, kept for signed-in players' statistics. */
+  rounds?: RoundLog[];
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -86,6 +88,24 @@ export class Db {
         id TEXT NOT NULL,
         at INTEGER NOT NULL,
         PRIMARY KEY (user_id, id)
+      );
+      CREATE TABLE IF NOT EXISTS round_stats (
+        match_id INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+        seat INTEGER NOT NULL,
+        idx INTEGER NOT NULL,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        r INTEGER NOT NULL,
+        pts INTEGER NOT NULL,
+        won TEXT,
+        no_meld INTEGER NOT NULL,
+        robs INTEGER NOT NULL,
+        rob_pts INTEGER NOT NULL,
+        PRIMARY KEY (match_id, seat, idx)
+      );
+      CREATE INDEX IF NOT EXISTS round_stats_user ON round_stats(user_id);
+      CREATE TABLE IF NOT EXISTS achievement_progress (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+        data TEXT NOT NULL
       );
     `);
   }
@@ -190,8 +210,13 @@ export class Db {
         'INSERT INTO match_players (match_id, seat, user_id, bot, name, total, place, rating_before, rating_after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
       );
       const upd = this.db.prepare('UPDATE users SET rating = ?, rated_games = rated_games + 1 WHERE id = ?');
+      const insRound = this.db.prepare(
+        'INSERT INTO round_stats (match_id, seat, idx, user_id, r, pts, won, no_meld, robs, rob_pts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      );
       for (const p of m.players) {
         ins.run(id, p.seat, p.userId, p.bot, p.name, p.total, p.place, p.ratingBefore, p.ratingAfter);
+        if (p.userId !== null)
+          (p.rounds ?? []).forEach((x, idx) => insRound.run(id, p.seat, idx, p.userId, x.r, x.pts, x.won, x.noMeld ? 1 : 0, x.robs, x.robPts));
         if (m.ranked && p.userId !== null && p.ratingAfter !== null) upd.run(p.ratingAfter, p.userId);
       }
       this.db.exec('COMMIT');
@@ -249,6 +274,16 @@ export class Db {
       const at = Number.isFinite(it.at) && it.at > 0 && it.at <= Date.now() + 60000 ? Math.floor(it.at) : Date.now();
       ins.run(userId, it.id, at);
     }
+  }
+
+  /** Statistics over every online round of a signed-in player (null before the first one). */
+  roundStats(userId: number): PersonalStats | null {
+    const rows = this.db.prepare('SELECT r, pts, won, no_meld, robs, rob_pts FROM round_stats WHERE user_id = ?').all(userId) as {
+      r: number; pts: number; won: string | null; no_meld: number; robs: number; rob_pts: number;
+    }[];
+    return personalStatsOf(
+      rows.map((x) => ({ r: Number(x.r), pts: Number(x.pts), won: (x.won as RoundLog['won']) ?? null, noMeld: !!x.no_meld, robs: Number(x.robs), robPts: Number(x.rob_pts) })),
+    );
   }
 
   stats(userId: number): PlayerStats {

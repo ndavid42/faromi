@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AccountInfo, LeaderRow, MatchSummary, PlayerStats } from '@faromi/engine';
+import type { AccountInfo, LeaderRow, MatchSummary, PersonalStats, PlayerStats } from '@faromi/engine';
 import { checkRating, loadAch, mergeUnlocked, onUnlock } from './achievements';
 import { localHistory, localTable, personalStats, type LocalMatch } from './localHistory';
 import { type Key, type Lang, requirement, tr, translateError } from './i18n';
@@ -234,15 +234,17 @@ export function ProfilePage(props: { lang: Lang; acc: AccountState; onDone: () =
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
   const [history, setHistory] = useState<MatchSummary[] | null>(null);
   const [stats, setStats] = useState<PlayerStats | null>(null);
+  const [roundStats, setRoundStats] = useState<PersonalStats | null | undefined>(undefined);
   const [name, setName] = useState(acc.account?.name ?? '');
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     if (!acc.token) return;
-    api<{ account: AccountInfo; history: MatchSummary[]; stats?: PlayerStats }>('me', { token: acc.token }).then(
+    api<{ account: AccountInfo; history: MatchSummary[]; stats?: PlayerStats; roundStats?: PersonalStats | null }>('me', { token: acc.token }).then(
       (d) => {
         acc.setAccount(d.account);
         setHistory(d.history);
         setStats(d.stats ?? null);
+        setRoundStats(d.roundStats ?? null);
       },
       (e: Error) => setError(e.message),
     );
@@ -294,6 +296,7 @@ export function ProfilePage(props: { lang: Lang; acc: AccountState; onDone: () =
         <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} />
         <button disabled={!name.trim() || name.trim() === a.name}>{t('save')}</button>
       </form>
+      {roundStats !== undefined && <OnlineStats lang={lang} st={roundStats} />}
       <h2>{t('history')}</h2>
       {history && history.length === 0 && <p className="muted">{t('noHistory')}</p>}
       {history && history.length > 0 && (
@@ -472,7 +475,6 @@ function MyStats(props: { lang: Lang; list: LocalMatch[]; names: string[] }) {
   const withRounds = props.names.filter((n) => personalStats(props.list, n));
   const [name, setName] = useState(withRounds[0] ?? '');
   const st = name ? personalStats(props.list, name) : null;
-  const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '–');
   return (
     <section className="mystats">
       <h3>{t('myStats')}</h3>
@@ -489,49 +491,78 @@ function MyStats(props: { lang: Lang; list: LocalMatch[]; names: string[] }) {
               ))}
             </div>
           )}
-          <div className="statchips">
-            <span><strong>{st.rounds}</strong> {t('statRounds')}</span>
-            <span><strong>{st.rummy}</strong> {t('statRummy')}</span>
-            <span><strong>{st.superRummy}</strong> {t('statSuper')}</span>
-            <span><strong>{(st.robs / st.rounds).toFixed(1)}</strong> {t('statRobsPerRound')}</span>
-            <span><strong>{st.robPts}</strong> {t('statRobPts')}</span>
-          </div>
-          <table className="history statstable">
-            <thead>
-              <tr>
-                <th>{t('statRoundCol')}</th>
-                <th>{t('statPlayed')}</th>
-                <th>{t('statAvg')}</th>
-                <th>{t('statWin')}</th>
-                <th>{t('statNoMeld')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {st.byRound.map((b) => {
-                const played = st.byRound.filter((x) => x.played > 0);
-                const best = played.length > 1 && b.played > 0 && b.avg === Math.max(...played.map((x) => x.avg));
-                const worst = played.length > 1 && b.played > 0 && b.avg === Math.min(...played.map((x) => x.avg));
-                return (
-                  <tr key={b.r} className={best ? 'best' : worst ? 'worst' : ''}>
-                    <td>
-                      <span title={requirement(props.lang, b.r)}>
-                        {b.r}. <span className="muted small">{['', '3', '3 + 3', '4', '4 + 4', '5', '5 + 5'][b.r]}</span>
-                      </span>
-                    </td>
-                    <td>{b.played || '–'}</td>
-                    <td>
-                      <strong>{b.played ? b.avg : '–'}</strong>
-                    </td>
-                    <td>{pct(b.wins, b.played)}</td>
-                    <td>{pct(b.noMeld, b.played)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <StatsView lang={props.lang} st={st} />
           <p className="muted small">{t('myStatsNote')}</p>
         </>
       )}
     </section>
+  );
+}
+
+/** The same statistics for a signed-in player's online rounds, kept on the server. */
+function OnlineStats(props: { lang: Lang; st: PersonalStats | null }) {
+  const t = (key: Key, params?: Record<string, string | number>) => tr(props.lang, key, params);
+  return (
+    <section className="mystats">
+      <h2>{t('myStatsOnline')}</h2>
+      {!props.st ? (
+        <p className="muted small">{t('myStatsOnlineNone')}</p>
+      ) : (
+        <>
+          <StatsView lang={props.lang} st={props.st} />
+          <p className="muted small">{t('myStatsOnlineNote')}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function StatsView(props: { lang: Lang; st: PersonalStats }) {
+  const t = (key: Key, params?: Record<string, string | number>) => tr(props.lang, key, params);
+  const st = props.st;
+  const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '–');
+  const played = st.byRound.filter((x) => x.played > 0);
+  return (
+    <>
+      <div className="statchips">
+        <span><strong>{st.rounds}</strong> {t('statRounds')}</span>
+        <span><strong>{st.rummy}</strong> {t('statRummy')}</span>
+        <span><strong>{st.superRummy}</strong> {t('statSuper')}</span>
+        <span><strong>{(st.robs / st.rounds).toFixed(1)}</strong> {t('statRobsPerRound')}</span>
+        <span><strong>{st.robPts}</strong> {t('statRobPts')}</span>
+      </div>
+      <table className="history statstable">
+        <thead>
+          <tr>
+            <th>{t('statRoundCol')}</th>
+            <th>{t('statPlayed')}</th>
+            <th>{t('statAvg')}</th>
+            <th>{t('statWin')}</th>
+            <th>{t('statNoMeld')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {st.byRound.map((b) => {
+            const best = played.length > 1 && b.played > 0 && b.avg === Math.max(...played.map((x) => x.avg));
+            const worst = played.length > 1 && b.played > 0 && b.avg === Math.min(...played.map((x) => x.avg));
+            return (
+              <tr key={b.r} className={best ? 'best' : worst ? 'worst' : ''}>
+                <td>
+                  <span title={requirement(props.lang, b.r)}>
+                    {b.r}. <span className="muted small">{['', '3', '3 + 3', '4', '4 + 4', '5', '5 + 5'][b.r]}</span>
+                  </span>
+                </td>
+                <td>{b.played || '–'}</td>
+                <td>
+                  <strong>{b.played ? b.avg : '–'}</strong>
+                </td>
+                <td>{pct(b.wins, b.played)}</td>
+                <td>{pct(b.noMeld, b.played)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </>
   );
 }

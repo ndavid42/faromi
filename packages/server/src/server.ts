@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { type IncomingMessage, type Server, type ServerResponse, createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { WebSocket, WebSocketServer } from 'ws';
-import { type ClientMsg, type RatingChange, type ServerMsg, DEFAULT_SETTINGS, RANKED_RULES, type Settings, standings } from '@faromi/engine';
+import { type ClientMsg, type RatingChange, type ServerMsg, DEFAULT_SETTINGS, RANKED_RULES, type Settings, roundLogs, standings } from '@faromi/engine';
 import { PERSONALITIES } from '@faromi/ai';
 import { type MailSender, handleApi } from './auth.js';
 import { handleClientError } from './errors.js';
@@ -122,6 +122,7 @@ export class GameServer {
         place: placeOf(i),
         ratingBefore: room.ranked ? rated[i]!.rating : null,
         ratingAfter: after ? after[i]! : null,
+        rounds: accounts[i] ? roundLogs(g.roundResults, g.settings, i) : undefined,
       })),
     });
     return after ? rated.map((r, i) => ({ before: Math.round(r.rating), after: Math.round(after![i]!) })) : null;

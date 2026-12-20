@@ -64,14 +64,22 @@ describe('database', () => {
       ranked: true,
       settings: {},
       players: [
-        { seat: 0, userId: u.id, bot: null, name: 'X', total: 300, place: 1, ratingBefore: 1500, ratingAfter: 1520 },
-        { seat: 1, userId: null, bot: 'bence', name: 'Bence', total: 100, place: 2, ratingBefore: 1400, ratingAfter: 1400 },
+        {
+          seat: 0, userId: u.id, bot: null, name: 'X', total: 300, place: 1, ratingBefore: 1500, ratingAfter: 1520,
+          rounds: [
+            { r: 1, pts: 150, won: 'rummy', noMeld: false, robs: 2, robPts: 15 },
+            { r: 2, pts: 150, won: null, noMeld: false, robs: 0, robPts: 0 },
+          ],
+        },
+        { seat: 1, userId: null, bot: 'bence', name: 'Bence', total: 100, place: 2, ratingBefore: 1400, ratingAfter: 1400, rounds: [{ r: 1, pts: 1, won: null, noMeld: true, robs: 0, robPts: 0 }] },
       ],
     });
     expect(db.account(db.userById(u.id)!)).toMatchObject({ rating: 1520, ratedGames: 1 });
     expect(db.history(u.id)[0]!.players[0]).toMatchObject({ me: true, ratingAfter: 1520 });
     expect(db.leaderboard()).toEqual([{ id: u.id, name: 'X', rating: 1520, ratedGames: 1, matches: 1, wins: 1 }]);
     expect(db.stats(u.id)).toEqual({ matches: 1, wins: 1, podiums: 1, bestTotal: 300 });
+    expect(db.roundStats(u.id)).toMatchObject({ rounds: 2, rummy: 1, robs: 2, robPts: 15, byRound: [{ r: 1, played: 1, avg: 150, wins: 1 }, { r: 2, played: 1, wins: 0 }, { r: 3, played: 0 }, {}, {}, {}] });
+    expect(db.roundStats(999)).toBeNull();
     db.deleteSession(token);
     expect(db.userBySession(token)).toBeUndefined();
     db.close();
@@ -215,8 +223,10 @@ describe('accounts on the server', () => {
     expect(board.rows.map((r) => r.name).sort()).toEqual(['Anna', 'Béla']);
     const me = (await (await fetch(`http://localhost:${port}/api/me`, { headers: { authorization: `Bearer ${a.token}` } })).json()) as {
       history: { ranked: boolean; players: { me: boolean }[] }[];
+      roundStats: { rounds: number } | null;
     };
     expect(me.history[0]!.ranked).toBe(true);
+    expect(me.roundStats?.rounds).toBe(6);
     ca.ws.close();
     cb.ws.close();
   }, 90000);
