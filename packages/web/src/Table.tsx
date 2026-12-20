@@ -34,6 +34,7 @@ import { type AchContext, botIdByName, checkRack, checkRoundEnd, eligible, markH
 import { type Highlight, matchHighlights } from './matchHighlights';
 import { type Slots, layoutRack, placeTiles } from './rackLayout';
 import { clothOf, rackOf, useLook } from './look';
+import { shareCard } from './shareCard';
 import { LookWindow } from './LookWindow';
 import { type TipId, TipBar } from './Tips';
 import { type Hint, type Reaction, HintBar, ReactButton, ReactionLayer, hintFor } from './Social';
@@ -1429,6 +1430,41 @@ function MeldView(props: {
   );
 }
 
+/** Match over: the share picture with the standings and the final table (Dave, 2026-12-20). */
+function ShareButton(props: { lang: Lang; names: string[]; view: PlayerView }) {
+  const { look } = useLook();
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const t = (key: Key) => tr(props.lang, key);
+  const v = props.view;
+  return (
+    <button
+      className="outline big"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        shareCard({
+          lang: props.lang,
+          names: props.names,
+          results: v.roundResults,
+          totals: v.totals,
+          melds: v.melds,
+          stolenPts: v.stolen.map((list, s) => list.reduce((a, x) => a + x.points, 0) + (v.substitutePoints[s] ?? 0)),
+          palette: look.palette,
+          material: look.material,
+          design: look.design,
+          onlyRound: v.settings.onlyRound,
+        }).then(
+          (r) => setDone(r === 'downloaded' ? t('shareSaved') : r === 'shared' ? t('shareDone') : null),
+          () => setDone(t('shareFailed')),
+        ).finally(() => setBusy(false));
+      }}
+    >
+      📤 {done ?? t('share')}
+    </button>
+  );
+}
+
 function Scores(props: {
   lang: Lang;
   names: string[];
@@ -1555,6 +1591,7 @@ function Scores(props: {
             </button>
           )
         )}
+        {over && <ShareButton lang={lang} names={names} view={game} />}
         {over && props.onMenu && (
           <button className={props.onRematch ? 'outline big' : 'primary big'} onClick={props.onMenu}>
             {t('mainMenu')}

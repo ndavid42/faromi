@@ -62,11 +62,16 @@ that follows our house rules exactly, with online play, computer opponents and a
   Each player sees their own choice.
 - **Achievements.** 34 of them, from your first robbery to a super rummy, each drawn as a little
   wooden tile like the ones in my set. A small popup at the top of the screen announces a new one,
-  and signed-in players keep them on their profile across devices.
+  and signed-in players keep them, and their progress towards the rest, on their profile across
+  devices.
 - **Highlights and statistics.** At the end of a match, every round's points in a table (a box
   around going rummy, a double box around a super rummy) and the match's highlights: the top
   robber, the fastest way out, the best round. Your own statistics show your average points, wins
-  and −100s per round type, so you can see which round is your weak spot.
+  and −100s per round type, so you can see which round is your weak spot: from this device, and
+  for signed-in players from all their online matches.
+- **A picture to share.** At the end of a match, one tap makes a picture of the result: the
+  standings, every round's points, the final table with everyone's melds as little tiles, and the
+  highlights. On a phone it opens the share sheet; on a computer it is downloaded.
 - **What's new.** After an update, returning players get a short list of what changed, and the
   full version history is a click away.
 
@@ -77,6 +82,9 @@ that follows our house rules exactly, with online play, computer opponents and a
 <p>
   <img src="docs/images/match-over-hu.webp" alt="The end of a match: the podium, every round's points and the match highlights" width="58%">
   <img src="docs/images/achievements-hu.webp" alt="The achievements page: badges drawn as small wooden tiles, locked ones in grey" width="39%">
+</p>
+<p>
+  <img src="docs/images/share-card-hu.webp" alt="The share picture of a finished match: standings, round points, the final table's melds and the highlights" width="40%">
 </p>
 <p>
   <img src="docs/images/look-hu.webp" alt="The Look window: a live preview and picture cards for tile material, pattern and colours" width="62%">

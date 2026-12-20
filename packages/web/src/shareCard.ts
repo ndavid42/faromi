@@ -19,6 +19,8 @@ export interface ShareInput {
   stolenPts?: number[];
   palette?: Palette;
   material?: 'wood' | 'plastic';
+  /** Painted panel with a light number, or a coloured number (ink). Default: by material. */
+  design?: 'painted' | 'ink';
   date?: Date;
   /** Quick game: the one round type played. */
   onlyRound?: number;
@@ -82,13 +84,13 @@ function rr(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: n
   ctx.roundRect(x, y, w, h, r);
 }
 
-function drawTile(ctx: CanvasRenderingContext2D, t: Tile, x: number, y: number, pal: Palette, material: 'wood' | 'plastic'): void {
+function drawTile(ctx: CanvasRenderingContext2D, t: Tile, x: number, y: number, pal: Palette, material: 'wood' | 'plastic', ink = material === 'plastic'): void {
   ctx.save();
-  tileBody(ctx, t, x, y, pal, material);
+  tileBody(ctx, t, x, y, pal, material, ink);
   ctx.restore();
 }
 
-function tileBody(ctx: CanvasRenderingContext2D, t: Tile, x: number, y: number, pal: Palette, material: 'wood' | 'plastic'): void {
+function tileBody(ctx: CanvasRenderingContext2D, t: Tile, x: number, y: number, pal: Palette, material: 'wood' | 'plastic', ink: boolean): void {
   const p = PALETTES[pal];
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.35)';
@@ -104,7 +106,7 @@ function tileBody(ctx: CanvasRenderingContext2D, t: Tile, x: number, y: number, 
   ctx.fill();
   ctx.restore();
   const cx = x + TW / 2;
-  if (material === 'wood') {
+  if (!ink) {
     const fill = p.paint[t.color];
     rr(ctx, x + 3, y + 3, TW - 6, TH - 6, 2.5);
     ctx.fillStyle = fill;
@@ -151,6 +153,7 @@ export function drawShareCard(
   const t = (key: Key, params?: Record<string, string | number>) => tr(input.lang, key, params);
   const pal = input.palette ?? 'classic';
   const material = input.material ?? 'wood';
+  const ink = (input.design ?? (material === 'plastic' ? 'ink' : 'painted')) === 'ink';
   const n = input.names.length;
   const st = standings({ totals: input.totals });
   const rounds = input.results.length;
@@ -212,7 +215,7 @@ export function drawShareCard(
       { id: -2, joker: false, color: 'blue', value: 13 },
       { id: -3, joker: false, color: 'yellow', value: 1 },
     ];
-    logo.forEach((tile, i) => drawTile(ctx, tile, W - PAD - 3 * TW - 2 * TGAP + i * (TW + TGAP), y + 18, pal, material));
+    logo.forEach((tile, i) => drawTile(ctx, tile, W - PAD - 3 * TW - 2 * TGAP + i * (TW + TGAP), y + 18, pal, material, ink));
     y += headerH;
 
     // Podium: one card per player, best first.
@@ -326,7 +329,7 @@ export function drawShareCard(
           const tiles = byOwner[s]![mi]!;
           let tx = x;
           for (const tile of tiles) {
-            if (tile) drawTile(ctx, tile, tx, ty, pal, material);
+            if (tile) drawTile(ctx, tile, tx, ty, pal, material, ink);
             tx += cellW(tile) + TGAP;
           }
           x += meldWidth(tiles) + MGAP;
@@ -375,4 +378,32 @@ export function drawShareCard(
     ctx.fillText('faromi.ndavid.eu', W / 2, H - 46);
     return y;
   }
+}
+
+/** Shares the card as a PNG (phones: the share sheet), or downloads it where sharing files isn't possible. */
+export async function shareCard(input: ShareInput): Promise<'shared' | 'downloaded' | 'cancelled'> {
+  const canvas = drawShareCard(input) as HTMLCanvasElement;
+  const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
+  if (!blob) throw new Error('Could not draw the picture.');
+  const d = input.date ?? new Date();
+  const name = `faromi-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.png`;
+  const file = new File([blob], name, { type: 'image/png' });
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+  if (coarse && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'Farömi' });
+      return 'shared';
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return 'cancelled';
+    }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return 'downloaded';
 }

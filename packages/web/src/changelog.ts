@@ -13,6 +13,22 @@ export interface Release {
 
 export const CHANGELOG: Release[] = [
   {
+    version: '1.0',
+    date: '2026-12-20',
+    hu: [
+      'Megérkezett az 1.0! Köszönjük mindenkinek, aki játszott, tesztelt és ötletelt. 🎉',
+      'Megosztás: a römiparti végén egy képet készít az eredményről, a fordulók pontjairól, az utolsó forduló asztaláról és a parti legjobb pillanatairól. Telefonon rögtön megoszthatod, gépen letöltődik.',
+      'Online statisztika: bejelentkezve a profilodon a saját statisztikád az online partijaidból, bármelyik eszközön játszottad őket.',
+      'A kitüntetések felé tett haladás is a profilodon marad: a több eszközön elért táblagyőzelmek, partik és napok összeadódnak.',
+    ],
+    en: [
+      'Version 1.0 is here! Thank you to everyone who played, tested and shared ideas. 🎉',
+      'Share: at the end of a match it makes a picture of the result, every round’s points, the last round’s table and the match highlights. On a phone you can share it at once; on a computer it is downloaded.',
+      'Online statistics: signed in, your profile shows your own statistics from your online matches, on whichever device you played them.',
+      'Progress towards achievements is kept on your profile too: rummies, matches and days played on several devices add up.',
+    ],
+  },
+  {
     version: '0.10',
     date: '2026-12-20',
     hu: [
