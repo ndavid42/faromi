@@ -81,6 +81,12 @@ export class Db {
         PRIMARY KEY (match_id, seat)
       );
       CREATE INDEX IF NOT EXISTS match_players_user ON match_players(user_id);
+      CREATE TABLE IF NOT EXISTS achievements (
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, id)
+      );
     `);
   }
 
@@ -229,6 +235,20 @@ export class Db {
         )
         .all(limit) as { id: number; name: string; rating: number; rated_games: number; matches: number; wins: number }[]
     ).map((r) => ({ id: r.id, name: r.name, rating: Math.round(r.rating), ratedGames: r.rated_games, matches: Number(r.matches), wins: Number(r.wins) }));
+  }
+
+  /** Unlocked achievements of a player (ids are the web app's; the server only keeps them). */
+  achievements(userId: number): { id: string; at: number }[] {
+    return (this.db.prepare('SELECT id, at FROM achievements WHERE user_id = ? ORDER BY at').all(userId) as { id: string; at: number }[]).map((r) => ({ id: r.id, at: Number(r.at) }));
+  }
+
+  addAchievements(userId: number, items: { id: string; at: number }[]): void {
+    const ins = this.db.prepare('INSERT OR IGNORE INTO achievements (user_id, id, at) VALUES (?, ?, ?)');
+    for (const it of items.slice(0, 100)) {
+      if (typeof it?.id !== 'string' || !/^[A-Za-z0-9]{1,32}$/.test(it.id)) continue;
+      const at = Number.isFinite(it.at) && it.at > 0 && it.at <= Date.now() + 60000 ? Math.floor(it.at) : Date.now();
+      ins.run(userId, it.id, at);
+    }
   }
 
   stats(userId: number): PlayerStats {

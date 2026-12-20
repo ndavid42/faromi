@@ -96,6 +96,10 @@ export interface RoundResult {
   firstMeldCycle?: (number | null)[];
   robs?: number[][];
   jokerSwaps?: number[];
+  /** The round's deal (tells one match's rounds from another's). */
+  dealId?: number;
+  /** The winner went out with the face-up tile. */
+  faceUpOut?: boolean;
 }
 
 export interface GameState {
@@ -720,6 +724,8 @@ function endRound(state: GameState, winner: number | null): void {
     firstMeldCycle: state.players.map((p) => p.firstMeldCycle),
     robs: state.players.map((p) => p.robs ?? []),
     jokerSwaps: state.players.map((p) => p.jokerSwaps ?? 0),
+    dealId: state.dealId,
+    faceUpOut: winner !== null && state.turn.tookFaceUp,
   });
   state.totals = state.totals.map((t, s) => t + scores[s]!.total);
   state.phase = 'roundOver';

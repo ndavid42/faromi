@@ -1029,3 +1029,27 @@ html:has(.modal), body:has(.modal) { overflow: hidden; }
 .mystats .statchips strong { color: var(--accent); }
 .statstable tr.best td:first-child { box-shadow: inset 3px 0 0 #4cc36a; }
 .statstable tr.worst td:first-child { box-shadow: inset 3px 0 0 #e0605a; }
+
+/* Achievements: unlock popup at the top (Xbox-style) and the grid page (Dave, 2026-12-20). */
+.achtoast {
+  position: fixed; top: 12px; left: 50%; z-index: 80; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; padding: 7px 22px 7px 9px; border-radius: 40px; cursor: pointer;
+  background: #0f2a1c; border: 2px solid var(--accent); color: #fff; max-width: calc(100vw - 24px);
+  box-shadow: 0 0 22px rgba(242, 193, 78, .45), 0 8px 24px rgba(0,0,0,.5);
+  animation: ach-in .45s cubic-bezier(.2, 1.4, .4, 1) both, ach-out .4s ease-in 3.8s forwards;
+}
+.achtoast-icon svg { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+.achtoast-t1 { display: block; white-space: nowrap; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); font-weight: 700; }
+.achtoast-t2 { display: block; font-size: 1.1rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes ach-in { from { opacity: 0; transform: translate(-50%, -70px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes ach-out { to { opacity: 0; transform: translate(-50%, -70px); visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .achtoast { animation: ach-out .01s linear 3.8s forwards; } }
+.achgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6rem, 1fr)); gap: .6rem; }
+.achcard { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .2rem; padding: .7rem .4rem .6rem; border-radius: 12px; background: rgba(255,255,255,.05); }
+.achcard svg { display: block; margin-bottom: .25rem; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+.achcard .small { opacity: .72; line-height: 1.25; }
+.achcard.locked strong, .achcard.locked .small { opacity: .5; }
+.achcard .achdate { color: var(--accent); opacity: 1; }
+.achbar { display: block; height: 8px; border-radius: 8px; background: rgba(255,255,255,.1); margin-top: .4rem; overflow: hidden; }
+.achbar span { display: block; height: 100%; background: var(--accent); border-radius: 8px; }
+@media (max-width: 560px) { .achgrid { grid-template-columns: repeat(2, 1fr); } }

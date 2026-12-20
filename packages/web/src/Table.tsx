@@ -30,6 +30,7 @@ import { useFlip } from './flip';
 import { Celebration } from './Celebration';
 import { setSoundOn, soundOn } from './sound';
 import { useTableFx } from './tableFx';
+import { type AchContext, botIdByName, checkRack, checkRoundEnd, eligible, markHint, unlockNow } from './achievements';
 import { type Highlight, matchHighlights } from './matchHighlights';
 import { type Slots, layoutRack, placeTiles } from './rackLayout';
 import { clothOf, rackOf, useLook } from './look';
@@ -254,6 +255,8 @@ export function Table(props: TableProps) {
 
   async function act(action: Action): Promise<boolean> {
     const err = await props.onAction(action);
+    // Csabicsere: trying to slip a tile that is not a duplicate into the secret swap (Dave's friend Csabi).
+    if (err && action.type === 'offerSwap' && /pair you hold twice|Only duplicate/.test(err) && eligible(achCtx)) unlockNow('csabi');
     if (err) {
       setError(translateError(lang, err));
       return false;
@@ -375,6 +378,19 @@ export function Table(props: TableProps) {
   const rootRef = useRef<HTMLElement>(null);
   useFlip(rootRef, `${game.round}-${mode}`);
   const { celebrate, burst } = useTableFx(view);
+  // Achievements: the player at this screen (online: always; on this device: only with one person).
+  const achCtx: AchContext = { seat: view.seat, bots: names.map((n, i) => (props.isBot(i) ? botIdByName(n) : null)), online: !!props.connected };
+  useEffect(() => {
+    if (view.phase === 'play') checkRack(view, achCtx);
+    if (view.phase === 'roundOver' || view.phase === 'matchOver') checkRoundEnd(view, achCtx);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view]);
+  const rematch =
+    props.onRematch &&
+    ((want: boolean) => {
+      props.onRematch!(want);
+      if (want && eligible(achCtx)) unlockNow('rematch');
+    });
   const [hiddenBurst, setHiddenBurst] = useState(0);
   const [sound, setSound] = useState(soundOn);
   const press = useRef<{ id: number; x: number; y: number; ids: number[] | null } | null>(null);
@@ -757,7 +773,7 @@ export function Table(props: TableProps) {
       {view.phase === 'matchOver' && props.rematch && props.rematch.others.length > 0 && !props.rematch.asked && !props.rematch.blocked && (
         <div className="turnhint">
           {t('rematchOffer', { names: props.rematch.others.join(', ') })}{' '}
-          <button className="primary" onClick={() => props.onRematch?.(true)}>
+          <button className="primary" onClick={() => rematch?.(true)}>
             {t('rematch')}
           </button>
         </div>
@@ -1036,6 +1052,7 @@ export function Table(props: TableProps) {
                     ? undefined
                     : (myTurn && game.phase === 'play') || (swapping && view.mySwapOffer === null)
                       ? () => {
+                          markHint(view.dealId);
                           const h = hintFor(view, lang, names);
                           setHint(h ?? 'none');
                           if (h && h.select.length) {
@@ -1117,7 +1134,7 @@ export function Table(props: TableProps) {
             onNext={props.onNextRound}
             onClose={() => setResultHidden(resultKey)}
             onMenu={props.onMenu}
-            onRematch={props.onRematch}
+            onRematch={rematch}
             rematch={props.rematch}
             waitingFor={props.waitingFor}
             ratings={props.ratings ?? null}

@@ -8,6 +8,7 @@ import { Home } from './Home';
 import { type Look, LookContext, loadLook, lookClasses, saveLook, useLook } from './look';
 import { LocalGame, personality } from './LocalGame';
 import { recordLocalMatch } from './localHistory';
+import { AchievementToast, AchievementsPage } from './achievements/ui';
 import { OnlineSession, type OnlineStart, useServerAvailable } from './Online';
 import { LangFlags, SlotContext, type Slots } from './Slots';
 import { RulesPage } from './Rules';
@@ -125,7 +126,7 @@ export function App() {
   const [slotActions, setSlotActions] = useState<HTMLElement | null>(null);
   const [slotScores, setSlotScores] = useState<HTMLElement | null>(null);
   const slots: Slots = { info: slotInfo, actions: slotActions, scores: slotScores };
-  const [page, setPage] = useState<'home' | 'signin' | 'profile' | 'leaders'>('home');
+  const [page, setPage] = useState<'home' | 'signin' | 'profile' | 'leaders' | 'achievements'>('home');
   const t = (key: Key, params?: Record<string, string | number>) => tr(lang, key, params);
 
   useEffect(() => save(saved), [saved]);
@@ -167,6 +168,9 @@ export function App() {
         <button className="ghost" onClick={() => setPage('leaders')}>
           {t('leaderboard')}
         </button>
+        <button className="ghost" onClick={() => setPage('achievements')}>
+          🏆 {t('achievements')}
+        </button>
         {serverUp && (
           <>
             {acc.account ? (
@@ -192,6 +196,8 @@ export function App() {
         <SignInPage lang={lang} acc={acc} onDone={() => setPage('home')} />
       ) : !inGame && page === 'profile' && acc.account ? (
         <ProfilePage lang={lang} acc={acc} onDone={() => setPage('home')} />
+      ) : !inGame && page === 'achievements' ? (
+        <AchievementsPage lang={lang} onDone={() => setPage('home')} />
       ) : !inGame && page === 'leaders' ? (
         <LeaderboardPage lang={lang} me={acc.account} serverUp={!!serverUp} onDone={() => setPage('home')} />
       ) : online ? (
@@ -323,6 +329,7 @@ export function App() {
           </div>
         </div>
       )}
+      <AchievementToast lang={lang} />
       </SlotContext.Provider>
       </LookContext.Provider>
     </div>
