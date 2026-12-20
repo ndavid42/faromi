@@ -4,8 +4,8 @@
  *   POST /api/auth/email    { email }               sends a 6-digit code
  *   POST /api/auth/verify   { email, code, name? }  -> { token, account }
  *   POST /api/auth/google   { credential }          -> { token, account }
- *   GET  /api/me            -> { account, history, stats, roundStats, achievements }   (Authorization: Bearer <token>)
- *   POST /api/achievements  { items: [{ id, at }] } -> { achievements }   (merges unlocked achievements)
+ *   GET  /api/me            -> { account, history, stats, roundStats, achievements, progress }   (Authorization: Bearer <token>)
+ *   POST /api/achievements  { items: [{ id, at }], progress? } -> { achievements, progress }   (merges unlocked achievements and progress)
  *   POST /api/me            { name }                -> { account }
  *   POST /api/logout
  *   GET  /api/leaderboard   -> { rows, bots }  (bots: the fixed rating of each bot level)
@@ -147,7 +147,7 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, opts:
       case 'GET /api/me': {
         const user = db.userBySession(tokenOf(req));
         if (!user) return json(res, 401, { error: 'Not signed in.' }), true;
-        return json(res, 200, { account: db.account(user), history: db.history(user.id), stats: db.stats(user.id), roundStats: db.roundStats(user.id), achievements: db.achievements(user.id) }), true;
+        return json(res, 200, { account: db.account(user), history: db.history(user.id), stats: db.stats(user.id), roundStats: db.roundStats(user.id), achievements: db.achievements(user.id), progress: db.achProgress(user.id) }), true;
       }
 
       case 'POST /api/achievements': {
@@ -155,7 +155,8 @@ export async function handleApi(req: IncomingMessage, res: ServerResponse, opts:
         if (!user) return json(res, 401, { error: 'Not signed in.' }), true;
         const body = await readJson(req);
         db.addAchievements(user.id, Array.isArray(body.items) ? (body.items as { id: string; at: number }[]) : []);
-        return json(res, 200, { achievements: db.achievements(user.id) }), true;
+        const progress = body.progress !== undefined ? db.mergeAchProgress(user.id, body.progress) : db.achProgress(user.id);
+        return json(res, 200, { achievements: db.achievements(user.id), progress }), true;
       }
 
       case 'POST /api/me': {

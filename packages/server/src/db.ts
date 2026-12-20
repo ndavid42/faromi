@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { type AccountInfo, type LeaderRow, type MatchSummary, type PersonalStats, type PlayerStats, type RoundLog, personalStatsOf } from '@faromi/engine';
+import { type AchProgress, type AccountInfo, cleanProgress, mergeProgress, type LeaderRow, type MatchSummary, type PersonalStats, type PlayerStats, type RoundLog, personalStatsOf } from '@faromi/engine';
 import { START_RATING } from './elo.js';
 
 export interface UserRow {
@@ -284,6 +284,26 @@ export class Db {
     return personalStatsOf(
       rows.map((x) => ({ r: Number(x.r), pts: Number(x.pts), won: (x.won as RoundLog['won']) ?? null, noMeld: !!x.no_meld, robs: Number(x.robs), robPts: Number(x.rob_pts) })),
     );
+  }
+
+  /** Achievement progress (mergeable sets and per-device counters), or null before the first sync. */
+  achProgress(userId: number): AchProgress | null {
+    const r = this.db.prepare('SELECT data FROM achievement_progress WHERE user_id = ?').get(userId) as { data: string } | undefined;
+    if (!r) return null;
+    try {
+      return cleanProgress(JSON.parse(r.data));
+    } catch {
+      return null;
+    }
+  }
+
+  /** Merges a device's progress into the stored one and returns the result. */
+  mergeAchProgress(userId: number, raw: unknown): AchProgress {
+    const merged = mergeProgress(this.achProgress(userId) ?? cleanProgress({}), cleanProgress(raw));
+    this.db
+      .prepare('INSERT INTO achievement_progress (user_id, data) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET data = excluded.data')
+      .run(userId, JSON.stringify(merged));
+    return merged;
   }
 
   stats(userId: number): PlayerStats {

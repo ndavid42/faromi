@@ -80,6 +80,12 @@ describe('database', () => {
     expect(db.stats(u.id)).toEqual({ matches: 1, wins: 1, podiums: 1, bestTotal: 300 });
     expect(db.roundStats(u.id)).toMatchObject({ rounds: 2, rummy: 1, robs: 2, robPts: 15, byRound: [{ r: 1, played: 1, avg: 150, wins: 1 }, { r: 2, played: 1, wins: 0 }, { r: 3, played: 0 }, {}, {}, {}] });
     expect(db.roundStats(999)).toBeNull();
+    expect(db.achProgress(u.id)).toBeNull();
+    db.mergeAchProgress(u.id, { days: ['2026-12-01'], counts: { a: { rummy: 2, jokers: 0, matches: 1 } } });
+    expect(db.mergeAchProgress(u.id, { days: ['2026-12-02'], counts: { a: { rummy: 1, jokers: 0, matches: 3 }, b: { rummy: 1, jokers: 1, matches: 0 } } })).toEqual({
+      days: ['2026-12-01', '2026-12-02'], roundTypesWon: [], botsBeaten: [],
+      counts: { a: { rummy: 2, jokers: 0, matches: 3 }, b: { rummy: 1, jokers: 1, matches: 0 } },
+    });
     db.deleteSession(token);
     expect(db.userBySession(token)).toBeUndefined();
     db.close();

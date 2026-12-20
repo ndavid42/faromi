@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type GameState, applyAction, createGame, createRng, viewFor } from '@faromi/engine';
 import { PERSONALITIES, playBotTurn } from '@faromi/ai';
-import { checkRoundEnd, loadAch, unlockNow } from '../src/achievements';
+import { checkRoundEnd, loadAch, mergeProgressIn, totals, unlockNow } from '../src/achievements';
+import { cleanProgress, mergeProgress } from '@faromi/engine';
 import { BADGES } from '../src/achievements/icons';
 
 const store: Record<string, string> = {};
@@ -51,7 +52,7 @@ describe('achievements', () => {
       checkRoundEnd(viewFor(g, 0), ctx);
     });
     const s = loadAch();
-    expect(s.matches).toBe(1);
+    expect(totals(s).matches).toBe(1);
     expect(s.seenRounds.length).toBe(6);
     const won = g.roundResults.some((r) => r.winner === 0);
     expect(!!s.unlocked.firstRound).toBe(won);
@@ -64,7 +65,7 @@ describe('achievements', () => {
     const ctx = { seat: 0, bots: [null, null, 'zoli', 'zoli'], online: false };
     playMatch(8, ['zoli', 'zoli', 'zoli', 'zoli'], (g) => checkRoundEnd(viewFor(g, 0), ctx));
     expect(Object.keys(loadAch().unlocked)).toEqual([]);
-    expect(loadAch().matches).toBe(0);
+    expect(totals().matches).toBe(0);
   });
 
   it('unlocks once', () => {
@@ -74,5 +75,29 @@ describe('achievements', () => {
     expect(loadAch().unlocked.csabi).toBe(at);
     unlockNow('noSuchThing');
     expect(loadAch().unlocked.noSuchThing).toBeUndefined();
+  });
+
+  it('takes over the old plain counters as this device\'s', () => {
+    store['faromi-achievements-v1'] = JSON.stringify({ unlocked: {}, rummyTotal: 4, jokerSwapsTotal: 2, matches: 9, days: [] });
+    const s = loadAch();
+    expect(totals(s)).toEqual({ rummy: 4, jokers: 2, matches: 9 });
+    expect(loadAch().device).toBe(s.device);
+  });
+
+  it('merges progress from other devices without counting twice, and unlocks what it adds up to', () => {
+    store['faromi-achievements-v1'] = JSON.stringify({ unlocked: {}, device: 'here', counts: { here: { rummy: 6, jokers: 0, matches: 9 } }, days: ['2026-12-01'] });
+    const other = { days: ['2026-12-02'], roundTypesWon: [1, 2], botsBeaten: ['kata'], counts: { there: { rummy: 4, jokers: 1, matches: 1 }, here: { rummy: 2, jokers: 0, matches: 3 } } };
+    mergeProgressIn(other);
+    mergeProgressIn(other);
+    const s = loadAch();
+    expect(totals(s)).toEqual({ rummy: 10, jokers: 1, matches: 10 });
+    expect(s.days).toEqual(['2026-12-01', '2026-12-02']);
+    expect(Object.keys(s.unlocked).sort()).toEqual(['rummyMaster', 'ten']);
+  });
+
+  it('cleans untrusted progress', () => {
+    const p = cleanProgress({ days: ['x', '2026-01-01', '2026-01-01'], roundTypesWon: [0, 3, 9], botsBeaten: ['Bad!', 'zoli'], counts: { 'a b': { rummy: 1 }, ok: { rummy: -5, jokers: 2.7 } } });
+    expect(p).toEqual({ days: ['2026-01-01'], roundTypesWon: [3], botsBeaten: ['zoli'], counts: { ok: { rummy: 0, jokers: 2, matches: 0 } } });
+    expect(mergeProgress(p, cleanProgress(null))).toEqual(p);
   });
 });

@@ -6,22 +6,17 @@
  * device earn nobody anything. Hints are fine, except for Gépverő. Quick games (one round) count
  * for round achievements only.
  */
-import { type PlayerView, type RoundResult, standings } from '@faromi/engine';
+import { type AchCounts, type AchProgress, type PlayerView, type RoundResult, cleanProgress, mergeProgress, progressTotals, standings } from '@faromi/engine';
 import { PERSONALITIES } from '@faromi/ai';
 import { BADGES } from './icons';
 
 const KEY = 'faromi-achievements-v1';
 
-export interface AchState {
+export interface AchState extends AchProgress {
   /** id -> unlock time (ms). */
   unlocked: Record<string, number>;
-  rummyTotal: number;
-  jokerSwapsTotal: number;
-  matches: number;
-  /** Local dates (YYYY-MM-DD) with at least one finished round. */
-  days: string[];
-  roundTypesWon: number[];
-  botsBeaten: string[];
+  /** This device's id in the per-device counters (see AchProgress). */
+  device: string;
   /** Deals (round dealIds) in which the hint was used. */
   hintDeals: number[];
   /** Rounds and matches already counted (by dealId), so a re-render or reload never counts twice. */
@@ -29,26 +24,41 @@ export interface AchState {
   seenMatches: number[];
 }
 
-const empty = (): AchState => ({
-  unlocked: {},
-  rummyTotal: 0,
-  jokerSwapsTotal: 0,
-  matches: 0,
-  days: [],
-  roundTypesWon: [],
-  botsBeaten: [],
-  hintDeals: [],
-  seenRounds: [],
-  seenMatches: [],
-});
+const newDevice = () => Array.from({ length: 12 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');
+
+const empty = (): AchState => ({ unlocked: {}, device: newDevice(), days: [], roundTypesWon: [], botsBeaten: [], counts: {}, hintDeals: [], seenRounds: [], seenMatches: [] });
 
 export function loadAch(): AchState {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<AchState> | null;
-    return raw && typeof raw === 'object' ? { ...empty(), ...raw } : empty();
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as (Partial<AchState> & { rummyTotal?: number; jokerSwapsTotal?: number; matches?: number }) | null;
+    if (!raw || typeof raw !== 'object') return empty();
+    const s: AchState = { ...empty(), ...raw };
+    // v0.10 kept plain counters: they become this device's counters.
+    if (raw.rummyTotal !== undefined || raw.jokerSwapsTotal !== undefined || raw.matches !== undefined) {
+      s.counts = { ...s.counts, [s.device]: { rummy: raw.rummyTotal ?? 0, jokers: raw.jokerSwapsTotal ?? 0, matches: raw.matches ?? 0 } };
+      delete (s as { rummyTotal?: number }).rummyTotal;
+      delete (s as { jokerSwapsTotal?: number }).jokerSwapsTotal;
+      delete (s as { matches?: number }).matches;
+      save(s);
+    } else if (!raw.device) save(s);
+    return s;
   } catch {
     return empty();
   }
+}
+
+/** The part of the state that is shared with the server. */
+export function progressOf(s: AchState): AchProgress {
+  return { days: s.days, roundTypesWon: s.roundTypesWon, botsBeaten: s.botsBeaten, counts: s.counts };
+}
+
+export function totals(s: AchState = loadAch()): AchCounts {
+  return progressTotals(s);
+}
+
+function bump(s: AchState, k: keyof AchCounts, by = 1): void {
+  const c = s.counts[s.device] ?? { rummy: 0, jokers: 0, matches: 0 };
+  s.counts = { ...s.counts, [s.device]: { ...c, [k]: c[k] + by } };
 }
 
 function save(s: AchState): void {
@@ -67,8 +77,16 @@ export function onUnlock(f: Listener): () => void {
   return () => listeners.delete(f);
 }
 
-function update(f: (s: AchState, unlock: (id: string) => void) => void): void {
+const progressListeners = new Set<(p: AchProgress) => void>();
+/** Called when this device's progress changed (the server sync listens). */
+export function onProgress(f: (p: AchProgress) => void): () => void {
+  progressListeners.add(f);
+  return () => progressListeners.delete(f);
+}
+
+function update(f: (s: AchState, unlock: (id: string) => void) => void, fromServer = false): void {
   const s = loadAch();
+  const before = JSON.stringify(progressOf(s));
   const fresh: string[] = [];
   const unlock = (id: string) => {
     if (s.unlocked[id] || !BADGES.some((b) => b.id === id)) return;
@@ -78,11 +96,34 @@ function update(f: (s: AchState, unlock: (id: string) => void) => void): void {
   f(s, unlock);
   save(s);
   if (fresh.length) for (const l of listeners) l(fresh);
+  if (!fromServer && JSON.stringify(progressOf(s)) !== before) for (const l of progressListeners) l(progressOf(s));
 }
 
 /** Unlocks one achievement directly (rematch, Csabicsere, ratings). */
 export function unlockNow(id: string): void {
   update((_s, unlock) => unlock(id));
+}
+
+/** Progress from the server (other devices): merged in, and what it now adds up to unlocks. */
+export function mergeProgressIn(raw: unknown): void {
+  update((s, unlock) => {
+    const m = mergeProgress(progressOf(s), cleanProgress(raw));
+    Object.assign(s, m);
+    thresholds(s, unlock);
+  }, true);
+}
+
+/** Unlocks that depend on totals over many rounds and matches. */
+function thresholds(s: AchState, unlock: (id: string) => void): void {
+  const t = progressTotals(s);
+  if (longestStreak(s.days) >= 7) unlock('streak7');
+  if (new Set(s.days).size >= 30) unlock('daily30');
+  if (s.roundTypesWon.length >= 6) unlock('allSix');
+  if (t.rummy >= 10) unlock('rummyMaster');
+  if (t.jokers >= 10) unlock('jokerHunter');
+  if (t.matches >= 10) unlock('ten');
+  if (t.matches >= 100) unlock('hundred');
+  if (PERSONALITIES.every((p) => s.botsBeaten.includes(p.id))) unlock('wholeGang');
 }
 
 /** Achievements unlocked on another device (from the profile): taken in silently. */
@@ -168,8 +209,6 @@ export function checkRoundEnd(view: PlayerView, ctx: AchContext): void {
 
 function roundAchievements(s: AchState, unlock: (id: string) => void, rr: RoundResult, view: PlayerView, me: number, index: number): void {
   s.days = [...new Set([...s.days, today()])].slice(-400);
-  if (longestStreak(s.days) >= 7) unlock('streak7');
-  if (new Set(s.days).size >= 30) unlock('daily30');
   const sc = rr.scores[me];
   if (!sc) return;
   const won = rr.winner === me;
@@ -177,11 +216,9 @@ function roundAchievements(s: AchState, unlock: (id: string) => void, rr: RoundR
     unlock('firstRound');
     const type = view.settings.onlyRound ?? index;
     if (!s.roundTypesWon.includes(type)) s.roundTypesWon = [...s.roundTypesWon, type];
-    if (s.roundTypesWon.length >= 6) unlock('allSix');
     if (rr.winType === 'rummy' || rr.winType === 'superRummy') {
       unlock('rummy');
-      s.rummyTotal++;
-      if (s.rummyTotal >= 10) unlock('rummyMaster');
+      bump(s, 'rummy');
     }
     if (rr.winType === 'superRummy') unlock('super');
     if (rr.faceUpOut) unlock('faceUp');
@@ -190,20 +227,18 @@ function roundAchievements(s: AchState, unlock: (id: string) => void, rr: RoundR
   if (robs.length >= 1) unlock('firstRob');
   if (robs.reduce((a, b) => a + b, 0) >= 100) unlock('bigHaul');
   if (robs.length >= 5) unlock('outlaw');
-  s.jokerSwapsTotal += rr.jokerSwaps?.[me] ?? 0;
-  if (s.jokerSwapsTotal >= 10) unlock('jokerHunter');
+  bump(s, 'jokers', rr.jokerSwaps?.[me] ?? 0);
   if (sc.noMeld) unlock('caughtOut');
   else if (sc.total === 0) unlock('zero');
   if (!won && view.rack.some((t) => t.joker)) unlock('forgotJoker');
   if (rr.winner === null) unlock('stuck');
+  thresholds(s, unlock);
 }
 
 function matchAchievements(s: AchState, unlock: (id: string) => void, view: PlayerView, ctx: AchContext): void {
   const me = ctx.seat;
   const results = view.roundResults;
-  s.matches++;
-  if (s.matches >= 10) unlock('ten');
-  if (s.matches >= 100) unlock('hundred');
+  bump(s, 'matches');
   const st = standings({ totals: view.totals });
   const mine = st.find((r) => r.seat === me);
   const firstPlace = mine?.place === 1;
@@ -219,7 +254,6 @@ function matchAchievements(s: AchState, unlock: (id: string) => void, view: Play
     const hinted = results.some((r) => r.dealId !== undefined && s.hintDeals.includes(r.dealId));
     if (hard && !hinted) unlock('botBeater');
     for (const b of others) if (b && !s.botsBeaten.includes(b)) s.botsBeaten = [...s.botsBeaten, b];
-    if (PERSONALITIES.every((p) => s.botsBeaten.includes(p.id))) unlock('wholeGang');
   }
   if (view.totals[me]! >= 1000) unlock('club1000');
   const noMelds = results.filter((r) => r.scores[me]?.noMeld).length;
@@ -229,6 +263,7 @@ function matchAchievements(s: AchState, unlock: (id: string) => void, view: Play
     unlock('firstOnline');
     if (ctx.bots.every((b) => b === null) && ctx.bots.length === 4) unlock('friends');
   }
+  thresholds(s, unlock);
 }
 
 /** Ranked rating milestones (from the signed-in account). */

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountInfo, LeaderRow, MatchSummary, PersonalStats, PlayerStats } from '@faromi/engine';
-import { checkRating, loadAch, mergeUnlocked, onUnlock } from './achievements';
+import { checkRating, loadAch, mergeProgressIn, mergeUnlocked, onProgress, onUnlock, progressOf } from './achievements';
 import { localHistory, localTable, personalStats, type LocalMatch } from './localHistory';
 import { type Key, type Lang, requirement, tr, translateError } from './i18n';
 
@@ -53,14 +53,19 @@ export function useAccount(serverUp: boolean | null) {
       setAccount(null);
       return;
     }
-    api<{ account: AccountInfo; achievements?: { id: string; at: number }[] }>('me', { token }).then(
+    api<{ account: AccountInfo; achievements?: { id: string; at: number }[]; progress?: unknown }>('me', { token }).then(
       (d) => {
         setAccount(d.account);
         checkRating(d.account.ratedGames > 0 ? d.account.rating : null);
-        // Signed in: the profile keeps every achievement, from this device and others.
+        // Signed in: the profile keeps every achievement and the progress towards them, from this device and others.
         mergeUnlocked(d.achievements ?? []);
-        const items = Object.entries(loadAch().unlocked).map(([id, at]) => ({ id, at }));
-        if (items.length) void api('achievements', { method: 'POST', token, body: { items } }).catch(() => undefined);
+        if (d.progress) mergeProgressIn(d.progress);
+        const s = loadAch();
+        const items = Object.entries(s.unlocked).map(([id, at]) => ({ id, at }));
+        void api<{ progress?: unknown }>('achievements', { method: 'POST', token, body: { items, progress: progressOf(s) } }).then(
+          (r) => r.progress && mergeProgressIn(r.progress),
+          () => undefined,
+        );
       },
       (e: Error) => {
         // Only a rejected session signs you out; a network hiccup does not.
@@ -73,10 +78,17 @@ export function useAccount(serverUp: boolean | null) {
   }, [serverUp, token]);
   useEffect(() => {
     if (!serverUp || !token) return;
-    return onUnlock((ids) => {
+    const offUnlock = onUnlock((ids) => {
       const s = loadAch();
       void api('achievements', { method: 'POST', token, body: { items: ids.map((id) => ({ id, at: s.unlocked[id] ?? Date.now() })) } }).catch(() => undefined);
     });
+    const offProgress = onProgress((progress) => {
+      void api('achievements', { method: 'POST', token, body: { items: [], progress } }).catch(() => undefined);
+    });
+    return () => {
+      offUnlock();
+      offProgress();
+    };
   }, [serverUp, token]);
   return {
     token,
