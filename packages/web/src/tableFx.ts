@@ -10,9 +10,17 @@ const dsCount = (v: PlayerView) => v.discards.reduce((n, d) => n + d.count, 0);
  * Sounds for what just happened on the table (compared with the previous view), and the
  * celebration to show: confetti when you win a round, fireworks when the match ends.
  */
-export function useTableFx(view: PlayerView): 'confetti' | 'fireworks' | null {
+export interface RummyBurst {
+  winner: number;
+  type: 'rummy' | 'superRummy';
+  /** Changes for every new burst, so the same winner twice still shows again. */
+  key: number;
+}
+
+export function useTableFx(view: PlayerView): { celebrate: 'confetti' | 'fireworks' | null; burst: RummyBurst | null } {
   const prev = useRef<PlayerView | null>(null);
   const [celebrate, setCelebrate] = useState<'confetti' | 'fireworks' | null>(null);
+  const [burst, setBurst] = useState<RummyBurst | null>(null);
   useEffect(() => {
     const p = prev.current;
     prev.current = view;
@@ -21,10 +29,18 @@ export function useTableFx(view: PlayerView): 'confetti' | 'fireworks' | null {
       if (view.phase === 'matchOver') {
         play('matchWin');
         setCelebrate('fireworks');
-      } else if (view.phase === 'roundOver') {
-        const won = view.roundResults[view.roundResults.length - 1]?.winner === view.seat;
-        play(won ? 'roundWin' : 'roundEnd');
-        if (won) setCelebrate('confetti');
+      }
+      if (view.phase === 'roundOver' || view.phase === 'matchOver') {
+        const last = view.roundResults[view.roundResults.length - 1];
+        const won = last?.winner === view.seat;
+        if (view.phase === 'roundOver') {
+          play(won ? 'roundWin' : 'roundEnd');
+          if (won) setCelebrate(last?.winType === 'normal' ? 'confetti' : 'fireworks');
+        }
+        // Going rummy is a pro move: everyone at the table sees it.
+        if (last && last.winner !== null && (last.winType === 'rummy' || last.winType === 'superRummy')) {
+          setBurst({ winner: last.winner, type: last.winType, key: view.roundResults.length });
+        }
       }
       return;
     }
@@ -37,5 +53,10 @@ export function useTableFx(view: PlayerView): 'confetti' | 'fireworks' | null {
     const mine = view.turn.seat === view.seat;
     if (mine && p.turn.seat !== view.seat) setTimeout(() => play('turn'), 220);
   }, [view]);
-  return celebrate;
+  useEffect(() => {
+    if (!burst) return;
+    const id = setTimeout(() => setBurst(null), 4200);
+    return () => clearTimeout(id);
+  }, [burst]);
+  return { celebrate, burst };
 }

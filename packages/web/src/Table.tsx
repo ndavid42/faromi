@@ -373,7 +373,8 @@ export function Table(props: TableProps) {
   const [drag, setDrag] = useState<DragState | null>(null);
   const rootRef = useRef<HTMLElement>(null);
   useFlip(rootRef, `${game.round}-${mode}`);
-  const celebrate = useTableFx(view);
+  const { celebrate, burst } = useTableFx(view);
+  const [hiddenBurst, setHiddenBurst] = useState(0);
   const [sound, setSound] = useState(soundOn);
   const press = useRef<{ id: number; x: number; y: number; ids: number[] | null } | null>(null);
   const justDragged = useRef(false);
@@ -1069,7 +1070,7 @@ export function Table(props: TableProps) {
             {error && <p className="error">{error}</p>}
             <div className="foot">
               <span className="muted small">{t('dragHint')}</span>
-              {agreed.length > 0 && !props.agreeAll && <span className="hint small">{t('agreedSoFar', { names: agreed.join(', ') })}</span>}
+              {agreed.length > 0 && <span className="hint small">{t('agreedSoFar', { names: agreed.join(', ') })}</span>}
               <Slot to="actions">
                 <button
                   className="ghost soundbtn"
@@ -1090,7 +1091,14 @@ export function Table(props: TableProps) {
                 {game.phase !== 'play' ? null : iAgreed && !props.agreeAll ? (
                   <button className="ghost gbicon on" title={t('withdrawAgree')} aria-label={t('withdrawAgree')} onClick={() => act({ type: 'agreeToEnd', agree: false })}>🏳</button>
                 ) : (
-                  <button className="ghost gbicon" title={t('agreeEnd')} aria-label={t('agreeEnd')} onClick={() => setAskEnd(true)}>🏳</button>
+                  <button
+                    className={`ghost gbicon${agreed.length > 0 ? ' nudge' : ''}`}
+                    title={agreed.length > 0 ? `${t('agreeEnd')} · ${t('agreedSoFar', { names: agreed.join(', ') })}` : t('agreeEnd')}
+                    aria-label={t('agreeEnd')}
+                    onClick={() => setAskEnd(true)}
+                  >
+                    🏳
+                  </button>
                 )}
               </Slot>
             </div>
@@ -1175,6 +1183,15 @@ export function Table(props: TableProps) {
         </div>
       )}
       {celebrate && <Celebration kind={celebrate} />}
+      {burst && burst.key !== hiddenBurst && (
+        <div key={burst.key} className={`rummyburst ${burst.type}`} role="status" onClick={() => setHiddenBurst(burst.key)}>
+          <div className="rb-title">{t(burst.type === 'superRummy' ? 'burstSuper' : 'burstRummy')}</div>
+          <div className="rb-who">
+            {burst.winner === seat ? t('burstMe') : t('burstWho', { name: names[burst.winner]! })}
+            <span className="rb-bonus">+{burst.type === 'superRummy' ? 300 : 200}</span>
+          </div>
+        </div>
+      )}
       {box && (
         <div
           className="selbox"

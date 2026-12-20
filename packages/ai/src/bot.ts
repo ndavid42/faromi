@@ -458,12 +458,28 @@ export function nextAction(view: PlayerView, bot: Personality, rng: () => number
   if (isOpening(view)) return chooseDiscard(ctx, rng);
   const pending = usePendingJoker(ctx);
   if (pending) return pending;
+  if (!view.agreesToEnd[view.seat] && !ctx.drawn && roundLooksStuck(view)) return { type: 'agreeToEnd', agree: true };
   const draw = chooseDraw(ctx);
   if (draw) return draw;
   const play = choosePlay(ctx);
   if (play) return play;
   return chooseDiscard(ctx, rng);
 }
+
+/**
+ * A round is stuck when nobody can go out because everyone keeps what the others need. Bots then
+ * agree to end it (🏳): after 6 full cycles without any change on the table once everybody has
+ * laid, otherwise after 15 (someone may still be building a first meld). A bot that has not laid
+ * would score -100 by ending, so it waits 30.
+ */
+export function roundLooksStuck(view: PlayerView): boolean {
+  const quietTurns = view.turnIndex - (view.lastPlayTurn ?? view.turnIndex);
+  const cycles = !view.hasLaid[view.seat] ? STUCK_CYCLES.notLaid : view.hasLaid.every(Boolean) ? STUCK_CYCLES.allLaid : STUCK_CYCLES.otherwise;
+  return view.turn.cycle > 2 && quietTurns >= cycles * view.playerCount;
+}
+
+/** Tuning for roundLooksStuck (exported for the benchmark). */
+export const STUCK_CYCLES = { allLaid: 6, otherwise: 15, notLaid: 30 };
 
 function isOpening(view: PlayerView): boolean {
   // The opening turn is the starter's first turn: nobody has discarded yet.

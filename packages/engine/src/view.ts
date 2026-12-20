@@ -32,6 +32,8 @@ export interface PlayerView {
   turn: Omit<TurnState, 'snapshot'>;
   /** Turns played this round; 0 is the starter's opening turn (discard only). */
   turnIndex: number;
+  /** turnIndex of the last turn that changed the table (lay, add, rob, joker swap). */
+  lastPlayTurn: number;
   /** The player on turn can take back this turn's lays (the turn has a snapshot). */
   canUndo: boolean;
   roundResults: RoundResult[];
@@ -64,6 +66,7 @@ export function viewFor(state: GameState, seat: number): PlayerView {
     dealId: state.dealId,
     turn,
     turnIndex: state.turnIndex,
+    lastPlayTurn: state.lastPlayTurn ?? state.turnIndex,
     canUndo: state.turn.snapshot !== null,
     roundResults: state.roundResults,
     totals: state.totals,

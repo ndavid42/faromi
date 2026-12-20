@@ -113,6 +113,8 @@ export interface GameState {
   totals: number[];
   /** Tells one deal from another (the random state it was dealt from); missing in older saves. */
   dealId?: number;
+  /** turnIndex of the last turn that changed the table (lay, add, rob, joker swap); missing in older saves. */
+  lastPlayTurn?: number;
 }
 
 export type Action =
@@ -187,6 +189,7 @@ function startRound(state: GameState, round: RoundNumber, dealer: number): void 
   }));
   state.swapReceived = Array.from({ length: state.playerCount }, () => []);
   state.turnIndex = 0;
+  state.lastPlayTurn = 0;
   state.turn = newTurn(state.starter, 1);
 }
 
@@ -657,6 +660,11 @@ function discard(state: GameState, seat: number, tileId: number): void {
   if ((turn.swappedJokers ?? []).some((id) => player.rack.some((t) => t.id === id))) fail('Lay the swapped joker before you discard.');
   const tile = takeFromRack(player, tileId);
   state.discards[seat]!.push(tile);
+  if (turn.snapshot) {
+    // The table changed this turn: a round that looked stuck is moving again.
+    state.lastPlayTurn = state.turnIndex;
+    for (const p of state.players) p.agreesToEnd = false;
+  }
   if (player.rack.length === 0) return endRound(state, seat);
   if (!isOpeningTurn(state) && !hasDrawn(turn) && !state.players.some((_, s) => anyDrawPossible(state, s))) {
     return endRound(state, null);
