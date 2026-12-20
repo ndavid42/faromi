@@ -983,3 +983,9 @@ html:has(.modal), body:has(.modal) { overflow: hidden; }
 }
 .matchtable .shortlbl { display: none; }
 @media (max-width: 760px) { .matchtable .longlbl { display: none; } .matchtable .shortlbl { display: inline; } }
+/* Going rummy boxed, a super rummy double-boxed (Dave, 2026-12-20). */
+.matchtable td.win-rummy, .matchtable td.win-superRummy { position: relative; }
+.matchtable td.win-rummy::before, .matchtable td.win-superRummy::before {
+  content: ''; position: absolute; inset: 3px 2px; border: 2px solid var(--accent); border-radius: 6px; pointer-events: none;
+}
+.matchtable td.win-superRummy::before { border-style: double; border-width: 5px; inset: 1px 0; }

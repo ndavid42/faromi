@@ -1444,7 +1444,7 @@ function Scores(props: {
                   {n}
                 </th>
                 {game.roundResults.map((rr, r) => (
-                  <td key={r} className={rr.winner === i ? 'roundwin' : ''} title={rr.winner === i ? winName(lang, rr.winType!) : undefined}>
+                  <td key={r} className={rr.winner === i ? `roundwin win-${rr.winType}` : ''} title={rr.winner === i ? winName(lang, rr.winType!) : undefined}>
                     {rr.scores[i]!.total}
                   </td>
                 ))}

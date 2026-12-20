@@ -35,6 +35,11 @@ export interface Personality {
   collecting: number;
   /** How hard it avoids discarding tiles others can use (0..1). */
   caution: number;
+  /**
+   * Hard bots: holds back its first meld of the round, aiming to lay everything at once and go
+   * out with a táblagyőzelem, while at most this many tiles are missing (0 or unset: never).
+   */
+  rummy?: number;
 }
 
 export const PERSONALITIES: Personality[] = [
@@ -43,8 +48,8 @@ export const PERSONALITIES: Personality[] = [
   { id: 'bence', name: 'Bence', level: 'normal', robbing: 1, collecting: 0.5, caution: 0.5 },
   { id: 'olga', name: 'Olga', level: 'normal', robbing: 0.6, collecting: 0.2, caution: 1 },
   { id: 'gizi', name: 'Gizi', level: 'normal', robbing: 0.7, collecting: 1, caution: 0.6 },
-  { id: 'zoli', name: 'Zoli', level: 'hard', robbing: 1, collecting: 0.6, caution: 1 },
-  { id: 'erzsi', name: 'Erzsi', level: 'hard', robbing: 0.9, collecting: 0.9, caution: 0.8 },
+  { id: 'zoli', name: 'Zoli', level: 'hard', robbing: 1, collecting: 0.6, caution: 1, rummy: 3 },
+  { id: 'erzsi', name: 'Erzsi', level: 'hard', robbing: 0.9, collecting: 0.9, caution: 0.8, rummy: 5 },
 ];
 
 const keyOf = (t: Tile) => `${t.color}${t.value}`;
@@ -243,6 +248,29 @@ function gain(tile: Tile, ctx: Ctx): number {
 
 // ---------- decisions ----------
 
+/** Tuning knobs for holdForRummy (exported for the benchmark). */
+export const RUMMY_TUNING = { lastCycle: 99, maxLaidOthers: 3, needOuts: true, laidPenalty: 1 };
+
+/**
+ * Going rummy (táblagyőzelem: laying everything in one turn and going out) is worth 200 instead
+ * of 100, or 300 in the second cycle. A hard bot that could lay its first meld keeps it back
+ * when only a few tiles are missing and it still looks safe: early in the round, nobody (or at
+ * most one other player) has laid yet, and the missing tiles can still come. Waiting too long is
+ * costly, because a player without melds scores -100 when someone else goes out.
+ */
+function holdForRummy(ctx: Ctx): boolean {
+  const max = ctx.bot.rummy ?? 0;
+  if (max <= 0 || ctx.laid) return false;
+  const left = leftoverAfterPlan(ctx.rack, ctx);
+  if (left.length <= 1) return false; // goes out right now: lay it all
+  const missing = left.length - 1; // one leftover tile is the last discard
+  const othersLaid = ctx.view.hasLaid.filter((h, i) => h && i !== ctx.me).length;
+  if (missing > max - (othersLaid > 0 ? RUMMY_TUNING.laidPenalty : 0)) return false;
+  if (ctx.view.turn.cycle > RUMMY_TUNING.lastCycle || othersLaid > RUMMY_TUNING.maxLaidOthers) return false;
+  if (RUMMY_TUNING.needOuts && left.filter((t) => outs(t, ctx) > 0).length < missing) return false;
+  return true;
+}
+
 function chooseDraw(ctx: Ctx): Action | null {
   const { view, bot } = ctx;
   const turn = view.turn;
@@ -276,7 +304,7 @@ function choosePlay(ctx: Ctx): Action | null {
   const { view, bot } = ctx;
   const p = plan(ctx.rack, ctx, 1);
   // First meld or further melds.
-  if (p.melds.length > 0 && (ctx.laid || p.used > 0)) {
+  if (p.melds.length > 0 && (ctx.laid || p.used > 0) && !holdForRummy(ctx)) {
     return { type: 'lay', melds: p.melds };
   }
   if (!ctx.laid) return null;
