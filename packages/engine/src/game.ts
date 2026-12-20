@@ -35,6 +35,10 @@ export interface PlayerState {
   swapOffer: number[] | null;
   /** Agrees to end a stuck round with no winner. */
   agreesToEnd: boolean;
+  /** Points of each robbery this round (missing in older saves). */
+  robs?: number[];
+  /** Jokers swapped out this round (missing in older saves). */
+  jokerSwaps?: number;
 }
 
 export interface TurnState {
@@ -86,6 +90,12 @@ export interface RoundResult {
   winner: number | null;
   winType: WinType | null;
   scores: PlayerRoundScore[];
+  /** The cycle the round ended in (missing in older saves). */
+  cycle?: number;
+  /** Per seat: the cycle of the first meld (null: none), each robbery's points, jokers swapped. */
+  firstMeldCycle?: (number | null)[];
+  robs?: number[][];
+  jokerSwaps?: number[];
 }
 
 export interface GameState {
@@ -186,6 +196,8 @@ function startRound(state: GameState, round: RoundNumber, dealer: number): void 
     firstMeldCycle: null,
     swapOffer: null,
     agreesToEnd: false,
+    robs: [],
+    jokerSwaps: 0,
   }));
   state.swapReceived = Array.from({ length: state.playerCount }, () => []);
   state.turnIndex = 0;
@@ -556,6 +568,7 @@ function rob(state: GameState, seat: number, meldId: number, add: CellSpec, take
     meld.cells.sort((a, b) => a.pos - b.pos);
     for (const c of taken) player.stolen.push({ tile: c.tile, points: positionPoints(c.pos) });
     player.substitutePoints += x - sum;
+    player.robs = [...(player.robs ?? []), x];
     meld.robbed = true;
     return;
   }
@@ -587,6 +600,7 @@ function rob(state: GameState, seat: number, meldId: number, add: CellSpec, take
   takeTile(state, seat, add.tileId);
   meld.cells = meld.cells.filter((c) => c !== takenCell);
   player.stolen.push({ tile: takenCell.tile, points: x });
+  player.robs = [...(player.robs ?? []), x];
   meld.cells.push({ tile, color });
   meld.robbed = true;
 }
@@ -637,6 +651,7 @@ function swapJoker(state: GameState, seat: number, meldId: number, jokerId: numb
 }
 
 function takeSwappedJoker(state: GameState, seat: number, joker: Tile): void {
+  state.players[seat]!.jokerSwaps = (state.players[seat]!.jokerSwaps ?? 0) + 1;
   state.players[seat]!.rack.push(joker);
   state.turn.swappedJokers.push(joker.id);
 }
@@ -697,7 +712,15 @@ function endRound(state: GameState, winner: number | null): void {
     }
     return { meldPoints: meldPts, stolenPoints: stolenPts, rackPoints: rackPts, bonus: 0, total: meldPts + stolenPts - rackPts, noMeld: false };
   });
-  state.roundResults.push({ winner, winType, scores });
+  state.roundResults.push({
+    winner,
+    winType,
+    scores,
+    cycle: state.turn.cycle,
+    firstMeldCycle: state.players.map((p) => p.firstMeldCycle),
+    robs: state.players.map((p) => p.robs ?? []),
+    jokerSwaps: state.players.map((p) => p.jokerSwaps ?? 0),
+  });
   state.totals = state.totals.map((t, s) => t + scores[s]!.total);
   state.phase = 'roundOver';
 }

@@ -30,6 +30,7 @@ import { useFlip } from './flip';
 import { Celebration } from './Celebration';
 import { setSoundOn, soundOn } from './sound';
 import { useTableFx } from './tableFx';
+import { type Highlight, matchHighlights } from './matchHighlights';
 import { type Slots, layoutRack, placeTiles } from './rackLayout';
 import { clothOf, rackOf, useLook } from './look';
 import { LookWindow } from './LookWindow';
@@ -1472,7 +1473,9 @@ function Scores(props: {
             ))}
           </tbody>
         </table>
-      ) : (
+      ) : null}
+      {over && game.roundResults.length > 1 && <Highlights lang={lang} names={names} view={game} />}
+      {over && game.roundResults.length > 1 ? null : (
       <>
       <p>
           {t('round', { n: game.round })}:{' '}
@@ -1681,5 +1684,29 @@ function LogButton(props: { lang: Lang; lines: string[] }) {
         </div>
       )}
     </span>
+  );
+}
+
+/** A few lines about the match: biggest robbery, fastest way out, best round, … (Dave, 2026-12-20). */
+function Highlights(props: { lang: Lang; names: string[]; view: PlayerView }) {
+  const t = (key: Key, params?: Record<string, string | number>) => tr(props.lang, key, params);
+  const list = matchHighlights(props.view.roundResults, props.names.length);
+  if (list.length === 0) return null;
+  const icon: Record<Highlight['key'], string> = { robber: '💰', fastest: '⚡', bestRound: '🏅', rummies: '🎯', jokers: '🃏', unlucky: '🌧' };
+  return (
+    <ul className="highlights">
+      {list.map((h) => {
+        const who = h.seats.map((s) => props.names[s]!).join(', ');
+        const round = h.round ? t('hlRound', { n: h.round }) : '';
+        return (
+          <li key={h.key}>
+            <span className="hl-icon" aria-hidden>{icon[h.key]}</span>
+            <span className="hl-label">{t(`hl_${h.key}` as Key)}</span>
+            <span className="hl-who">{who}</span>
+            <span className="hl-val">{t(`hlv_${h.key}` as Key, { n: h.value })}{round && <span className="muted"> · {round}</span>}{h.count !== undefined && <span className="muted"> · {t('hlRobs', { n: h.count })}</span>}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

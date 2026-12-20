@@ -1012,3 +1012,20 @@ html:has(.modal), body:has(.modal) { overflow: hidden; }
 .gbicon.nudge { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(242, 193, 78, .35), 0 0 12px rgba(242, 193, 78, .6); animation: nudge 1.6s ease-in-out infinite; }
 @keyframes nudge { 50% { box-shadow: 0 0 0 2px rgba(242, 193, 78, .15), 0 0 4px rgba(242, 193, 78, .3); } }
 @media (prefers-reduced-motion: reduce) { .gbicon.nudge { animation: none; } }
+
+/* Match highlights under the match table (Dave, 2026-12-20). */
+.highlights { list-style: none; margin: .6rem auto .2rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .35rem .8rem; max-width: 52rem; }
+.highlights li { display: grid; grid-template-columns: 1.6rem auto 1fr; grid-template-rows: auto auto; column-gap: .45rem; align-items: baseline; padding: .4rem .6rem; border-radius: 10px; background: rgba(255,255,255,.05); }
+.hl-icon { grid-row: 1 / 3; font-size: 1.25rem; align-self: center; }
+.hl-label { grid-column: 2 / 4; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; opacity: .7; }
+.hl-who { font-weight: 700; }
+.hl-val { justify-self: end; color: var(--accent); font-weight: 700; white-space: nowrap; }
+@media (max-width: 560px) { .highlights { grid-template-columns: 1fr 1fr; gap: .3rem; } .highlights li { padding: .3rem .45rem; grid-template-columns: 1.3rem 1fr; } .hl-label { grid-column: 2; font-size: .68rem; } .hl-who { grid-column: 2; font-size: .9rem; } .hl-val { grid-column: 2; justify-self: start; font-size: .85rem; } .hl-icon { grid-row: 1 / 4; font-size: 1.05rem; } }
+
+/* Personal statistics (leaderboard page, this device). */
+.mystats .statnames { display: flex; flex-wrap: wrap; gap: .4rem; margin: .3rem 0 .6rem; }
+.mystats .statchips { display: flex; flex-wrap: wrap; gap: .4rem .9rem; margin: .4rem 0 .7rem; }
+.mystats .statchips span { padding: .3rem .6rem; border-radius: 999px; background: rgba(255,255,255,.06); }
+.mystats .statchips strong { color: var(--accent); }
+.statstable tr.best td:first-child { box-shadow: inset 3px 0 0 #4cc36a; }
+.statstable tr.worst td:first-child { box-shadow: inset 3px 0 0 #e0605a; }

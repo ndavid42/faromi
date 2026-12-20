@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountInfo, LeaderRow, MatchSummary, PlayerStats } from '@faromi/engine';
-import { localHistory, localTable } from './localHistory';
-import { type Key, type Lang, tr, translateError } from './i18n';
+import { localHistory, localTable, personalStats, type LocalMatch } from './localHistory';
+import { type Key, type Lang, requirement, tr, translateError } from './i18n';
 
 const TOKEN_STORE = 'faromi-session-v1';
 
@@ -423,6 +423,7 @@ export function LeaderboardPage(props: { lang: Lang; me: AccountInfo | null; ser
               ))}
             </tbody>
           </table>
+          <MyStats lang={props.lang} list={local} names={localRows.map((r) => r.name)} />
           <h3>{t('recentMatches')}</h3>
           <table className="history">
             <tbody>
@@ -447,5 +448,75 @@ export function LeaderboardPage(props: { lang: Lang; me: AccountInfo | null; ser
       )}
       <button onClick={props.onDone}>{t('back')}</button>
     </main>
+  );
+}
+
+/** Personal statistics per round type, from the rounds recorded on this device (Dave, 2026-12-20). */
+function MyStats(props: { lang: Lang; list: LocalMatch[]; names: string[] }) {
+  const t = (key: Key, params?: Record<string, string | number>) => tr(props.lang, key, params);
+  const withRounds = props.names.filter((n) => personalStats(props.list, n));
+  const [name, setName] = useState(withRounds[0] ?? '');
+  const st = name ? personalStats(props.list, name) : null;
+  const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '–');
+  return (
+    <section className="mystats">
+      <h3>{t('myStats')}</h3>
+      {!st ? (
+        <p className="muted small">{t('myStatsNone')}</p>
+      ) : (
+        <>
+          {withRounds.length > 1 && (
+            <div className="statnames">
+              {withRounds.map((n) => (
+                <button key={n} className={n === name ? 'on' : 'ghost'} onClick={() => setName(n)}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="statchips">
+            <span><strong>{st.rounds}</strong> {t('statRounds')}</span>
+            <span><strong>{st.rummy}</strong> {t('statRummy')}</span>
+            <span><strong>{st.superRummy}</strong> {t('statSuper')}</span>
+            <span><strong>{(st.robs / st.rounds).toFixed(1)}</strong> {t('statRobsPerRound')}</span>
+            <span><strong>{st.robPts}</strong> {t('statRobPts')}</span>
+          </div>
+          <table className="history statstable">
+            <thead>
+              <tr>
+                <th>{t('statRoundCol')}</th>
+                <th>{t('statPlayed')}</th>
+                <th>{t('statAvg')}</th>
+                <th>{t('statWin')}</th>
+                <th>{t('statNoMeld')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {st.byRound.map((b) => {
+                const played = st.byRound.filter((x) => x.played > 0);
+                const best = played.length > 1 && b.played > 0 && b.avg === Math.max(...played.map((x) => x.avg));
+                const worst = played.length > 1 && b.played > 0 && b.avg === Math.min(...played.map((x) => x.avg));
+                return (
+                  <tr key={b.r} className={best ? 'best' : worst ? 'worst' : ''}>
+                    <td>
+                      <span title={requirement(props.lang, b.r)}>
+                        {b.r}. <span className="muted small">{['', '3', '3 + 3', '4', '4 + 4', '5', '5 + 5'][b.r]}</span>
+                      </span>
+                    </td>
+                    <td>{b.played || '–'}</td>
+                    <td>
+                      <strong>{b.played ? b.avg : '–'}</strong>
+                    </td>
+                    <td>{pct(b.wins, b.played)}</td>
+                    <td>{pct(b.noMeld, b.played)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="muted small">{t('myStatsNote')}</p>
+        </>
+      )}
+    </section>
   );
 }
