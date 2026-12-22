@@ -5,6 +5,7 @@ import { ErrorBoundary, installErrorReporting } from './errors';
 import { installPwa } from './pwa';
 import { installWoodGrain } from './woodGrain';
 import './styles.css';
+import { startAnalytics } from './analytics';
 
 installErrorReporting();
 installPwa();
@@ -17,3 +18,4 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 );
+startAnalytics();
