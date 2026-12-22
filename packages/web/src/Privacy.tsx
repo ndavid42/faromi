@@ -26,8 +26,8 @@ export function PrivacyPage(props: { lang: Lang; onClose: () => void; setLang: (
 
         <p className="lead">
           {L(
-            'A Farömi egy ingyenes hobbiprojekt. Nincs benne reklám, nincs látogatottság-mérés, és nem használ sütiket. Csak azt tároljuk, ami a játékhoz kell.',
-            'Farömi is a free hobby project. It has no ads, no analytics and uses no cookies. Only what the game needs is stored.',
+            'A Farömi egy ingyenes hobbiprojekt. Nincs benne reklám, és nem használ sütiket. Csak azt tároljuk, ami a játékhoz kell.',
+            'Farömi is a free hobby project. It has no ads and uses no cookies. Only what the game needs is stored.',
           )}
         </p>
 
@@ -36,6 +36,14 @@ export function PrivacyPage(props: { lang: Lang; onClose: () => void; setLang: (
           {L(
             'A böngésződ helyi tárolójában (localStorage) marad, és nem kerül a szerverre: a beállításaid (megjelenés, nyelv, hang, 2D/3D), az egy gépen játszott parti állása, a tábla elrendezése, a beírt neved, a saját partijaid listája, az utoljára látott verzió száma, és ha bejelentkeztél, a belépési kulcsod. Az online asztalhoz egy jegyet is megjegyez, hogy vissza tudj ülni. A böngésző a játék oldalának egy másolatát is eltárolja, hogy internet nélkül is elinduljon. Bármikor törölheted a böngésző „Webhelyadatok törlése” funkciójával.',
             'Kept in your browser’s local storage, not sent to the server: your settings (look, language, sound, 2D/3D), the game you play on this device, your rack layout, the name you typed, your own match list, the last version you saw, and your sign-in key if you signed in. For online tables it keeps a ticket so you can take your seat back. The browser also keeps a copy of the game’s page, so it starts without internet. You can remove all of it with your browser’s “clear site data”.',
+          )}
+        </p>
+
+        <h2>{L('Látogatottság', 'Visitor numbers')}</h2>
+        <p>
+          {L(
+            'Hogy lássam, hányan játszanak, a Cloudflare Web Analytics számolja a látogatásokat. Nem használ sütit, nem követ más oldalakon, és nem készít rólad profilt: csak összesített számokat látok (például hány oldalmegnyitás volt, milyen országból, milyen eszközről).',
+            'To see how many people play, Cloudflare Web Analytics counts visits. It uses no cookies, does not follow you to other sites and builds no profile of you: I only see totals (such as page views, countries and device types).',
           )}
         </p>
 
