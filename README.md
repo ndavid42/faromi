@@ -2,7 +2,7 @@
 
 **A Hungarian tile rummy (römi) for 2 to 4 players, played in the browser against friends or AI opponents.**
 
-**Play it:** [faromi.ndavid.eu](https://faromi.ndavid.eu)
+**Play it:** [faromi.ndavid.eu](https://faromi.ndavid.eu) · **Enjoying it?** [Buy me a coffee on Ko-fi](https://ko-fi.com/ndavid42) ☕
 
 ![A round of Farömi in the 3D view, with wooden tiles and racks](docs/images/game-3d.webp)
 

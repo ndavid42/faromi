@@ -274,6 +274,10 @@ export function App() {
           <a href="https://github.com/ndavid42/faromi" target="_blank" rel="noreferrer">
             GitHub
           </a>
+          <span>·</span>
+          <a className="kofi" href="https://ko-fi.com/ndavid42" target="_blank" rel="noreferrer" title={t('kofiHint')}>
+            ☕ {t('kofi')}
+          </a>
           {install.canInstall && !standalone() && (
             <>
               <span>·</span>

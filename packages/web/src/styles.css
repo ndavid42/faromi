@@ -675,9 +675,11 @@ button.flag.langtoggle:hover { border-color: var(--accent); }
 .shapes .tile.c-green .dot, .shapes.fourth-green .tile.c-black .dot { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 .shapes .tile.c-black .dot, .shapes.fourth-black .tile.c-green .dot { border-radius: 0; clip-path: polygon(33% 0, 67% 0, 67% 33%, 100% 33%, 100% 67%, 67% 67%, 67% 100%, 33% 100%, 33% 67%, 0 67%, 0 33%, 33% 33%); }
 /* Start page footer: privacy, rules, source. */
-.sitefoot { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 28px 0 8px; font-size: 0.85rem; color: rgba(255, 255, 255, 0.6); }
+.sitefoot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin: 28px 0 8px; font-size: 0.85rem; color: rgba(255, 255, 255, 0.6); }
 .sitefoot a, button.linkish { color: rgba(255, 255, 255, 0.7); background: none; border: none; padding: 0; font: inherit; text-decoration: underline; cursor: pointer; }
 .sitefoot a:hover, button.linkish:hover { color: var(--accent); }
+.sitefoot a.kofi { color: var(--accent); text-decoration: none; font-weight: 600; }
+.sitefoot a.kofi:hover { text-decoration: underline; }
 .privacy h2 { margin: 20px 0 6px; font-size: 1.15rem; color: var(--accent); }
 .privacy a { color: var(--accent); }
 /* First-game tips: one at a time, above the rack. */

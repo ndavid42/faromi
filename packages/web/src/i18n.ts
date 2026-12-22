@@ -329,6 +329,8 @@ const T = {
   myStatsOnline: ['Statisztikám (online)', 'My statistics (online)'],
   myStatsOnlineNone: ['Még nincs adat: a statisztika a bejelentkezve lejátszott online partikból készül, ezután.', 'No data yet: statistics come from online matches you finish while signed in, from now on.'],
   myStatsOnlineNote: ['A bejelentkezve lejátszott online partikból, bármelyik eszközön. Zöld csík: a legjobb fordulód, piros: a leggyengébb.', 'From online matches you finished while signed in, on any device. Green bar: your best round type, red: your weakest.'],
+  kofi: ['Támogatás', 'Support'],
+  kofiHint: ['A Farömi ingyenes hobbiprojekt. Ha tetszik, meghívhatsz egy kávéra a Ko-fin.', 'Farömi is a free hobby project. If you enjoy it, you can buy me a coffee on Ko-fi.'],
   share: ['Megosztás', 'Share'],
   shareSaved: ['Kép letöltve', 'Picture saved'],
   shareDone: ['Megosztva', 'Shared'],
